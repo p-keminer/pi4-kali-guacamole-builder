@@ -1,0 +1,39 @@
+# Persönliche Konfiguration und Schlüssel
+/private/
+/config.local.*
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+
+# Images werden nur lokal bezogen und gebaut, niemals verteilt.
+/images/
+/build/
+/dist/
+/cache/
+*.img
+*.img.*
+*.iso
+*.iso.*
+*.raw
+*.qcow2
+*.vhd
+*.vhdx
+*.vmdk
+
+# Lokale Laufzeit- und Testartefakte
+/logs/
+*.log
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+test-results/
+playwright-report/
+.DS_Store
+Thumbs.db
