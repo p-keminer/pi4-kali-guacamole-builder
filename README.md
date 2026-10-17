@@ -19,6 +19,8 @@ läuft ausschließlich auf `127.0.0.1`; die Imagebearbeitung erfolgt in WSL als 
 Paketdownloads benötigen beim Bauen Internet. Auf dem Pi ist für das Steuer-WLAN
 kein Internet nötig.
 Das gestartete Builder-Terminal während des Imagebaus geöffnet lassen.
+Das Ordner-Icon öffnet den lokalen Dateidialog (Tkinter aus der normalen
+Windows-Python-Installation). Die Imagedatei wird dabei nicht im Browser hochgeladen.
 
 1. Das in [base-image.json](base-image.json) festgelegte offizielle Kali-Pi-ARM64-
    Image herunterladen und auswählen. Der Builder prüft seine SHA-256-Prüfsumme.
@@ -84,5 +86,14 @@ Grundlagen: [Kali auf dem Pi 4](https://www.kali.org/docs/arm/raspberry-pi-4/),
 [Guacamole-Bedienung](https://guacamole.apache.org/doc/gug/using-guacamole.html),
 [AWUS036ACM](https://docs.alfa.com.tw/Product/AWUS036ACM/).
 
-**Nächster Nachweis:** Bauablauf am Laptop abschließen, anschließend mit den
-persönlichen Gerätedaten bauen und An-/Abmelden auf dem Pi und Handy prüfen.
+**Nächster Nachweis:** Der vollständige Testbau am Laptop ist bestanden. Das
+persönliche Image mit iPhone/Laptop-Zugängen fertigstellen und anschließend
+An-/Abmelden auf dem Pi und Handy prüfen.
+
+## Gestaltung und Symbolquellen
+
+Banner vom Benutzer bereitgestellt. Die Lucide-Symbole `eye` und `eye-off` wurden
+aus der bisherigen lokalen Builder-Vorlage übernommen; `folder-open` und `plus`
+stammen aus dem [offiziellen Lucide-Repository](https://github.com/lucide-icons/lucide/tree/main/icons),
+abgerufen am 17.10.2026. Lizenz: [builder/assets/icons/LICENSE](builder/assets/icons/LICENSE).
+Alle Dateien liegen lokal; keine CDN-Abhängigkeit zur Laufzeit.

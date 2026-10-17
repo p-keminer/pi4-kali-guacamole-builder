@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import secrets
 import subprocess
+import sys
 import threading
 import time
 import webbrowser
@@ -30,6 +31,7 @@ class Application:
         self.lock = threading.Lock()
         self.state = {"status": "idle", "percent": 0, "message": "Bereit"}
         self.cancel_file = None
+        self.picking_image = False
 
     def start(self, payload):
         config = {"ssid": payload.get("ssid"), "devices": payload.get("devices")}
@@ -38,13 +40,32 @@ class Application:
         if not image.is_file():
             raise ConfigError("Vorhandene Kali-Imagedatei auswählen.")
         with self.lock:
-            if self.state["status"] == "running":
-                raise ConfigError("Es läuft bereits ein Build.")
+            if self.state["status"] == "running" or self.picking_image:
+                raise ConfigError("Laufenden Imagebau oder Dateiauswahl zuerst abschließen.")
             output = REPO / "dist" / (time.strftime("build-%Y%m%d-%H%M%S-") + secrets.token_hex(3))
             output.mkdir(parents=True)
             self.cancel_file = output / "cancel.request"
             self.state = {"status": "running", "percent": 0, "message": "Bauumgebung starten"}
             threading.Thread(target=self.worker, args=(image, output, config), daemon=True).start()
+
+    def pick_image(self, initial):
+        if not isinstance(initial, str):
+            raise ConfigError("Ungültiger Dateipfad.")
+        with self.lock:
+            if self.state["status"] == "running" or self.picking_image:
+                raise ConfigError("Laufenden Imagebau oder Dateiauswahl zuerst abschließen.")
+            self.picking_image = True
+        try:
+            # Separate main thread for the native dialog; status polling stays responsive.
+            result = subprocess.run([sys.executable, "-m", "builder.file_picker"],
+                                    input=json.dumps(initial), cwd=REPO, capture_output=True,
+                                    text=True, encoding="utf-8")
+            if result.returncode:
+                raise ConfigError("Dateiauswahl konnte nicht geöffnet werden. Dateipfad direkt eingeben.")
+            return json.loads(result.stdout)
+        finally:
+            with self.lock:
+                self.picking_image = False
 
     def worker(self, image, output, config):
         try:
@@ -114,6 +135,8 @@ def serve(open_browser=True):
                 return self.send(200, (REPO / "builder/ui.html").read_bytes(), "text/html")
             if self.path == "/assets/banner.png":
                 return self.send(200, (REPO / "builder/assets/banner.png").read_bytes(), "image/png")
+            if self.path in ("/assets/icons/folder-open.svg", "/assets/icons/eye.svg", "/assets/icons/eye-off.svg", "/assets/icons/plus.svg"):
+                return self.send(200, (REPO / "builder" / self.path.lstrip("/")).read_bytes(), "image/svg+xml")
             if self.path == "/api/setup":
                 return self.send(200, {"token": app.token, "image": str(REPO / "images" / BASE["filename"]), "base": BASE})
             if self.path == "/api/status":
@@ -135,6 +158,8 @@ def serve(open_browser=True):
                     app.start(payload)
                 elif self.path == "/api/cancel":
                     app.cancel()
+                elif self.path == "/api/browse":
+                    return self.send(200, {"path": app.pick_image(payload.get("initial", ""))})
                 else:
                     return self.send(404, {"message": "Nicht gefunden"})
                 self.send(200, {"ok": True})
