@@ -13,14 +13,48 @@ Guacamole, Zertifikate, Desktop/Shell und Sichtbarkeitsbefehle folgen danach.
 
 ## Aktuellen Builder starten
 
-Unter Windows `Start-Builder.cmd` öffnen. Benötigt werden Python 3 und WSL2 mit
-Ubuntu-24.04, Python 3, QEMU-AArch64/binfmt, util-linux, e2fsprogs und xz-utils. Die Oberfläche
-läuft ausschließlich auf `127.0.0.1`; die Imagebearbeitung erfolgt in WSL als root.
+**Windows:** `Start-Builder.cmd` öffnen oder im Projektordner ausführen:
+
+```powershell
+py -3 -m builder.web
+```
+
+Benötigt werden Python 3 mit Tkinter und `py`-Starter sowie WSL2 mit einer Distribution
+namens `Ubuntu-24.04`. Die unten genannten Linux-Bauwerkzeuge müssen dort vorhanden sein.
+Die Imagebearbeitung erfolgt in WSL als root.
+
+**Linux:** Im Projektordner `./Start-Builder.sh` starten. Der entsprechende direkte
+Befehl lautet:
+
+```sh
+sudo python3 -m builder.web --no-browser
+```
+
+Die ausgegebene `http://127.0.0.1:…`-Adresse im normalen Desktop-Browser öffnen.
+Rootrechte werden für Loop-Geräte, Mounts und die Imagebearbeitung benötigt; der
+Browser selbst läuft nicht als root. Linux verwendet die lokalen Werkzeuge direkt,
+ohne WSL. Für den Dateidialog wird eine grafische Sitzung mit Tkinter benötigt;
+der vollständige Dateipfad kann auch direkt im Builder eingetragen werden.
+
+Linux-Abhängigkeiten, am Beispiel Ubuntu 24.04 (unter Windows **innerhalb von WSL**):
+
+```sh
+sudo apt update
+sudo apt install python3 python3-tk qemu-user-static util-linux fdisk mount e2fsprogs xz-utils
+sudo systemctl restart systemd-binfmt
+```
+
+Auf einem x86-64-Baurechner muss `/proc/sys/fs/binfmt_misc/qemu-aarch64` anschließend
+`enabled` und ein Flag `F` enthalten. Dadurch funktionieren die ARM64-Programme im
+Chroot. Windows-/WSL-Bau und Linux-Serverstart sind geprüft; eine separate native
+Linux-Desktop-Abnahme steht noch aus.
+
+Die Oberfläche läuft ausschließlich auf `127.0.0.1`.
 Paketdownloads benötigen beim Bauen Internet. Auf dem Pi ist für das Steuer-WLAN
 kein Internet nötig.
 Das gestartete Builder-Terminal während des Imagebaus geöffnet lassen.
-Das Ordner-Icon öffnet den lokalen Dateidialog (Tkinter aus der normalen
-Windows-Python-Installation). Die Imagedatei wird dabei nicht im Browser hochgeladen.
+Das Ordner-Icon öffnet den lokalen Dateidialog. Die Imagedatei wird dabei nicht im
+Browser hochgeladen.
 
 1. Das in [base-image.json](base-image.json) festgelegte offizielle Kali-Pi-ARM64-
    Image herunterladen und auswählen. Der Builder prüft seine SHA-256-Prüfsumme.
