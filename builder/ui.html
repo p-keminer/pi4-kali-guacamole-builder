@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pi4-Kali Imagebuilder</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #101721;
+  --text: #f0f4fa;
+  --input: #293f5b;
+  --accent: #88bfff;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.45 'Segoe UI', sans-serif;
+}
+main { max-width: 960px; margin: 32px auto; padding: 0 24px; }
+.banner {
+  position: relative;
+  aspect-ratio: 6.2;
+  margin: 0 0 28px;
+  line-height: 0;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.banner img {
+  position: absolute;
+  display: block;
+  width: 105.5%;
+  height: auto;
+  left: 50%;
+  top: 56%;
+  transform: translate(-50%, -50%);
+}
+h2 {
+  font-size: 18px;
+  padding: 12px;
+  margin: 28px 0 18px;
+  border: 1px solid #3b526c;
+  border-radius: 10px;
+  background: linear-gradient(120deg, #263c55, #1c2939);
+}
+label { display: block; margin-bottom: 7px; }
+h2 label { margin: 0; }
+input, button {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  background: var(--input);
+  border: 1px solid #607a9b;
+  border-radius: 8px;
+  padding: 9px 12px;
+}
+input:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button { cursor: pointer; }
+button:disabled { opacity: .6; cursor: default; }
+.field { margin-bottom: 18px; }
+.device, .status {
+  padding: 16px;
+  background: linear-gradient(120deg, #1c2b3d, #172332);
+  border: 1px solid #3b526c;
+  border-radius: 12px;
+}
+.device {
+  margin-bottom: 16px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.device .password, .device button { grid-column: 1/-1; }
+.device button { justify-self: stretch; }
+.actions { display: flex; gap: 14px; margin: 26px 0; flex-wrap: wrap; }
+.actions button { flex: 1 1 0; min-width: 0; }
+.primary { background: #35679f; border-color: #89b8ed; }
+.status { margin: 20px 0; overflow-wrap: anywhere; }
+.status.error { border-color: #ffb565; }
+.progress-head { display: flex; justify-content: space-between; gap: 16px; }
+.status-label { display: flex; align-items: center; gap: 10px; }
+.spinner {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  border: 2px solid #4c607a;
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin .85s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+progress { width: 100%; height: 15px; accent-color: var(--accent); margin-top: 14px; }
+.muted { color: #b9c9dc; font-size: 14px; }
+a { color: var(--accent); }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+@media (max-width: 600px) {
+  main { padding: 0 16px; margin: 20px auto; }
+  .device { grid-template-columns: 1fr; }
+  .device .password, .device button { grid-column: 1; }
+}
+</style>
+<main>
+<h1 class="banner"><img src="/assets/banner.png" alt="Pi4-Kali Imagebuilder"></h1>
+<form id="builder">
+<div class="field"><h2><label for="image">Kali-Image</label></h2><input id="image" required spellcheck="false"><div class="muted">Kali ARM64 2026.2 · <a id="download" target="_blank" rel="noreferrer">Offizielles Image herunterladen</a></div></div>
+<div class="field"><h2><label for="ssid">Steuer-WLAN</label></h2><input id="ssid" value="Pi4" required></div>
+<h2>Steuergeräte</h2><div id="devices"></div>
+<button type="button" id="add">Steuergerät hinzufügen</button>
+<div class="actions"><button class="primary" type="submit" id="build">Image erstellen</button><button type="button" id="cancel" hidden>Abbrechen</button></div>
+</form>
+<div id="status" class="status" role="status"><div class="progress-head"><span class="status-label"><span id="spinner" class="spinner" aria-hidden="true" hidden></span><span id="message">Bereit</span></span><span id="percent"></span></div><progress id="progress" value="0" max="100" hidden></progress><div id="output"></div></div>
+</main>
+<script>
+let token = '', lastStatus = '', validationError = false;
+const $ = selector => document.querySelector(selector);
+
+function addDevice() {
+  const row = document.createElement('div');
+  row.className = 'device';
+  row.innerHTML = `
+    <label>Bezeichnung<input name="name" required autocomplete="off"></label>
+    <label>WLAN-MAC<input name="mac" required placeholder="AA:BB:CC:DD:EE:FF" spellcheck="false" autocomplete="off"></label>
+    <label class="password">WLAN-Passwort<input name="password" type="password" required minlength="8" maxlength="63" autocomplete="new-password"></label>
+    <button type="button">Entfernen</button>`;
+  row.querySelector('button').onclick = () => row.remove();
+  $('#devices').append(row);
+}
+
+function display(state) {
+  const running = state.status === 'running';
+  $('#spinner').hidden = !running;
+  $('#message').textContent = state.message;
+  $('#percent').textContent = running ? state.percent + ' %' : '';
+  $('#progress').hidden = !running;
+  $('#progress').value = state.percent;
+  $('#cancel').hidden = !running;
+  $('#cancel').disabled = false;
+  $('#status').classList.toggle('error', state.status === 'failed');
+  $('#output').textContent = state.output || '';
+  document.querySelectorAll('#builder input, #builder button:not(#cancel)')
+    .forEach(element => element.disabled = running);
+  lastStatus = state.status;
+}
+
+async function post(path, data) {
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-Builder-Token': token},
+    body: JSON.stringify(data)
+  });
+  const result = await response.json();
+  if (!response.ok) throw Error(result.message);
+  return result;
+}
+
+async function poll() {
+  try {
+    const response = await fetch('/api/status');
+    if (!response.ok) throw Error('Builder nicht erreichbar');
+    const state = await response.json();
+    if (state.status === 'running' || lastStatus === 'running' ||
+        (state.status !== 'idle' && !validationError)) display(state);
+  } catch (error) {
+    $('#spinner').hidden = true;
+    $('#message').textContent = 'Verbindung zum lokalen Builder unterbrochen.';
+  } finally {
+    setTimeout(poll, 1000);
+  }
+}
+
+$('#add').onclick = addDevice;
+$('#builder').onsubmit = async event => {
+  event.preventDefault();
+  validationError = false;
+  const devices = [...document.querySelectorAll('.device')].map(row =>
+    Object.fromEntries([...row.querySelectorAll('input')].map(input => [input.name, input.value])));
+  try {
+    await post('/api/build', {image: $('#image').value, ssid: $('#ssid').value, devices});
+    display({status: 'running', percent: 0, message: 'Bauumgebung starten'});
+  } catch (error) {
+    validationError = true;
+    display({status: 'failed', percent: 0, message: error.message});
+  }
+};
+$('#cancel').onclick = async () => {
+  try {
+    $('#cancel').disabled = true;
+    await post('/api/cancel', {});
+  } catch (error) {
+    $('#message').textContent = error.message;
+  }
+};
+
+addDevice();
+fetch('/api/setup').then(response => response.json()).then(setup => {
+  token = setup.token;
+  $('#image').value = setup.image;
+  $('#download').href = setup.base.url;
+  poll();
+}).catch(() => display({status: 'failed', message: 'Builder nicht erreichbar.', percent: 0}));
+</script>
+</html>

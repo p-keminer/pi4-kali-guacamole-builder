@@ -1,0 +1,160 @@
+"""Loopback-only UI; passes private configuration to WSL through stdin."""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import threading
+import time
+import webbrowser
+
+from .config import ConfigError, validate
+
+REPO = Path(__file__).resolve().parent.parent
+BASE = json.loads((REPO / "base-image.json").read_text())
+
+
+def linux_path(path):
+    path = str(Path(path).resolve())
+    if os.name != "nt":
+        return path
+    result = subprocess.run(["wsl.exe", "-d", "Ubuntu-24.04", "--exec", "wslpath", "-u", path],
+                            check=True, capture_output=True, text=True, encoding="utf-8")
+    return result.stdout.strip()
+
+
+class Application:
+    def __init__(self):
+        self.token = secrets.token_urlsafe(32)
+        self.lock = threading.Lock()
+        self.state = {"status": "idle", "percent": 0, "message": "Bereit"}
+        self.cancel_file = None
+
+    def start(self, payload):
+        config = {"ssid": payload.get("ssid"), "devices": payload.get("devices")}
+        validate(config)
+        image = Path(payload.get("image", ""))
+        if not image.is_file():
+            raise ConfigError("Vorhandene Kali-Imagedatei auswählen.")
+        with self.lock:
+            if self.state["status"] == "running":
+                raise ConfigError("Es läuft bereits ein Build.")
+            output = REPO / "dist" / (time.strftime("build-%Y%m%d-%H%M%S-") + secrets.token_hex(3))
+            output.mkdir(parents=True)
+            self.cancel_file = output / "cancel.request"
+            self.state = {"status": "running", "percent": 0, "message": "Bauumgebung starten"}
+            threading.Thread(target=self.worker, args=(image, output, config), daemon=True).start()
+
+    def worker(self, image, output, config):
+        try:
+            args = ["python3", "-m", "builder.image", "--image", linux_path(image),
+                    "--output", linux_path(output), "--cancel-file", linux_path(self.cancel_file)]
+            if os.name == "nt":
+                args = ["wsl.exe", "-d", "Ubuntu-24.04", "-u", "root", "--cd", linux_path(REPO), "--exec", *args]
+            with (output / "worker.log").open("w", encoding="utf-8") as errors:
+                proc = subprocess.Popen(args, cwd=REPO, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        stderr=errors, text=True, encoding="utf-8")
+                proc.stdin.write(json.dumps(config))
+                proc.stdin.close()
+                for line in proc.stdout:
+                    try:
+                        event = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    with self.lock:
+                        if "percent" in event:
+                            self.state["percent"] = max(self.state["percent"], event["percent"])
+                        if "message" in event:
+                            self.state["message"] = event["message"]
+                        if event.get("status") in ("complete", "failed", "cancelled"):
+                            self.state.update(event)
+                        if "cleanup_required" in event:
+                            self.state["cleanup_required"] = event["cleanup_required"]
+                code = proc.wait()
+            with self.lock:
+                if self.state["status"] == "running" or (code and self.state["status"] == "complete"):
+                    self.state.update(status="failed", message="Bauprozess fehlgeschlagen. worker.log im Ausgabeordner prüfen.")
+                if self.state["status"] == "complete":
+                    self.state["output"] = str(output / "pi4-wlan.img.xz")
+        except Exception as error:
+            with self.lock:
+                self.state.update(status="failed", message=str(error))
+
+    def cancel(self):
+        with self.lock:
+            if self.state["status"] == "running" and self.cancel_file:
+                self.cancel_file.touch()
+                self.state["message"] = "Abbruch angefordert; Imagekopie wird ausgehängt"
+
+
+def serve(open_browser=True):
+    app = Application()
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def send(self, code, content, kind="application/json"):
+            data = json.dumps(content, ensure_ascii=False).encode() if kind == "application/json" else content
+            self.send_response(code)
+            self.send_header("Content-Type", kind + "; charset=utf-8" if kind.startswith("text/") or kind == "application/json" else kind)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Frame-Options", "DENY")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            if self.headers.get("Host") != self.server.address:
+                return self.send(403, {"message": "Unzulässiger Host"})
+            if self.path == "/":
+                return self.send(200, (REPO / "builder/ui.html").read_bytes(), "text/html")
+            if self.path == "/assets/banner.png":
+                return self.send(200, (REPO / "builder/assets/banner.png").read_bytes(), "image/png")
+            if self.path == "/api/setup":
+                return self.send(200, {"token": app.token, "image": str(REPO / "images" / BASE["filename"]), "base": BASE})
+            if self.path == "/api/status":
+                with app.lock:
+                    return self.send(200, app.state.copy())
+            return self.send(404, {"message": "Nicht gefunden"})
+
+        def do_POST(self):
+            if (self.headers.get("Host") != self.server.address
+                    or self.headers.get("Origin") != "http://" + self.server.address
+                    or self.headers.get("X-Builder-Token") != app.token):
+                return self.send(403, {"message": "Ungültige lokale Anfrage"})
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 65536:
+                    raise ConfigError("Ungültige Anfragegröße.")
+                payload = json.loads(self.rfile.read(size))
+                if self.path == "/api/build":
+                    app.start(payload)
+                elif self.path == "/api/cancel":
+                    app.cancel()
+                else:
+                    return self.send(404, {"message": "Nicht gefunden"})
+                self.send(200, {"ok": True})
+            except (ValueError, TypeError, AttributeError) as error:
+                self.send(400, {"message": str(error)})
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server.address = f"127.0.0.1:{server.server_port}"
+    url = "http://" + server.address
+    print(url, flush=True)
+    if open_browser:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--no-browser", action="store_true")
+    serve(not parser.parse_args().no_browser)

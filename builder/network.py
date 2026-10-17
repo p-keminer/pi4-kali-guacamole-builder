@@ -1,0 +1,132 @@
+"""Render standard Linux configuration. No custom runtime network daemon."""
+from hashlib import pbkdf2_hmac
+from .config import Configuration
+
+CONTROL_IFACE = "ctrl0"
+CONTROL_IP = "10.78.0.1"
+COUNTRY = "DE"
+CHANNEL = 6
+
+
+def render(config: Configuration) -> dict[str, tuple[int, str]]:
+    psk = "".join(
+        f"{d.mac} {pbkdf2_hmac('sha1', d.password.encode('ascii'), config.ssid.encode('utf-8'), 4096, 32).hex()}\n"
+        for d in config.devices
+    )
+    return {
+        "etc/systemd/network/10-pi4-control.link": (0o644, """[Match]
+Driver=brcmfmac
+
+[Link]
+Name=ctrl0
+"""),
+        "etc/NetworkManager/conf.d/90-pi4-control.conf": (0o644, """[device-pi4-control]
+match-device=interface-name:ctrl0;driver:brcmfmac
+managed=0
+"""),
+        "etc/cloud/cloud.cfg.d/90-pi4-network.cfg": (0o644, """# Network ownership is configured by the image builder.
+network:
+  config: disabled
+disable_network_activation: true
+"""),
+        "etc/systemd/network/20-pi4-control.network": (0o644, f"""[Match]
+Name={CONTROL_IFACE}
+
+[Link]
+RequiredForOnline=no
+
+[Network]
+Address={CONTROL_IP}/24
+DHCP=no
+LinkLocalAddressing=no
+IPv6AcceptRA=no
+ConfigureWithoutCarrier=yes
+"""),
+        "etc/hostapd/hostapd.conf": (0o600, f"""interface={CONTROL_IFACE}
+driver=nl80211
+ssid2={config.ssid.encode('utf-8').hex()}
+country_code={COUNTRY}
+ieee80211d=1
+hw_mode=g
+channel={CHANNEL}
+wmm_enabled=1
+ieee80211n=1
+auth_algs=1
+wpa=2
+wpa_key_mgmt=WPA-PSK
+rsn_pairwise=CCMP
+wpa_psk_file=/etc/hostapd/pi4.psk
+macaddr_acl=1
+accept_mac_file=/etc/hostapd/pi4.accept
+ignore_broadcast_ssid=0
+wps_state=0
+ctrl_interface=/run/hostapd
+"""),
+        "etc/hostapd/pi4.psk": (0o600, psk),
+        "etc/hostapd/pi4.accept": (0o600, "".join(d.mac + "\n" for d in config.devices)),
+        "etc/systemd/system/hostapd.service.d/pi4.conf": (0o644, """[Unit]
+Requires=systemd-networkd.service
+After=systemd-networkd.service sys-subsystem-net-devices-ctrl0.device
+BindsTo=sys-subsystem-net-devices-ctrl0.device
+
+[Service]
+Restart=on-failure
+RestartSec=2
+"""),
+        "etc/dnsmasq.d/pi4-control.conf": (0o644, f"""# DHCP only in this first milestone. No DNS or internet gateway.
+port=0
+interface={CONTROL_IFACE}
+bind-dynamic
+dhcp-range=10.78.0.20,10.78.0.99,255.255.255.0,12h
+dhcp-option=3
+dhcp-option=6
+dhcp-authoritative
+"""),
+        "etc/systemd/system/dnsmasq.service.d/pi4.conf": (0o644, """[Unit]
+# Local DHCP must not wait for an internet connection or a first WLAN client.
+Requires=
+Requires=systemd-networkd.service
+After=
+After=systemd-networkd.service
+Wants=
+Before=
+
+[Service]
+# DHCP only: do not register dnsmasq as the system's DNS resolver.
+ExecStartPost=
+ExecStop=
+"""),
+        "etc/sysctl.d/90-pi4-control.conf": (0o644, """net.ipv4.ip_forward=0
+net.ipv6.conf.all.forwarding=0
+"""),
+        "etc/nftables.conf": (0o600, """#!/usr/sbin/nft -f
+flush ruleset
+table inet pi4 {
+  chain input {
+    type filter hook input priority filter; policy drop;
+    iifname "lo" accept
+    ct state established,related accept
+    iifname "ctrl0" udp sport 68 udp dport 67 accept
+    iifname "ctrl0" ip protocol icmp accept
+  }
+  chain forward {
+    type filter hook forward priority filter; policy drop;
+  }
+  chain output {
+    type filter hook output priority filter; policy accept;
+  }
+}
+"""),
+        "etc/systemd/system/pi4-radio.service": (0o644, """[Unit]
+Description=Enable Pi 4 internal Wi-Fi
+Before=hostapd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/rfkill unblock wlan
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+"""),
+    }
