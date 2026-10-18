@@ -5,18 +5,18 @@ XFCE, Guacamole-Desktop und separater Guacamole-Shell. Das interne WLAN
 stellt das geschützte Steuernetz bereit; der AWUS036ACM dient der Arbeit
 in anderen Netzen.
 
-**Stand: 18.10.2026 – WLAN-Neubau mit Treiber- und Bootkorrekturen vollständig gebaut
-und unabhängig geprüft, auf die bestätigte Karte geschrieben und verifiziert.**
+**Stand: 18.10.2026 – Erster WLAN-Meilenstein abgeschlossen: korrigiertes Image
+gebaut, unabhängig geprüft, verifiziert geflasht und frisch auf dem Pi gestartet.**
 
 Das erste persönliche Image wurde geflasht und vollständig zurückgelesen; die
 bisher verwendete Karte wurde anschließend separat korrigiert. Dort sind je drei Laptop-/
 iPhone-Wiederanmeldungen und die gleichzeitige Verbindung bestätigt. Eine nicht
 zugelassene MAC erhält auch mit richtigem Passwort keine autorisierte Verbindung.
 Drei von drei Starts ohne LAN sind auf dieser Karte bestanden. Die temporäre
-LAN-SSH-Diagnosefreigabe ist entfernt. Der frische Flash ist abgeschlossen; die
-Rückmeldung zum ersten Start ohne LAN mit iPhone-Anmeldung und HDMI-Bild steht
-noch aus. Die bisherigen Hardwareergebnisse betreffen den separat korrigierten
-Stand vor diesem Flash.
+LAN-SSH-Diagnosefreigabe ist entfernt. Nach dem frischen Flash bestätigt der Benutzer
+den Start ohne LAN: „Pi4“ sichtbar, iPhone verbunden und HDMI-Bild bleibt sichtbar.
+Die wiederholten Anmeldungen und Negativtests betreffen den separat korrigierten
+Stand vor diesem Flash; der abschließende Starttest betrifft das frisch gebaute Image.
 Das neue Image liegt unter
 `dist/build-wlan-fixed-20261018T002134Z/pi4-wlan.img.xz`; Prüfsumme und Prüfbericht
 stehen im [Testplan](docs/TESTPLAN.md). Das alte komprimierte Image bleibt ohne Fix.
