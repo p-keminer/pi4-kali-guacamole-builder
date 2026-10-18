@@ -26,7 +26,7 @@ class FakeWorker:
 
 
 class WebInputTests(unittest.TestCase):
-    def run_request(self, download_only, remote_enabled=None, packages=False, direct_ssh=None):
+    def run_request(self, download_only, remote_enabled=None, packages=False, direct_ssh=None, keyboard_layout=None):
         secret = "  Remote:<&\"'🙂  "
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)
@@ -36,6 +36,8 @@ class WebInputTests(unittest.TestCase):
                 {"name": "Test", "mac": "02:11:22:33:44:55", "password": "11111111"}
             ]}
             include_remote = remote_enabled is not False
+            if keyboard_layout is not None:
+                payload["keyboard_layout"] = keyboard_layout
             if include_remote:
                 payload["remote"] = {"username": "kali", "guacamole_password": secret}
                 if direct_ssh is not None:
@@ -84,6 +86,14 @@ class WebInputTests(unittest.TestCase):
         access = web.validate(config).remote
         self.assertEqual(access.username, "kali")
         self.assertFalse(access.direct_ssh)
+
+    def test_keyboard_layout_reaches_worker_with_compatible_default(self):
+        for layout in (None, "de", "us"):
+            with self.subTest(layout=layout):
+                config, _ = self.run_request(download_only=False, keyboard_layout=layout)
+                self.assertEqual(web.validate(config).keyboard_layout, layout or "de")
+                if layout is not None:
+                    self.assertEqual(config["keyboard_layout"], layout)
 
     def test_explicit_switch_off_reaches_worker(self):
         config, _ = self.run_request(download_only=False, direct_ssh=False)

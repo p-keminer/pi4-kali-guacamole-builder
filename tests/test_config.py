@@ -13,6 +13,15 @@ class RemoteConfigurationTests(unittest.TestCase):
     def test_wifi_only_configuration_remains_valid(self):
         self.assertIsNone(validate(sample()).remote)
 
+    def test_keyboard_layout_defaults_to_german_and_accepts_only_de_or_us(self):
+        self.assertEqual(validate(sample()).keyboard_layout, "de")
+        for layout in ("de", "us"):
+            data = {**sample(), "keyboard_layout": layout}
+            self.assertEqual(validate(data).keyboard_layout, layout)
+        for layout in (None, True, 1, "en", "DE", "de,us", "de\n", []):
+            with self.subTest(layout=layout), self.assertRaises(ConfigError):
+                validate({**sample(), "keyboard_layout": layout})
+
     def test_guacamole_access_preserves_password_exactly(self):
         data = sample()
         for password in ("change-me-before-use", "x", " ", "  Ä:<tag>&\"'🙂  "):

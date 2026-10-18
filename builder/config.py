@@ -26,11 +26,16 @@ class Configuration:
     ssid: str
     devices: tuple[Device, ...]
     remote: RemoteAccess | None = None
+    keyboard_layout: str = "de"
 
 
 def validate(data: dict) -> Configuration:
-    if not isinstance(data, dict) or set(data) not in ({"ssid", "devices"}, {"ssid", "devices", "remote"}):
+    if (not isinstance(data, dict) or not {"ssid", "devices"} <= set(data)
+            or set(data) - {"ssid", "devices", "remote", "keyboard_layout"}):
         raise ConfigError("WLAN-Name und Steuergeräte angeben.")
+    keyboard_layout = data.get("keyboard_layout", "de")
+    if keyboard_layout not in ("de", "us"):
+        raise ConfigError("Tastaturlayout muss de oder us sein.")
     ssid = data["ssid"]
     if not isinstance(ssid, str) or not 1 <= len(ssid.encode("utf-8")) <= 32:
         raise ConfigError("Der WLAN-Name muss 1 bis 32 UTF-8-Bytes lang sein.")
@@ -79,4 +84,4 @@ def validate(data: dict) -> Configuration:
         if not isinstance(direct_ssh, bool):
             raise ConfigError("SSH im Steuernetz: aktivieren oder deaktivieren.")
         remote = RemoteAccess(username, password, direct_ssh)
-    return Configuration(ssid, tuple(devices), remote)
+    return Configuration(ssid, tuple(devices), remote, keyboard_layout)

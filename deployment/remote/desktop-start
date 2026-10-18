@@ -1,4 +1,7 @@
 #!/bin/sh
+set -e
 unset SESSION_MANAGER
 unset DBUS_SESSION_BUS_ADDRESS
+. /etc/default/keyboard
+/usr/bin/setxkbmap -model "$XKBMODEL" -layout "$XKBLAYOUT" -variant "$XKBVARIANT" -option "$XKBOPTIONS"
 exec /usr/bin/dbus-run-session -- /usr/bin/startxfce4

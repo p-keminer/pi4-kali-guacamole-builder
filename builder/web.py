@@ -39,6 +39,8 @@ class Application:
         config = {}
         if not download_only:
             config = {"ssid": payload.get("ssid"), "devices": payload.get("devices")}
+            if "keyboard_layout" in payload:
+                config["keyboard_layout"] = payload["keyboard_layout"]
             if self.remote_enabled:
                 config["remote"] = payload.get("remote")
             elif "remote" in payload:

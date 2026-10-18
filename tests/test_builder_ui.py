@@ -40,6 +40,8 @@ def visible_backend_messages():
                 messages.update(examples(node.exc.args[0]))
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "progress" and len(node.args) > 1:
                 messages.update(examples(node.args[1]))
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "hash_file" and len(node.args) > 2:
+                messages.update(examples(node.args[2]))
     return sorted(messages)
 
 
@@ -70,7 +72,7 @@ window.addEventListener('load', async () => {
       assert(document.querySelector('#build').textContent === 'Build image', 'Reload labels not translated');
       assert(document.querySelector('#guacamole-password').value === 'change-me-before-use', 'Guacamole default changed');
       assert(!document.querySelector('#direct-ssh').checked, 'SSH no longer defaults off');
-      result = {passed:true, checks:['labels','form values','switch','password visibility','dynamic devices','progress','errors','validation','picker language','reload','backend messages']};
+      result = {passed:true, checks:['labels','form values','switch','password visibility','dynamic devices','keyboard layout','progress','errors','validation','picker language','reload','backend messages']};
     } else {
       assert(!document.querySelector('#remote-username'), 'Internal username must not be a field');
       const first = document.querySelector('.device');
@@ -100,6 +102,12 @@ window.addEventListener('load', async () => {
       document.querySelector('[data-language=de]').click();
       assert(name.validationMessage === 'Dieses Feld ausfüllen.', 'Validation did not switch back');
       name.value = 'My phone'; name.dispatchEvent(new Event('input', {bubbles:true}));
+      for (const [selectedLanguage, layout] of [['de','de'],['en','us']]) {
+        document.querySelector(`[data-language=${selectedLanguage}]`).click();
+        await document.querySelector('#builder').onsubmit({preventDefault(){}});
+        assert(window.fixtureRequests.at(-1).payload.keyboard_layout === layout, 'Image keyboard does not match active language');
+        display({status:'idle',percent:0,message:'Bereit'});
+      }
       const status = document.querySelector('#status');
       display({status:'running',percent:68,message:'Desktop und Shell einrichten',operation:'image'});
       const runningBefore = JSON.stringify(snapshot());

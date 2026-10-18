@@ -66,6 +66,8 @@ Chroot. Windows-/WSL-Bau und Linux-Serverstart sind geprüft; eine separate nati
 Linux-Desktop-Abnahme steht noch aus.
 
 Die Oberfläche läuft ausschließlich auf `127.0.0.1`.
+Die gewählte Builder-Sprache bestimmt auch das Tastaturlayout im Image:
+**DE** setzt Deutsch, **EN** Englisch (US), für Konsole und XFCE.
 Ohne lokalen Paketordner benötigen Paketdownloads beim Bauen Internet. Auf dem Pi
 ist für das Steuer-WLAN kein Internet nötig.
 Das gestartete Builder-Terminal während des Imagebaus geöffnet lassen.

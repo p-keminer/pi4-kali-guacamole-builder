@@ -215,6 +215,8 @@ const english = {
   'Unzulässiger Host': 'Host not allowed', 'Nicht gefunden': 'Not found',
   'Ungültige lokale Anfrage': 'Invalid local request', 'Ungültige Anfragegröße.': 'Invalid request size.',
   'WLAN-Name und Steuergeräte angeben.': 'Enter a Wi-Fi name and control devices.',
+  'Tastaturlayout muss de oder us sein.': 'Keyboard layout must be de or us.',
+  'Tastaturkonfiguration benötigt die eingehängte Kali-Imagekopie.': 'Keyboard configuration requires the mounted Kali image copy.',
   'Der WLAN-Name muss 1 bis 32 UTF-8-Bytes lang sein.': 'The Wi-Fi name must be 1 to 32 UTF-8 bytes long.',
   'Der WLAN-Name darf keine Steuerzeichen enthalten.': 'The Wi-Fi name must not contain control characters.',
   'Mindestens ein Steuergerät eintragen.': 'Add at least one control device.',
@@ -230,7 +232,7 @@ const english = {
   'Guacamole: ein Passwort angeben.': 'Guacamole: enter a password.',
   'Guacamole: das Passwort darf keine Steuerzeichen enthalten.': 'Guacamole: the password must not contain control characters.',
   'SSH im Steuernetz: aktivieren oder deaktivieren.': 'Control-network SSH: enable or disable.',
-  'Kali-Basis prüfen': 'Checking Kali base image', 'Kali-Basis geprüft': 'Kali base image verified',
+  'Kali-Basis prüfen': 'Checking Kali base image', 'Kali-Prüfsumme berechnet': 'Kali checksum calculated', 'Kali-Basis geprüft': 'Kali base image verified',
   'Imagekopie entpacken': 'Extracting image copy',
   'Kali-Pakete für WLAN, Desktop und Shell vorbereiten': 'Preparing Kali packages for Wi-Fi, desktop and shell',
   'Kali-Pakete für das Steuernetz vorbereiten': 'Preparing Kali packages for control Wi-Fi',
@@ -476,7 +478,7 @@ $('#builder').onsubmit = async event => {
   const devices = [...document.querySelectorAll('.device')].map(row =>
     Object.fromEntries([...row.querySelectorAll('input')].map(input => [input.name, input.value])));
   try {
-    const payload = {image: $('#image').value, packages: $('#packages').value, ssid: $('#ssid').value, devices};
+    const payload = {image: $('#image').value, packages: $('#packages').value, ssid: $('#ssid').value, devices, keyboard_layout: language === 'en' ? 'us' : 'de'};
     if (remoteEnabled) payload.remote = {username: 'kali', guacamole_password: $('#guacamole-password').value, direct_ssh: $('#direct-ssh').checked};
     await post('/api/build', payload);
     display({status: 'running', percent: 0, message: 'Bauumgebung starten'});

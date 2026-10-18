@@ -18,6 +18,7 @@ from .network import prepare_base, render
 from . import packages as package_bundle
 from . import remote
 from . import wifi_driver
+from . import keyboard
 
 REPO = Path(__file__).resolve().parent.parent
 BASE = json.loads((REPO / "base-image.json").read_text())
@@ -294,6 +295,7 @@ class Build:
                         prepare_base(self.root)
                         for path, (mode, content) in render(configuration).items():
                             self.write(path, content, mode)
+                        keyboard.install(self, configuration.keyboard_layout)
                         # The separate pi4-shell service owns SSH when remote access is installed.
                         self.chroot("systemctl", "mask", "ssh.service", "ssh.socket")
                         self.chroot("systemctl", "unmask", "hostapd.service")
@@ -344,6 +346,7 @@ class Build:
             output_hash = self.hash_file(partial, 98, "Ausgabe prüfen")
             manifest = {"base": BASE, "output_sha256": output_hash, "architecture": "arm64",
                         "milestone": "guacamole" if configuration.remote else "control-wifi-only", "devices": len(configuration.devices),
+                        "keyboard_layout": configuration.keyboard_layout,
                         "packages": installed_packages.strip().splitlines()}
             if configuration.remote:
                 manifest["remote"] = {"guacamole": remote.LOCK["guacamole"], "tomcat": remote.LOCK["tomcat"],
