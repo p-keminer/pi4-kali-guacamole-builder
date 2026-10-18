@@ -5,6 +5,7 @@ from .config import Configuration
 
 CONTROL_IFACE = "ctrl0"
 CONTROL_IP = "10.78.0.1"
+CONTROL_HOST = "pi4"
 COUNTRY = "DE"
 CHANNEL = 6
 
@@ -91,13 +92,17 @@ BindsTo=sys-subsystem-net-devices-ctrl0.device
 Restart=on-failure
 RestartSec=2
 """),
-        "etc/dnsmasq.d/pi4-control.conf": (0o644, f"""# DHCP only in this first milestone. No DNS or internet gateway.
-port=0
+        "etc/dnsmasq.d/pi4-control.conf": (0o644, f"""# Local control network and hostname; no upstream DNS or internet forwarding.
 interface={CONTROL_IFACE}
+except-interface=lo
 bind-dynamic
+no-resolv
+no-hosts
+local=/{CONTROL_HOST}/
+host-record={CONTROL_HOST},{CONTROL_IP}
 dhcp-range=10.78.0.20,10.78.0.99,255.255.255.0,12h
-dhcp-option=3
-dhcp-option=6
+dhcp-option=3,{CONTROL_IP}
+dhcp-option=6,{CONTROL_IP}
 dhcp-authoritative
 """),
         "etc/systemd/system/dnsmasq.service.d/pi4.conf": (0o644, """[Unit]
@@ -110,7 +115,7 @@ Wants=
 Before=
 
 [Service]
-# DHCP only: do not register dnsmasq as the system's DNS resolver.
+# Control clients only: do not replace the Pi's system DNS resolver.
 ExecStartPost=
 ExecStop=
 """),
@@ -125,6 +130,8 @@ table inet pi4 {
     iifname "lo" accept
     ct state established,related accept
     iifname "ctrl0" udp sport 68 udp dport 67 accept
+    iifname "ctrl0" udp dport 53 accept
+    iifname "ctrl0" tcp dport 53 accept
     iifname "ctrl0" ip protocol icmp accept
   }
   chain forward {

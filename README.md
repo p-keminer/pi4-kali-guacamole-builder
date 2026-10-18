@@ -114,10 +114,10 @@ Für den aktuellen Bau sind mindestens 32-GB-Karten vorgesehen. Das Image ist ru
 Arbeitskopie und Ergebnis freihalten. Auf diesem Laptop wird die WSL-Platte auf C:
 gespeichert und verbraucht dort ebenfalls Speicher.
 
-Das geflashte WLAN-Testimage verwendet das interne Broadcom-WLAN als `ctrl0`,
-Deutschland, Kanal 6, `10.78.0.1/24` und DHCP-Adressen `.20` bis `.99`. Sie bietet
-zunächst keinen Internetzugang und keine Webseite. Eine Handy-Meldung über fehlendes
-Internet ist deshalb erwartbar. Eine feste private WLAN-MAC ist möglich; eine bei
+Das Steuernetz verwendet das interne Broadcom-WLAN als `ctrl0`, Deutschland,
+Kanal 6, `10.78.0.1/24` und DHCP-Adressen `.20` bis `.99`. Der lokale Name `pi4`
+führt zur Guacamole-Oberfläche. Das Steuernetz bietet keinen Internetzugang;
+eine entsprechende Handy-Meldung ist deshalb erwartbar. Eine feste private WLAN-MAC ist möglich; eine bei
 jeder Verbindung wechselnde MAC passt nicht zur hinterlegten Gerätezuordnung.
 
 Passwörter werden nicht als persönliche Konfigurationsdatei gespeichert. Das
@@ -128,9 +128,10 @@ behandeln. Es gibt keinen allgemeinen WLAN-Ersatzschlüssel.
 
 Offizielles Kali-Image auswählen → Steuergeräte und Zugangsdaten eintragen →
 lokal angepasstes Image erzeugen → flashen → Steuernetz verbinden →
-Im Steuer-WLAN das Zertifikat unter `http://10.78.0.1/cert` herunterladen und
+Im Steuer-WLAN das Zertifikat unter `http://pi4/cert` herunterladen und
 auf dem Steuergerät als vertrauenswürdig einrichten. Anschließend
-`https://10.78.0.1/` öffnen und Desktop oder Shell auswählen. Das öffentliche
+`https://pi4/` öffnen und Desktop oder Shell auswählen. Der Zertifikatsdownload
+ist auch unter `http://10.78.0.1/cert` erreichbar. Das öffentliche
 Zertifikat liegt zusätzlich als `pi4-ca.crt` im Image-Ausgabeordner.
 
 Die Sichtbarkeit wird später mit `wifi visible` und `wifi invisible` umgeschaltet.

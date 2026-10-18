@@ -7,6 +7,7 @@ import tempfile
 
 
 ADDRESS = "10.78.0.1"
+HOSTNAME = "pi4"
 PUBLIC_NAME = "pi4-ca.crt"
 
 
@@ -70,13 +71,15 @@ def prepare(build, private_dir, output_dir):
         extensions.write_text("basicConstraints=critical,CA:FALSE\n"
                               "keyUsage=critical,digitalSignature,keyEncipherment\n"
                               "extendedKeyUsage=serverAuth\n"
-                              f"subjectAltName=IP:{ADDRESS}\n"
+                              f"subjectAltName=IP:{ADDRESS},DNS:{HOSTNAME}\n"
                               "subjectKeyIdentifier=hash\n"
                               "authorityKeyIdentifier=keyid,issuer\n", encoding="ascii")
         build.run([openssl, "x509", "-req", "-in", str(request), "-CA", str(ca_certificate),
                    "-CAkey", str(ca_key), "-set_serial", hex(secrets.randbits(159) or 1),
                    "-sha256", "-days", "397", "-extfile", str(extensions), "-out", str(certificate)])
         build.run([openssl, "verify", "-x509_strict", "-purpose", "sslserver", "-verify_ip", ADDRESS,
+                   "-CAfile", str(ca_certificate), str(certificate)])
+        build.run([openssl, "verify", "-x509_strict", "-purpose", "sslserver", "-verify_hostname", HOSTNAME,
                    "-CAfile", str(ca_certificate), str(certificate)])
         files = CertificateFiles(ca_certificate.read_text(encoding="ascii"),
                                  certificate.read_text(encoding="ascii"), key.read_text(encoding="ascii"))

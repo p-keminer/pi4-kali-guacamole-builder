@@ -25,20 +25,29 @@ class CertificateTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.temporary.cleanup()
 
-    def test_server_chain_ip_and_usage_verify_with_real_openssl(self):
+    def test_server_chain_ip_hostname_and_usage_verify_with_real_openssl(self):
         server = self.folder / "server.crt"
         server.write_text(self.files.server_certificate)
         result = subprocess.run(["openssl", "verify", "-x509_strict", "-purpose", "sslserver",
                                  "-verify_ip", "10.78.0.1", "-CAfile", str(self.folder / "first/pi4-ca.crt"),
                                  str(server)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
+        hostname = subprocess.run(["openssl", "verify", "-x509_strict", "-purpose", "sslserver",
+                                   "-verify_hostname", "pi4", "-CAfile", str(self.folder / "first/pi4-ca.crt"),
+                                   str(server)], capture_output=True, text=True)
+        self.assertEqual(hostname.returncode, 0, hostname.stderr)
         wrong_ip = subprocess.run(["openssl", "verify", "-verify_ip", "10.78.0.2", "-CAfile",
                                    str(self.folder / "first/pi4-ca.crt"), str(server)], capture_output=True)
         self.assertNotEqual(wrong_ip.returncode, 0)
+        wrong_hostname = subprocess.run(["openssl", "verify", "-verify_hostname", "other.test", "-CAfile",
+                                         str(self.folder / "first/pi4-ca.crt"), str(server)], capture_output=True)
+        self.assertNotEqual(wrong_hostname.returncode, 0)
         certificate = subprocess.check_output(["openssl", "x509", "-in", str(server), "-text", "-noout"], text=True)
         self.assertIn("CA:FALSE", certificate)
         self.assertIn("TLS Web Server Authentication", certificate)
         self.assertIn("IP Address:10.78.0.1", certificate)
+        self.assertIn("DNS:pi4", certificate)
+        self.assertNotIn("DNS:pi4.test", certificate)
 
     def test_rebuild_reuses_trust_anchor_but_rotates_server_key(self):
         key_path = self.folder / "private/ca/ca.key"
