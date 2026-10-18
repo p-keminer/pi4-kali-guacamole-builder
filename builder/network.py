@@ -1,5 +1,6 @@
 """Render standard Linux configuration. No custom runtime network daemon."""
 from hashlib import pbkdf2_hmac
+from pathlib import Path
 from .config import Configuration
 
 CONTROL_IFACE = "ctrl0"
@@ -8,12 +9,29 @@ COUNTRY = "DE"
 CHANNEL = 6
 
 
+def prepare_base(root: Path) -> None:
+    """Hand the pinned image's Ethernet DHCP profile to NetworkManager."""
+    profile = root / "etc/network/interfaces.d/eth0"
+    if profile.is_symlink():
+        raise RuntimeError("Unerwartetes Ethernetprofil in der Kali-Basis.")
+    if not profile.exists():
+        return
+    lines = [line.split("#", 1)[0].strip() for line in profile.read_text().splitlines()]
+    if [line for line in lines if line] != ["auto eth0", "allow-hotplug eth0", "iface eth0 inet dhcp"]:
+        raise RuntimeError("Unbekanntes Ethernetprofil; Kali-Basis vor der Änderung prüfen.")
+    # ifupdown's auto and hotplug jobs otherwise contend for the same lock
+    # without a cable. Removing only auto leaves hotplug and NM exclusion active.
+    profile.unlink()
+
+
 def render(config: Configuration) -> dict[str, tuple[int, str]]:
     psk = "".join(
         f"{d.mac} {pbkdf2_hmac('sha1', d.password.encode('ascii'), config.ssid.encode('utf-8'), 4096, 32).hex()}\n"
         for d in config.devices
     )
-    return {
+    web_rule = '    iifname "ctrl0" tcp dport { 80, 443 } accept\n' if config.remote else ''
+    ssh_rule = '    iifname "ctrl0" tcp dport 22 accept\n' if config.remote and config.remote.direct_ssh else ''
+    files = {
         "etc/systemd/network/10-pi4-control.link": (0o644, """[Match]
 Driver=brcmfmac
 
@@ -130,3 +148,8 @@ RemainAfterExit=yes
 WantedBy=multi-user.target
 """),
     }
+    path = "etc/nftables.conf"
+    mode, firewall = files[path]
+    files[path] = (mode, firewall.replace('    iifname "ctrl0" ip protocol icmp accept\n',
+                                        '    iifname "ctrl0" ip protocol icmp accept\n' + web_rule + ssh_rule))
+    return files

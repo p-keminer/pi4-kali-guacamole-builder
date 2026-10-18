@@ -1,0 +1,24 @@
+Pi4 Guacamole UI extension, 2026-10-18
+
+The mobile controls, language selector, clipboard deferral and corresponding
+layout are adapted from p-keminer/network-sensor, deployment/guacamole/resources,
+Git commit 53b4dfe134d68b3021e0bc862875ba457960fdc6. That subtree was clean when
+copied. The original MIT license is included as LICENSE-network-sensor.txt.
+
+Copied unchanged: fonts/IBMPlexSans-Medium.woff2,
+fonts/IBMPlexSans-SemiBold.woff2, icons/chevron-left.svg,
+icons/chevron-down.svg, icons/settings.svg, icons/x.svg.
+
+IBM Plex fonts: Copyright 2017 IBM Corp., SIL Open Font License 1.1.
+Full license: fonts/LICENSE.txt.
+Lucide icons: ISC, with applicable Feather MIT notices.
+Full licenses: icons/LICENSE.
+
+Adaptations: Pi4 namespace; removal of the old authentication and maintenance
+API; native Guacamole connection selection; preserved native client linkage;
+builder-aligned dark surfaces and rounded controls; full-width action rows.
+No private user configuration or credentials are included.
+
+The extension targets Apache Guacamole 1.6.0, supplied separately under its own
+Apache License 2.0. No Guacamole application files are bundled here.
+Extension interface: https://guacamole.apache.org/doc/1.6.0/gug/guacamole-ext.html

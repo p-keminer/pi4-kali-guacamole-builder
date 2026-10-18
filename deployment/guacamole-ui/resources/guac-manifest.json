@@ -1,0 +1,17 @@
+{
+  "guacamoleVersion": "1.6.0",
+  "name": "Pi4 Desktop and Shell",
+  "namespace": "pi4",
+  "js": ["pi4.js"],
+  "css": ["pi4.css"],
+  "html": ["terminal-keys.html", "client-menu.html", "language.html", "home-language.html"],
+  "translations": ["translations/de.json", "translations/en.json"],
+  "resources": {
+    "fonts/IBMPlexSans-Medium.woff2": "font/woff2",
+    "fonts/IBMPlexSans-SemiBold.woff2": "font/woff2",
+    "icons/chevron-left.svg": "image/svg+xml",
+    "icons/chevron-down.svg": "image/svg+xml",
+    "icons/settings.svg": "image/svg+xml",
+    "icons/x.svg": "image/svg+xml"
+  }
+}

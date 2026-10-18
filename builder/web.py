@@ -11,6 +11,7 @@ import time
 import webbrowser
 
 from .config import ConfigError, validate
+from .packages import read_bundle
 
 REPO = Path(__file__).resolve().parent.parent
 BASE = json.loads((REPO / "base-image.json").read_text())
@@ -26,31 +27,49 @@ def linux_path(path):
 
 
 class Application:
-    def __init__(self):
+    def __init__(self, remote_enabled=False):
+        self.remote_enabled = remote_enabled
         self.token = secrets.token_urlsafe(32)
         self.lock = threading.Lock()
         self.state = {"status": "idle", "percent": 0, "message": "Bereit"}
         self.cancel_file = None
         self.picking_image = False
 
-    def start(self, payload):
-        config = {"ssid": payload.get("ssid"), "devices": payload.get("devices")}
-        validate(config)
+    def start(self, payload, download_only=False):
+        config = {}
+        if not download_only:
+            config = {"ssid": payload.get("ssid"), "devices": payload.get("devices")}
+            if self.remote_enabled:
+                config["remote"] = payload.get("remote")
+            elif "remote" in payload:
+                raise ConfigError("Dieser Builder erstellt ausschließlich das Steuer-WLAN.")
+            validate(config)
         image = Path(payload.get("image", ""))
         if not image.is_file():
             raise ConfigError("Vorhandene Kali-Imagedatei auswählen.")
+        packages = payload.get("packages", "")
+        if not isinstance(packages, str):
+            raise ConfigError("Ungültiger Paketordner.")
+        packages = Path(packages) if packages.strip() and not download_only else None
+        if packages:
+            read_bundle(packages, BASE["sha256"], include_remote=self.remote_enabled)
         with self.lock:
             if self.state["status"] == "running" or self.picking_image:
                 raise ConfigError("Laufenden Imagebau oder Dateiauswahl zuerst abschließen.")
-            output = REPO / "dist" / (time.strftime("build-%Y%m%d-%H%M%S-") + secrets.token_hex(3))
+            category = "cache" if download_only else "dist"
+            prefix = "packages-" if download_only else "build-"
+            output = REPO / category / (time.strftime(prefix + "%Y%m%d-%H%M%S-") + secrets.token_hex(3))
             output.mkdir(parents=True)
             self.cancel_file = output / "cancel.request"
-            self.state = {"status": "running", "percent": 0, "message": "Bauumgebung starten"}
-            threading.Thread(target=self.worker, args=(image, output, config), daemon=True).start()
+            self.state = {"status": "running", "percent": 0, "message": "Bauumgebung starten",
+                          "operation": "packages" if download_only else "image"}
+            threading.Thread(target=self.worker, args=(image, output, config, packages, download_only), daemon=True).start()
 
-    def pick_image(self, initial):
+    def pick_image(self, initial, kind="image"):
         if not isinstance(initial, str):
             raise ConfigError("Ungültiger Dateipfad.")
+        if kind not in ("image", "packages"):
+            raise ConfigError("Ungültige Dateiauswahl.")
         with self.lock:
             if self.state["status"] == "running" or self.picking_image:
                 raise ConfigError("Laufenden Imagebau oder Dateiauswahl zuerst abschließen.")
@@ -58,7 +77,7 @@ class Application:
         try:
             # Separate main thread for the native dialog; status polling stays responsive.
             result = subprocess.run([sys.executable, "-m", "builder.file_picker"],
-                                    input=json.dumps(initial), cwd=REPO, capture_output=True,
+                                    input=json.dumps({"initial": initial, "kind": kind}), cwd=REPO, capture_output=True,
                                     text=True, encoding="utf-8")
             if result.returncode:
                 raise ConfigError("Dateiauswahl konnte nicht geöffnet werden. Dateipfad direkt eingeben.")
@@ -67,10 +86,16 @@ class Application:
             with self.lock:
                 self.picking_image = False
 
-    def worker(self, image, output, config):
+    def worker(self, image, output, config, packages=None, download_only=False):
         try:
             args = ["python3", "-m", "builder.image", "--image", linux_path(image),
                     "--output", linux_path(output), "--cancel-file", linux_path(self.cancel_file)]
+            if download_only:
+                args += ["--download-packages"]
+                if self.remote_enabled:
+                    args += ["--with-remote"]
+            elif packages:
+                args += ["--packages", linux_path(packages)]
             if os.name == "nt":
                 args = ["wsl.exe", "-d", "Ubuntu-24.04", "-u", "root", "--cd", linux_path(REPO), "--exec", *args]
             with (output / "worker.log").open("w", encoding="utf-8") as errors:
@@ -97,7 +122,7 @@ class Application:
                 if self.state["status"] == "running" or (code and self.state["status"] == "complete"):
                     self.state.update(status="failed", message="Bauprozess fehlgeschlagen. worker.log im Ausgabeordner prüfen.")
                 if self.state["status"] == "complete":
-                    self.state["output"] = str(output / "pi4-wlan.img.xz")
+                    self.state["output"] = str(output / ("packages" if download_only else "pi4-wlan.img.xz"))
         except Exception as error:
             with self.lock:
                 self.state.update(status="failed", message=str(error))
@@ -109,8 +134,8 @@ class Application:
                 self.state["message"] = "Abbruch angefordert; Imagekopie wird ausgehängt"
 
 
-def serve(open_browser=True):
-    app = Application()
+def serve(open_browser=True, remote_enabled=False):
+    app = Application(remote_enabled=remote_enabled)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -135,10 +160,11 @@ def serve(open_browser=True):
                 return self.send(200, (REPO / "builder/ui.html").read_bytes(), "text/html")
             if self.path == "/assets/banner.png":
                 return self.send(200, (REPO / "builder/assets/banner.png").read_bytes(), "image/png")
-            if self.path in ("/assets/icons/folder-open.svg", "/assets/icons/eye.svg", "/assets/icons/eye-off.svg", "/assets/icons/plus.svg"):
+            if self.path in ("/assets/icons/folder-open.svg", "/assets/icons/eye.svg", "/assets/icons/eye-off.svg", "/assets/icons/plus.svg", "/assets/icons/minus.svg"):
                 return self.send(200, (REPO / "builder" / self.path.lstrip("/")).read_bytes(), "image/svg+xml")
             if self.path == "/api/setup":
-                return self.send(200, {"token": app.token, "image": str(REPO / "images" / BASE["filename"]), "base": BASE})
+                return self.send(200, {"token": app.token, "image": str(REPO / "images" / BASE["filename"]),
+                                       "base": BASE, "remote_enabled": app.remote_enabled})
             if self.path == "/api/status":
                 with app.lock:
                     return self.send(200, app.state.copy())
@@ -156,10 +182,12 @@ def serve(open_browser=True):
                 payload = json.loads(self.rfile.read(size))
                 if self.path == "/api/build":
                     app.start(payload)
+                elif self.path == "/api/packages":
+                    app.start(payload, download_only=True)
                 elif self.path == "/api/cancel":
                     app.cancel()
                 elif self.path == "/api/browse":
-                    return self.send(200, {"path": app.pick_image(payload.get("initial", ""))})
+                    return self.send(200, {"path": app.pick_image(payload.get("initial", ""), payload.get("kind", "image"))})
                 else:
                     return self.send(404, {"message": "Nicht gefunden"})
                 self.send(200, {"ok": True})
@@ -182,4 +210,6 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument("--no-browser", action="store_true")
-    serve(not parser.parse_args().no_browser)
+    parser.add_argument("--with-remote", action="store_true", help="Vorbereitete Desktop-/Shell-Integration aktivieren")
+    args = parser.parse_args()
+    serve(not args.no_browser, remote_enabled=args.with_remote)

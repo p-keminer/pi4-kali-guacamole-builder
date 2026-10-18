@@ -1,0 +1,17 @@
+{
+  "APP": {"NAME": "Pi4 – Desktop und Shell"},
+  "PI4": {
+    "KEY_HOME": "Pos1",
+    "KEY_END": "Ende",
+    "KEY_LEFT": "Links",
+    "KEY_RIGHT": "Rechts",
+    "KEY_UP": "Hoch",
+    "KEY_DOWN": "Runter",
+    "KEY_DELETE": "Entf",
+    "NAVIGATION": "Terminalnavigation",
+    "SETTINGS": "Einstellungen",
+    "LANGUAGE": "Sprache",
+    "CLOSE_MENU": "Menü schließen",
+    "OPEN_CLIPBOARD": "Zwischenablage öffnen"
+  }
+}

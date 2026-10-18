@@ -1,0 +1,182 @@
+"""Configuration/asset boundaries, not a claim of a running Pi desktop."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import time
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+import xml.etree.ElementTree as ET
+import zipfile
+
+from builder import remote
+
+
+class RemoteConfigurationTests(unittest.TestCase):
+    def setUp(self):
+        self.access = SimpleNamespace(username="kali", password=' x:<>"&ü ${GUAC_USERNAME} ')
+        self.host_key = "[127.0.0.1]:2222 ssh-ed25519 AAAATEST"
+        self.files = remote.render(self.access, "VNCTest8", self.host_key)
+
+    def test_common_login_xml_escaping_and_independent_connections(self):
+        mode, xml = self.files["etc/guacamole/user-mapping.xml"]
+        self.assertEqual(mode, 0o640)
+        document = ET.fromstring(xml)
+        accounts = document.findall("authorize")
+        self.assertEqual(len(accounts), 1)
+        self.assertEqual(accounts[0].attrib,
+                         {"username": "kali", "encoding": "sha256",
+                          "password": hashlib.sha256(self.access.password.encode("utf-8")).hexdigest()})
+        connections = {node.attrib["name"]: node for node in accounts[0].findall("connection")}
+        self.assertEqual(set(connections), {"Desktop", "Shell"})
+        self.assertEqual(connections["Desktop"].findtext("protocol"), "vnc")
+        self.assertEqual(connections["Shell"].findtext("protocol"), "ssh")
+        shell = {node.attrib["name"]: node.text for node in connections["Shell"].findall("param")}
+        self.assertEqual(shell["username"], "${GUAC_USERNAME}")
+        self.assertEqual(shell["password"], "${GUAC_PASSWORD}")
+        self.assertEqual(shell["host-key"], self.host_key)
+        self.assertIn("new-session -A -s pi4", shell["command"])
+        self.assertNotIn(self.access.password, shell.values())
+
+    def test_remote_transports_listen_on_loopback_without_root_login(self):
+        ssh = self.files["etc/pi4/sshd_config"][1]
+        self.assertIn("ListenAddress 127.0.0.1:2222\n", ssh)
+        self.assertNotIn("0.0.0.0", ssh)
+        self.assertIn("AllowUsers kali\n", ssh)
+        self.assertIn("PermitRootLogin no\n", ssh)
+        guacd = self.files["etc/systemd/system/pi4-guacd.service"][1]
+        self.assertIn("-b 127.0.0.1 -l 4822", guacd)
+        desktop = self.files["etc/systemd/system/pi4-desktop.service"][1]
+        self.assertIn("User=kali\n", desktop)
+        self.assertIn("-localhost yes", desktop)
+        server = ET.fromstring(self.files["opt/pi4/tomcat-base/conf/server.xml"][1])
+        connectors = server.findall("./Service/Connector")
+        self.assertEqual(len(connectors), 1)
+        self.assertEqual(connectors[0].attrib["address"], "127.0.0.1")
+        self.assertEqual(connectors[0].attrib["port"], "8080")
+
+    def test_direct_ssh_is_explicit_and_waits_for_firewall(self):
+        access = SimpleNamespace(username="kali", password="x", direct_ssh=True)
+        files = remote.render(access, "VNCTest8", self.host_key)
+        ssh = files["etc/pi4/sshd_config"][1]
+        self.assertIn("ListenAddress 127.0.0.1:2222\n", ssh)
+        self.assertIn("ListenAddress 0.0.0.0:22\n", ssh)
+        self.assertIn("AllowUsers kali\n", ssh)
+        self.assertIn("PermitRootLogin no\n", ssh)
+        unit = files["etc/systemd/system/pi4-shell.service"][1]
+        self.assertIn("Requires=nftables.service\n", unit)
+        self.assertIn("After=network.target nftables.service\n", unit)
+
+    def test_browser_network_failure_cannot_bind_desktop_to_control_network(self):
+        for path, (_, text) in self.files.items():
+            if path.endswith(".service"):
+                self.assertNotIn("BindsTo=", text, path)
+                self.assertNotIn("hostapd", text, path)
+                self.assertNotIn("network-online.target", text, path)
+        # Account setup must not create a new privileged shell account.
+        with self.assertRaisesRegex(ValueError, "Kali-Konto"):
+            remote.render(SimpleNamespace(username="root", password="x"), "12345678", self.host_key)
+
+    def test_credentials_files_never_contain_the_plain_user_password(self):
+        # SHA256 for auth and GUAC_PASSWORD for SSH avoid a plaintext password file.
+        for name, (mode, value) in self.files.items():
+            self.assertNotIn(self.access.password, value, name)
+            if name != "etc/guacamole/user-mapping.xml":
+                self.assertNotIn("VNCTest8", value, name)
+
+    def test_extension_retains_licences_and_rejects_custom_auth(self):
+        with tempfile.TemporaryDirectory() as work:
+            work = Path(work)
+            resources = work / "resources"
+            resources.mkdir()
+            manifest = {"guacamoleVersion": "1.6.0", "namespace": "pi4", "name": "Pi4"}
+            (resources / "guac-manifest.json").write_text(json.dumps(manifest))
+            (resources / "LICENSE").write_text("upstream licence")
+            remote.extension_jar(resources, work / "extension.jar")
+            with zipfile.ZipFile(work / "extension.jar") as archive:
+                self.assertEqual(set(archive.namelist()), {"LICENSE", "guac-manifest.json"})
+            manifest["authProviders"] = ["old.CustomAuthentication"]
+            (resources / "guac-manifest.json").write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(ValueError, "Standardanmeldung"):
+                remote.extension_jar(resources, work / "rejected.jar")
+
+    def test_zip_path_cannot_escape_install_directory(self):
+        with tempfile.TemporaryDirectory() as work:
+            work = Path(work)
+            archive = work / "bad.war"
+            with zipfile.ZipFile(archive, "w") as target:
+                target.writestr("../outside", "unexpected")
+            with self.assertRaisesRegex(ValueError, "Pfad"):
+                remote._extract_zip(archive, work / "app")
+            self.assertFalse((work / "outside").exists())
+
+    def test_missing_or_changed_artifact_and_cancellation(self):
+        entry = {"file": "test.war", "algorithm": "sha256",
+                 "digest": hashlib.sha256(b"verified").hexdigest()}
+        with tempfile.TemporaryDirectory() as work, patch.object(remote, "ARTIFACTS", (entry,)):
+            work = Path(work)
+            with self.assertRaisesRegex(ValueError, "fehlt"):
+                remote.verify_artifacts(work)
+            path = work / "test.war"
+            path.write_bytes(b"verified")
+            remote.verify_artifacts(work)
+            path.write_bytes(b"modified")
+            with self.assertRaisesRegex(ValueError, "beschädigt"):
+                remote.verify_artifacts(work)
+            def cancelled():
+                raise InterruptedError("cancelled")
+            with self.assertRaises(InterruptedError):
+                remote.verify_artifacts(work, cancelled)
+
+    @unittest.skipUnless(os.name == "posix" and shutil.which("tmux"), "needs native Linux tmux")
+    def test_native_tmux_mobile_bindings_and_terminal_disconnect(self):
+        import pty
+        with tempfile.TemporaryDirectory(prefix="pi4-tmux-test-") as work:
+            command = ["tmux", "-S", str(Path(work) / "socket"),
+                       "-f", str(remote.SOURCE / "pi4.tmux.conf")]
+            def run(*args, check=True):
+                return subprocess.run(command + list(args), check=check,
+                                      capture_output=True, text=True)
+            master = slave = None
+            client = None
+            try:
+                run("new-session", "-d", "-s", "probe", "-x", "80", "-y", "24")
+                self.assertEqual(run("show-options", "-gv", "history-limit").stdout.strip(), "3000")
+                self.assertEqual(run("show-options", "-sv", "escape-time").stdout.strip(), "500")
+                self.assertIn("scroll-up", run("list-keys", "-T", "copy-mode").stdout)
+                master, slave = pty.openpty()
+                client = subprocess.Popen(command + ["attach-session", "-t", "probe"],
+                    stdin=slave, stdout=slave, stderr=slave,
+                    env={**os.environ, "TERM": "xterm-256color"}, start_new_session=True)
+                os.close(slave)
+                slave = None
+                deadline = time.monotonic() + 3
+                while time.monotonic() < deadline:
+                    if run("list-clients").stdout.strip():
+                        break
+                    if client.poll() is not None:
+                        self.fail("tmux client exited before attachment")
+                    time.sleep(.05)
+                else:
+                    self.fail("tmux client never attached")
+                os.close(master)
+                master = None
+                client.wait(timeout=3)
+                # The user's shell and scrollback survive a dropped terminal.
+                self.assertEqual(run("has-session", "-t", "probe", check=False).returncode, 0)
+            finally:
+                for descriptor in (master, slave):
+                    if descriptor is not None:
+                        os.close(descriptor)
+                if client is not None and client.poll() is None:
+                    client.terminate()
+                    client.wait(timeout=3)
+                run("kill-server", check=False)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,27 @@
+{
+  "guacamole": "1.6.0",
+  "tomcat": "9.0.123",
+  "artifacts": [
+    {
+      "file": "guacamole-server-1.6.0.tar.gz",
+      "url": "https://downloads.apache.org/guacamole/1.6.0/source/guacamole-server-1.6.0.tar.gz",
+      "algorithm": "sha256",
+      "signer": "F467E54ACC52F1D2778826865B2977AEE5E4518F",
+      "digest": "8bc45675da96d7b6f39728160181e3d4ff3c08f460f6d26de5805b642bf13f2b"
+    },
+    {
+      "file": "guacamole-1.6.0.war",
+      "url": "https://downloads.apache.org/guacamole/1.6.0/binary/guacamole-1.6.0.war",
+      "algorithm": "sha256",
+      "signer": "F467E54ACC52F1D2778826865B2977AEE5E4518F",
+      "digest": "b41ceb1e2df010b54db563e0b00edb8d5fe9f073c6168462e4c978df0fc6e716"
+    },
+    {
+      "file": "apache-tomcat-9.0.123.tar.gz",
+      "url": "https://downloads.apache.org/tomcat/tomcat-9/v9.0.123/bin/apache-tomcat-9.0.123.tar.gz",
+      "algorithm": "sha512",
+      "signer": "48F8E69F6390C9F25CFEDCD268248959359E722B",
+      "digest": "64b1130e719399c0a409e6996081433b16af8d9c89266c7aaa9849af70a1815feca91e13896f5ccc41451dc5759716d1c84882682de955822c30509de102f290"
+    }
+  ]
+}

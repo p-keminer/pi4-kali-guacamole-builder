@@ -1,0 +1,22 @@
+[Unit]
+Description=Pi4 Guacamole VNC and SSH transport
+After=network.target
+
+[Service]
+Type=simple
+User=pi4-guacd
+Group=pi4-guacd
+RuntimeDirectory=pi4-guacd
+Environment=HOME=/run/pi4-guacd
+Environment=LD_LIBRARY_PATH=/opt/pi4/guacamole/lib
+ExecStart=/opt/pi4/guacamole/sbin/guacd -f -b 127.0.0.1 -l 4822 -L info
+Restart=on-failure
+RestartSec=2
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=true
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,280 @@
+"""Install stock Guacamole, loopback XFCE/VNC and SSH into a mounted Kali image.
+
+APT and downloads belong to the shared package bundle, not this module. No live
+services are started here. The standard Guacamole XML provider is sufficient for
+this single-user, control-WLAN-only installation; there is no custom auth server.
+"""
+import hashlib
+import json
+from pathlib import Path, PurePosixPath
+import secrets
+import shutil
+import tarfile
+import tempfile
+import xml.etree.ElementTree as ET
+import zipfile
+
+SOURCE = Path(__file__).resolve().parent.parent / "deployment" / "remote"
+LOCK = json.loads((SOURCE / "runtime.lock.json").read_text(encoding="utf-8"))
+ARTIFACTS = tuple(LOCK["artifacts"])
+REQUIRED = (
+    "build-essential", "autoconf", "automake", "libtool-bin", "pkg-config",
+    "libcairo2-dev", "libjpeg62-turbo-dev", "libpng-dev", "uuid-dev",
+    "libvncserver-dev", "libpango1.0-dev", "libssh2-1-dev", "libssl-dev",
+    "libwebp-dev", "fonts-dejavu-core", "openjdk-21-jre-headless",
+    "tigervnc-standalone-server", "tigervnc-tools", "xfce4-session",
+    "xfce4-panel", "xfwm4", "xfdesktop4", "xfce4-terminal", "dbus-x11",
+    "openssh-server", "tmux", "openssl",
+)
+SERVICES = ("pi4-guacd.service", "pi4-web.service", "pi4-desktop.service",
+            "pi4-shell.service")
+
+
+def verify_artifacts(folder, check_cancel=lambda: None):
+    """Check official release pins before extraction/installation; never download."""
+    folder = Path(folder)
+    for artifact in ARTIFACTS:
+        check_cancel()
+        path = folder / artifact["file"]
+        if not path.is_file() or path.is_symlink():
+            raise ValueError(f"Guacamole-Datei fehlt: {artifact['file']}")
+        digest = hashlib.new(artifact["algorithm"])
+        with path.open("rb") as stream:
+            while block := stream.read(4 * 1024 * 1024):
+                check_cancel()
+                digest.update(block)
+        if digest.hexdigest() != artifact["digest"]:
+            raise ValueError(f"Guacamole-Datei beschädigt: {artifact['file']}")
+
+
+def _connection(parent, name, protocol, params):
+    connection = ET.SubElement(parent, "connection", name=name)
+    ET.SubElement(connection, "protocol").text = protocol
+    for key, value in params.items():
+        ET.SubElement(connection, "param", name=key).text = str(value)
+
+
+def user_mapping(password, vnc_password, ssh_host_key):
+    """Use native connection tokens so the SSH login follows the Guacamole login."""
+    mapping = ET.Element("user-mapping")
+    user = ET.SubElement(mapping, "authorize", username="kali", encoding="sha256",
+                         password=hashlib.sha256(password.encode("utf-8")).hexdigest())
+    sftp = {"enable-sftp": "true", "sftp-hostname": "127.0.0.1",
+            "sftp-port": "2222", "sftp-username": "${GUAC_USERNAME}",
+            "sftp-password": "${GUAC_PASSWORD}", "sftp-host-key": ssh_host_key}
+    _connection(user, "Desktop", "vnc", {
+        "hostname": "127.0.0.1", "port": "5901", "password": vnc_password,
+        "color-depth": "24", **sftp,
+    })
+    _connection(user, "Shell", "ssh", {
+        "hostname": "127.0.0.1", "port": "2222", "username": "${GUAC_USERNAME}",
+        "password": "${GUAC_PASSWORD}", "host-key": ssh_host_key,
+        "command": "exec /usr/bin/tmux -L pi4-guacamole -f /etc/pi4/tmux.conf new-session -A -s pi4 -c /home/kali",
+        "scrollback": "0", "font-name": "DejaVu Sans Mono", "font-size": "12", **sftp,
+    })
+    ET.indent(mapping, space="  ")
+    return ET.tostring(mapping, encoding="unicode") + "\n"
+
+
+def render(access, vnc_password, ssh_host_key):
+    """Configuration only. Secrets occur only in root/pi4-web-readable files."""
+    if access.username != "kali":
+        raise ValueError("Desktop und Shell verwenden das Kali-Konto kali.")
+    direct_ssh = getattr(access, "direct_ssh", False)
+    ssh_listeners = "ListenAddress 127.0.0.1:2222\n"
+    if direct_ssh:
+        # External SSH is opt-in and constrained to ctrl0 by the root-owned
+        # nftables rules. Never race their startup when binding this listener.
+        ssh_listeners += "ListenAddress 0.0.0.0:22\n"
+    files = {
+        "etc/guacamole/guacamole.properties": (0o644,
+            "guacd-hostname: 127.0.0.1\nguacd-port: 4822\nallowed-languages: de, en\n"),
+        "etc/guacamole/user-mapping.xml": (0o640,
+            user_mapping(access.password, vnc_password, ssh_host_key)),
+        "opt/pi4/tomcat-base/conf/context.xml": (0o644,
+            '<Context useHttpOnly="true"><CookieProcessor sameSiteCookies="strict" /></Context>\n'),
+        "opt/pi4/tomcat-base/conf/logging.properties": (0o644,
+            "handlers=java.util.logging.ConsoleHandler\n.level=INFO\n"
+            "java.util.logging.ConsoleHandler.level=INFO\n"),
+        "etc/pi4/sshd_config": (0o600, "Port 2222\n" + ssh_listeners + """
+AddressFamily inet
+HostKey /etc/pi4/ssh_host_ed25519_key
+PidFile /run/pi4-shell/sshd.pid
+AllowUsers kali
+PermitRootLogin no
+PasswordAuthentication yes
+KbdInteractiveAuthentication no
+PubkeyAuthentication no
+UsePAM yes
+PermitEmptyPasswords no
+PermitTTY yes
+DisableForwarding yes
+PermitUserRC no
+PermitUserEnvironment no
+X11Forwarding no
+Subsystem sftp internal-sftp
+"""),
+        "etc/systemd/system/pi4-shell.service": (0o644, """[Unit]
+Description=Pi4 separate SSH shell through Guacamole
+After=network.target
+
+[Service]
+Type=simple
+RuntimeDirectory=pi4-shell sshd
+RuntimeDirectoryMode=0755
+ExecStart=/usr/sbin/sshd -D -e -f /etc/pi4/sshd_config
+Restart=on-failure
+RestartSec=2
+# tmux owns persistent shell sessions, not the transient SSH connection.
+KillMode=process
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target
+"""),
+        "etc/systemd/system/pi4-desktop.service": (0o644, """[Unit]
+Description=Pi4 Kali XFCE desktop on local VNC
+After=network.target
+
+[Service]
+Type=simple
+User=kali
+Group=kali
+Environment=HOME=/home/kali
+Environment=XDG_RUNTIME_DIR=/run/pi4-desktop
+RuntimeDirectory=pi4-desktop
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/tigervncserver :1 -fg -localhost yes -geometry 1280x720 -depth 24 -SecurityTypes VncAuth -PasswordFile /home/kali/.config/tigervnc/passwd -AlwaysShared -xstartup /opt/pi4/desktop-start
+Restart=on-failure
+RestartSec=2
+KillMode=control-group
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target
+"""),
+    }
+    for name, destination, mode in (
+        ("server.xml", "opt/pi4/tomcat-base/conf/server.xml", 0o644),
+        ("desktop-start", "opt/pi4/desktop-start", 0o755),
+        ("pi4.tmux.conf", "etc/pi4/tmux.conf", 0o644),
+        ("pi4-web.service", "etc/systemd/system/pi4-web.service", 0o644),
+        ("pi4-guacd.service", "etc/systemd/system/pi4-guacd.service", 0o644),
+    ):
+        files[destination] = (mode, (SOURCE / name).read_text(encoding="utf-8"))
+    if direct_ssh:
+        key = "etc/systemd/system/pi4-shell.service"
+        mode, text = files[key]
+        files[key] = (mode, text.replace("After=network.target\n",
+            "After=network.target nftables.service\nRequires=nftables.service\n"))
+    return files
+
+
+def _extract_zip(archive, destination):
+    with zipfile.ZipFile(archive) as source:
+        for entry in source.infolist():
+            name = PurePosixPath(entry.filename)
+            if name.is_absolute() or ".." in name.parts or "\\" in entry.filename:
+                raise ValueError("Unerwarteter Pfad im Guacamole-Archiv.")
+        source.extractall(destination)
+
+
+def extension_jar(resources, destination):
+    """Preserve the standard extension structure, including bundled licences."""
+    resources = Path(resources)
+    manifest = json.loads((resources / "guac-manifest.json").read_text(encoding="utf-8"))
+    if manifest["guacamoleVersion"] != LOCK["guacamole"] or manifest.get("authProviders"):
+        raise ValueError("Die Guacamole-Oberfläche passt nicht zur Standardanmeldung.")
+    with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(resources.rglob("*")):
+            if path.is_symlink():
+                raise ValueError("Guacamole-Oberfläche enthält eine Dateiverknüpfung.")
+            if path.is_file():
+                archive.write(path, path.relative_to(resources).as_posix())
+
+
+def install(build, access, artifact_folder, ui_resources):
+    """Install into Build.root after the shared APT package phase. No network I/O."""
+    root = Path(build.root).resolve()
+    if root == Path("/") or not (root / "etc/os-release").is_file():
+        raise ValueError("Guacamole benötigt die eingehängte Kali-Imagekopie.")
+    if access.username != "kali":
+        raise ValueError("Desktop und Shell verwenden das Kali-Konto kali.")
+    verify_artifacts(artifact_folder, build.check_cancel)
+    # Check the official image account; do not rename/create user accounts or
+    # change the base image's sudo policy.
+    account = next((line.split(":") for line in (root / "etc/passwd").read_text().splitlines()
+                    if line.startswith("kali:")), None)
+    if not account or int(account[2]) < 1000 or account[5] != "/home/kali":
+        raise ValueError("Das erwartete Kali-Benutzerkonto fehlt im Basisimage.")
+    for account_name in ("pi4-web", "pi4-guacd"):
+        build.chroot("useradd", "--system", "--user-group", "--no-create-home", "--home-dir", "/nonexistent",
+                     "--shell", "/usr/sbin/nologin", account_name)
+    # chpasswd consumes the password on stdin, not argv/output or build logs.
+    build.chroot("chpasswd", input_text="kali:" + access.password + "\n")
+    prefix = root / "opt/pi4"
+    prefix.mkdir(parents=True, exist_ok=True)
+    temporary = root / "var/tmp"
+    with tempfile.TemporaryDirectory(prefix="pi4-guacamole-", dir=temporary) as staging_name:
+        staging = Path(staging_name)
+        source_archive = Path(artifact_folder) / f"guacamole-server-{LOCK['guacamole']}.tar.gz"
+        with tarfile.open(source_archive) as archive:
+            archive.extractall(staging, filter="data")
+        source = staging / f"guacamole-server-{LOCK['guacamole']}"
+        within = "/" + source.relative_to(root).as_posix()
+        build.chroot("/bin/sh", "-c", 'cd "$1" && ./configure --prefix=/opt/pi4/guacamole '
+                     '--disable-guacenc --disable-guaclog --without-rdp --without-telnet '
+                     '--without-kubernetes && make -j2 && make install', "sh", within)
+        for protocol in ("ssh", "vnc"):
+            if not list((prefix / "guacamole/lib").glob(f"libguac-client-{protocol}.so*")):
+                raise RuntimeError(f"Guacamole-Unterstützung fehlt: {protocol}")
+        notices = root / "usr/share/doc/pi4-guacamole-server"
+        notices.mkdir(parents=True)
+        for name in ("LICENSE", "NOTICE"):
+            shutil.copyfile(source / name, notices / name)
+        with tarfile.open(Path(artifact_folder) / f"apache-tomcat-{LOCK['tomcat']}.tar.gz") as archive:
+            archive.extractall(staging, filter="data")
+        shutil.copytree(staging / f"apache-tomcat-{LOCK['tomcat']}", prefix / "tomcat")
+    # Use a dedicated empty webapp directory; upstream examples/manager are never deployed.
+    tomcat_base = prefix / "tomcat-base"
+    (tomcat_base / "conf").mkdir(parents=True)
+    for name in ("web.xml", "catalina.properties"):
+        shutil.copyfile(prefix / "tomcat/conf" / name, tomcat_base / "conf" / name)
+    _extract_zip(Path(artifact_folder) / f"guacamole-{LOCK['guacamole']}.war",
+                 tomcat_base / "webapps/remote")
+    # Apache archives may restrict JARs to their extracting user's group.
+    for path in (prefix / "tomcat", *(prefix / "tomcat").rglob("*")):
+        if not path.is_symlink():
+            path.chmod(0o755 if path.is_dir() or path.suffix == ".sh" else 0o644)
+    extension = root / "etc/guacamole/extensions/pi4-ui.jar"
+    extension.parent.mkdir(parents=True)
+    extension_jar(ui_resources, extension)
+    (root / "etc/pi4").mkdir(exist_ok=True)
+    build.chroot("ssh-keygen", "-q", "-t", "ed25519", "-N", "",
+                 "-f", "/etc/pi4/ssh_host_ed25519_key")
+    public_key = (root / "etc/pi4/ssh_host_ed25519_key.pub").read_text().split()
+    host_key = "[127.0.0.1]:2222 " + " ".join(public_key[:2])
+    vnc_password = secrets.token_urlsafe(6)  # Eight random ASCII chars, local VNC only.
+    for destination, (mode, content) in render(access, vnc_password, host_key).items():
+        build.write(destination, content, mode)
+    build.chroot("chown", "root:pi4-web", "/etc/guacamole/user-mapping.xml")
+    build.chroot("install", "-d", "-m", "0700", "-o", "kali", "-g", "kali",
+                 "/home/kali/.config", "/home/kali/.config/tigervnc")
+    build.chroot("/bin/sh", "-c", "umask 077; tigervncpasswd -f > /home/kali/.config/tigervnc/passwd",
+                 input_text=vnc_password + "\n")
+    build.chroot("chown", "-R", "kali:kali", "/home/kali/.config/tigervnc")
+    for name in ("work", "logs", "temp"):
+        destination = root / "var/cache/pi4-web" / name
+        destination.mkdir(parents=True)
+        (tomcat_base / name).symlink_to("/var/cache/pi4-web/" + name, target_is_directory=True)
+    build.chroot("chown", "-R", "pi4-web:pi4-web", "/var/cache/pi4-web")
+    notices = root / "usr/share/doc/pi4-remote"
+    notices.mkdir(parents=True)
+    shutil.copyfile(SOURCE / "LICENSE.network-sensor", notices / "LICENSE.network-sensor")
+    # OpenSSH's config check requires its normal privilege-separation directory.
+    (root / "run/sshd").mkdir(mode=0o755, exist_ok=True)
+    build.chroot("/usr/sbin/sshd", "-t", "-f", "/etc/pi4/sshd_config")
+    build.chroot("systemd-analyze", "verify", *("/etc/systemd/system/" + name for name in SERVICES))
+    build.chroot("systemctl", "enable", *SERVICES)
+    return {"guacamole": LOCK["guacamole"], "tomcat": LOCK["tomcat"],
+            "connections": ["Desktop", "Shell"], "username": "kali"}

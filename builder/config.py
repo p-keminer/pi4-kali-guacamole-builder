@@ -15,13 +15,21 @@ class Device:
 
 
 @dataclass(frozen=True)
+class RemoteAccess:
+    username: str
+    password: str = field(repr=False)
+    direct_ssh: bool = False
+
+
+@dataclass(frozen=True)
 class Configuration:
     ssid: str
     devices: tuple[Device, ...]
+    remote: RemoteAccess | None = None
 
 
 def validate(data: dict) -> Configuration:
-    if not isinstance(data, dict) or set(data) != {"ssid", "devices"}:
+    if not isinstance(data, dict) or set(data) not in ({"ssid", "devices"}, {"ssid", "devices", "remote"}):
         raise ConfigError("WLAN-Name und Steuergeräte angeben.")
     ssid = data["ssid"]
     if not isinstance(ssid, str) or not 1 <= len(ssid.encode("utf-8")) <= 32:
@@ -54,4 +62,21 @@ def validate(data: dict) -> Configuration:
             raise ConfigError(prefix + "für WPA2 druckbare ASCII-Zeichen verwenden.")
         macs.add(mac)
         devices.append(Device(name.strip(), mac, password))
-    return Configuration(ssid, tuple(devices))
+    remote = None
+    if "remote" in data:
+        access = data["remote"]
+        if not isinstance(access, dict) or set(access) not in ({"username", "password"}, {"username", "password", "direct_ssh"}):
+            raise ConfigError("Desktop und Shell: Benutzername und Passwort angeben.")
+        username, password = access["username"], access["password"]
+        if username != "kali":
+            raise ConfigError("Desktop und Shell verwenden den Benutzer kali.")
+        if not isinstance(password, str) or not password:
+            raise ConfigError("Desktop und Shell: ein Passwort angeben.")
+        if any(ord(c) < 32 or 127 <= ord(c) <= 159 or 0xD800 <= ord(c) <= 0xDFFF
+               or ord(c) in (0xFFFE, 0xFFFF) for c in password):
+            raise ConfigError("Desktop und Shell: das Passwort darf keine Steuerzeichen enthalten.")
+        direct_ssh = access.get("direct_ssh", False)
+        if not isinstance(direct_ssh, bool):
+            raise ConfigError("SSH im Steuernetz: aktivieren oder deaktivieren.")
+        remote = RemoteAccess(username, password, direct_ssh)
+    return Configuration(ssid, tuple(devices), remote)

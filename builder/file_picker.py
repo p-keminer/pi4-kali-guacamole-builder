@@ -7,17 +7,23 @@ from tkinter import filedialog
 
 
 def main():
-    initial = Path(json.load(sys.stdin)).expanduser()
+    options = json.load(sys.stdin)
+    initial = Path(options["initial"]).expanduser()
     root = tk.Tk()
     root.withdraw()
     root.attributes("-topmost", True)
     try:
-        selected = filedialog.askopenfilename(
-            parent=root, title="Kali-Image auswählen",
-            initialdir=str(initial.parent) if initial.parent.is_dir() else None,
-            initialfile=initial.name if initial.is_file() else None,
-            filetypes=[("Kali-Image", "*.img.xz")],
-        )
+        if options["kind"] == "packages":
+            selected = filedialog.askdirectory(parent=root, title="Paketordner auswählen",
+                                               initialdir=str(initial) if initial.is_dir() else None,
+                                               mustexist=True)
+        else:
+            selected = filedialog.askopenfilename(
+                parent=root, title="Kali-Image auswählen",
+                initialdir=str(initial.parent) if initial.parent.is_dir() else None,
+                initialfile=initial.name if initial.is_file() else None,
+                filetypes=[("Kali-Image", "*.img.xz")],
+            )
         # JSON escapes non-ASCII paths so Windows console encoding cannot corrupt them.
         print(json.dumps(selected), flush=True)
     finally:

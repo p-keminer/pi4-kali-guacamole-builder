@@ -14,7 +14,10 @@ import tempfile
 import time
 
 from .config import validate
-from .network import render
+from .network import prepare_base, render
+from . import packages as package_bundle
+from . import remote
+from . import wifi_driver
 
 REPO = Path(__file__).resolve().parent.parent
 BASE = json.loads((REPO / "base-image.json").read_text())
@@ -150,19 +153,32 @@ class Build:
         path.write_text(content, encoding="utf-8")
         path.chmod(mode)
 
-    def execute(self, image, output_dir, configuration):
+    def execute(self, image, output_dir, configuration=None, *, packages=None, download_only=False, include_remote=False):
+        if download_only:
+            output_dir = output_dir.resolve()
+            output_dir.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix=".packages-", dir=output_dir) as staging:
+                return self._execute(image, output_dir, configuration, download_only=True,
+                                     staging=Path(staging), include_remote=include_remote)
+        return self._execute(image, output_dir, configuration, packages=packages)
+
+    def _execute(self, image, output_dir, configuration, *, packages=None, download_only=False, staging=None, include_remote=False):
         if os.name != "posix" or os.geteuid() != 0:
             raise RuntimeError("Imagebearbeitung benötigt Linux mit Rootrechten (unter Windows: WSL2).")
-        for tool in ("losetup", "sfdisk", "mount", "umount", "e2fsck", "resize2fs", "chroot", "xz"):
+        for tool in ("losetup", "sfdisk", "mount", "umount", "e2fsck", "resize2fs", "chroot", "xz", "dpkg-deb", "patch"):
             if not shutil.which(tool):
                 raise RuntimeError(f"Bauwerkzeug fehlt: {tool}")
         image = image.resolve(strict=True)
         if not image.is_file():
             raise RuntimeError("Ein reguläres Kali-Image auswählen, kein Laufwerk.")
+        include_remote = include_remote if download_only else configuration.remote is not None
+        required = package_bundle.required_packages(include_remote)
+        bundle = package_bundle.read_bundle(packages, BASE["sha256"], self.check_cancel,
+                                            include_remote=include_remote) if packages else None
         output_dir = output_dir.resolve()
         output_dir.mkdir(parents=True, exist_ok=True)
         result = output_dir / "pi4-wlan.img.xz"
-        if result.exists() or (output_dir / "manifest.json").exists():
+        if result.exists() or (output_dir / "manifest.json").exists() or (output_dir / "packages").exists():
             raise RuntimeError("Ausgabe existiert bereits. Einen neuen Ausgabeordner verwenden.")
         self.progress(2, "Kali-Basis prüfen")
         base_hash = self.hash_file(image, 9, "Kali-Prüfsumme berechnet")
@@ -244,30 +260,60 @@ class Build:
                     if policy.exists():
                         raise RuntimeError("Unerwartete vorhandene policy-rc.d; Basis prüfen.")
                     self.write("usr/sbin/policy-rc.d", "#!/bin/sh\nexit 101\n", 0o755)
-                    self.chroot("env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "update")
-                    self.progress(50, "WLAN- und DHCP-Pakete installieren")
-                    self.chroot("env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y",
-                                "--no-install-recommends", "hostapd", "dnsmasq", "nftables", "rfkill")
+                    if download_only:
+                        package_bundle.download(self, staging, base_hash, include_remote=include_remote)
+                    elif bundle:
+                        self.progress(50, "Lokale WLAN- und DHCP-Pakete installieren")
+                        package_bundle.install(self, Path(packages), bundle)
+                    else:
+                        self.chroot("env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "update")
+                        self.progress(50, "WLAN- und DHCP-Pakete installieren")
+                        self.chroot("env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y",
+                                    "--no-install-recommends", *required)
+                    artifact_folder = None
+                    if not download_only:
+                        if packages:
+                            artifact_folder = Path(packages) / "artifacts"
+                        else:
+                            artifact_folder = work / "artifacts"
+                            self.progress(60, "Desktop- und WLAN-Dateien herunterladen" if include_remote else "WLAN-Treiber herunterladen")
+                            package_bundle.download_artifacts(self, artifact_folder, include_remote=include_remote)
+                        self.progress(62, "WLAN-Treiber installieren")
+                        wifi_driver.install(self, artifact_folder / wifi_driver.SOURCE_ARTIFACT["file"])
                     policy.unlink()
                     resolver.unlink()
                     if resolver_link:
                         resolver.symlink_to(resolver_link)
                     elif resolver_data is not None:
                         resolver.write_bytes(resolver_data)
-                    self.progress(65, "Steuergeräte und WLAN konfigurieren")
-                    for path, (mode, content) in render(configuration).items():
-                        self.write(path, content, mode)
-                    # No remotely accessible desktop/shell in this WLAN-only milestone.
-                    self.chroot("systemctl", "mask", "ssh.service", "ssh.socket")
-                    self.chroot("systemctl", "unmask", "hostapd.service")
-                    self.chroot("systemctl", "enable", "systemd-networkd", "hostapd", "dnsmasq", "nftables", "pi4-radio")
-                    self.chroot("dnsmasq", "--test")
-                    self.chroot("dnsmasq", "--test", "--conf-file=/etc/dnsmasq.d/pi4-control.conf")
-                    self.chroot("systemd-analyze", "verify", "hostapd.service", "dnsmasq.service", "pi4-radio.service")
-                    packages = self.chroot("dpkg-query", "-W", "-f=${Package}=${Version}\n",
-                                           "hostapd", "dnsmasq", "nftables", "rfkill", "systemd")
+                    if not download_only:
+                        self.progress(65, "Steuergeräte und WLAN konfigurieren")
+                        prepare_base(self.root)
+                        for path, (mode, content) in render(configuration).items():
+                            self.write(path, content, mode)
+                        # No remotely accessible desktop/shell in this WLAN-only milestone.
+                        self.chroot("systemctl", "mask", "ssh.service", "ssh.socket")
+                        self.chroot("systemctl", "unmask", "hostapd.service")
+                        self.chroot("systemctl", "enable", "systemd-networkd", "hostapd", "dnsmasq", "nftables", "pi4-radio")
+                        # Enabling networkd also enables wait-online. Our control AP is
+                        # deliberately optional for global online readiness; boot must
+                        # not wait for an eligible external network or a WLAN client.
+                        self.chroot("systemctl", "disable", "systemd-networkd-wait-online.service")
+                        self.chroot("dnsmasq", "--test")
+                        self.chroot("dnsmasq", "--test", "--conf-file=/etc/dnsmasq.d/pi4-control.conf")
+                        self.chroot("systemd-analyze", "verify", "hostapd.service", "dnsmasq.service", "pi4-radio.service")
+                        if include_remote:
+                            from . import certificates, web_access
+                            self.progress(68, "Desktop und Shell einrichten")
+                            remote.install(self, configuration.remote, artifact_folder,
+                                           REPO / "deployment/guacamole-ui/resources")
+                            self.progress(72, "HTTPS-Zugang einrichten")
+                            certs = certificates.prepare(self, REPO / "private", output_dir)
+                            web_access.install(self, certs)
+                        installed_packages = self.chroot("dpkg-query", "-W", "-f=${Package}=${Version}\n",
+                                                         *required, "systemd", wifi_driver.PACKAGE)
+                        self.progress(75, "Imagekonfiguration geprüft")
                     self.chroot("apt-get", "clean")
-                    self.progress(75, "Imagekonfiguration geprüft")
                 finally:
                     # Cleanup must finish even when cancellation was requested.
                     for mounted in reversed(mounts):
@@ -276,21 +322,34 @@ class Build:
                         self.run(["losetup", "--detach", loop], cancellable=False)
                         self.loop = None
                 self.check_cancel()
-                self.progress(78, "Fertiges Image komprimieren")
-                partial = output_dir / "pi4-wlan.img.xz.partial"
-                try:
-                    self.compress(disk, partial)
-                    output_hash = self.hash_file(partial, 98, "Ausgabe prüfen")
-                    manifest = {"base": BASE, "output_sha256": output_hash, "architecture": "arm64",
-                                "milestone": "control-wifi-only", "devices": len(configuration.devices),
-                                "packages": packages.strip().splitlines()}
-                    (output_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-                    (output_dir / "pi4-wlan.img.xz.sha256").write_text(output_hash + "  pi4-wlan.img.xz\n")
-                    partial.rename(result)
-                finally:
-                    partial.unlink(missing_ok=True)
-        self.progress(100, "Image erstellt")
+                if download_only:
+                    self.progress(95, "Paketordner fertigstellen")
+                else:
+                    self.finish_image(disk, output_dir, result, configuration, installed_packages)
+        if download_only:
+            self.check_cancel()
+            result = output_dir / "packages"
+            staging.rename(result)
+        self.progress(100, "Pakete heruntergeladen" if download_only else "Image erstellt")
         return str(result)
+
+    def finish_image(self, disk, output_dir, result, configuration, installed_packages):
+        self.progress(78, "Fertiges Image komprimieren")
+        partial = output_dir / "pi4-wlan.img.xz.partial"
+        try:
+            self.compress(disk, partial)
+            output_hash = self.hash_file(partial, 98, "Ausgabe prüfen")
+            manifest = {"base": BASE, "output_sha256": output_hash, "architecture": "arm64",
+                        "milestone": "guacamole" if configuration.remote else "control-wifi-only", "devices": len(configuration.devices),
+                        "packages": installed_packages.strip().splitlines()}
+            if configuration.remote:
+                manifest["remote"] = {"guacamole": remote.LOCK["guacamole"], "tomcat": remote.LOCK["tomcat"],
+                                      "username": "kali", "direct_ssh": configuration.remote.direct_ssh}
+            (output_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+            (output_dir / "pi4-wlan.img.xz.sha256").write_text(output_hash + "  pi4-wlan.img.xz\n")
+            partial.rename(result)
+        finally:
+            partial.unlink(missing_ok=True)
 
 
 def main():
@@ -298,11 +357,16 @@ def main():
     parser.add_argument("--image", required=True)
     parser.add_argument("--output", required=True)
     parser.add_argument("--cancel-file", required=True)
+    parser.add_argument("--packages")
+    parser.add_argument("--download-packages", action="store_true")
+    parser.add_argument("--with-remote", action="store_true", help="Include desktop/shell dependencies in a package download")
     args = parser.parse_args()
     build = Build(args.cancel_file)
     try:
-        config = validate(json.load(sys.stdin))
-        result = build.execute(Path(args.image), Path(args.output), config)
+        config = None if args.download_packages else validate(json.load(sys.stdin))
+        result = build.execute(Path(args.image), Path(args.output), config,
+                               packages=Path(args.packages) if args.packages else None,
+                               download_only=args.download_packages, include_remote=args.with_remote)
         print(json.dumps({"status": "complete", "output": result}), flush=True)
     except Cancelled as error:
         print(json.dumps({"status": "cancelled", "message": str(error)}), flush=True)

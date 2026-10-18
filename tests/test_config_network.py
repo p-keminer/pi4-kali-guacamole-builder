@@ -1,9 +1,11 @@
 import copy
 import hashlib
+from pathlib import Path
+import tempfile
 import unittest
 
 from builder.config import ConfigError, validate
-from builder.network import render
+from builder.network import prepare_base, render
 
 
 def sample():
@@ -72,6 +74,30 @@ class ConfigurationTests(unittest.TestCase):
 
 
 class NetworkTests(unittest.TestCase):
+    def test_only_known_ethernet_profile_is_removed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            profile = root / "etc/network/interfaces.d/eth0"
+            profile.parent.mkdir(parents=True)
+            unrelated = profile.with_name("custom")
+            unrelated.write_text("iface custom inet manual\n")
+            profile.write_text("auto eth0\n    allow-hotplug eth0\n    iface eth0 inet dhcp\n")
+            prepare_base(root)
+            self.assertFalse(profile.exists())
+            self.assertEqual(unrelated.read_text(), "iface custom inet manual\n")
+            prepare_base(root)
+
+    def test_unknown_ethernet_profile_is_preserved(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            profile = root / "etc/network/interfaces.d/eth0"
+            profile.parent.mkdir(parents=True)
+            content = "auto eth0\niface eth0 inet static\naddress 192.0.2.10/24\n"
+            profile.write_text(content)
+            with self.assertRaisesRegex(RuntimeError, "Unbekanntes Ethernetprofil"):
+                prepare_base(root)
+            self.assertEqual(profile.read_text(), content)
+
     def test_wpa_standard_vector_and_no_wildcard_psk(self):
         data = sample()
         data["ssid"] = "IEEE"

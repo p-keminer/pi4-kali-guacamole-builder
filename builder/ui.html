@@ -86,32 +86,37 @@ button:disabled { opacity: .6; cursor: default; }
 .icon-eye { mask-image: url('/assets/icons/eye.svg'); }
 .icon-eye-off { mask-image: url('/assets/icons/eye-off.svg'); }
 .icon-plus { mask-image: url('/assets/icons/plus.svg'); }
+.icon-minus { mask-image: url('/assets/icons/minus.svg'); }
+.device-actions { display: flex; gap: 8px; }
+.package-download { margin-top: 12px; }
 .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .section-heading h2 { flex: 1; padding: 0; margin: 0; border: 0; background: none; }
 .section-heading { margin: 28px 0 18px; padding: 6px 12px; border: 1px solid #34495f; border-radius: 10px; background: radial-gradient(ellipse at 50% 100%, #1d2e43 0%, #192635 58%, #151f2c 100%); }
 .section-heading .icon-button { width: 36px; height: 36px; padding: 6px; flex: 0 0 36px; display: flex; align-items: center; justify-content: center; }
 .field { margin-bottom: 18px; }
-.device, .status {
+.device, .credentials, .status {
   padding: 16px;
   background: linear-gradient(120deg, #182433, #141f2b);
   border: 1px solid var(--border);
   border-radius: 12px;
 }
-.device {
+.device, .credentials {
   margin-bottom: 16px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
 }
-.device .password, .device .remove { grid-column: 1/-1; }
-.device .remove { justify-self: stretch; }
-.device > label { margin-bottom: 0; }
-.device > label input { display: block; margin-top: 7px; }
+.device .password { grid-column: 1/-1; }
+.device > label, .credentials > label { margin-bottom: 0; }
+.device > label input, .credentials > label input { display: block; margin-top: 7px; }
+.credentials .checkbox-field { display: flex; align-items: center; gap: 10px; grid-column: 1/-1; margin: 0; }
+.credentials .checkbox-field input { width: 18px; height: 18px; flex: 0 0 18px; margin: 0; padding: 0; accent-color: var(--accent); }
 .actions { display: flex; gap: 14px; margin: 26px 0; flex-wrap: wrap; }
 .actions button { flex: 1 1 0; min-width: 0; }
 .primary { background: #20344b; border-color: #567aa0; }
 input::placeholder { color: #9aaec4; }
 .status { margin: 20px 0; overflow-wrap: anywhere; }
+.status > #cancel { margin-top: 14px; }
 .status.error { border-color: #ffb565; }
 .progress-head { display: flex; justify-content: space-between; gap: 16px; }
 .status-label { display: flex; align-items: center; gap: 10px; }
@@ -132,23 +137,41 @@ a { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 @media (max-width: 600px) {
   main { padding: 0 16px; margin: 20px auto; }
-  .device { grid-template-columns: 1fr; }
-  .device .password, .device .remove { grid-column: 1; }
+  .device, .credentials { grid-template-columns: 1fr; }
+  .device .password { grid-column: 1; }
 }
 </style>
 <main>
 <h1 class="banner"><img src="/assets/banner.png" alt="Pi4-Kali Imagebuilder"></h1>
 <form id="builder">
 <div class="field"><h2><label for="image">Kali-Image</label></h2><div class="input-action"><input id="image" required spellcheck="false"><button type="button" id="browse" class="icon-button" aria-label="Kali-Image durchsuchen" title="Durchsuchen"><span class="icon icon-folder" aria-hidden="true"></span></button></div><div class="muted">Kali ARM64 2026.2 · <a id="download" target="_blank" rel="noreferrer">Offizielles Image herunterladen</a></div></div>
+<div class="field"><h2>Pakete</h2><label for="packages">Paketordner (optional)</label><div class="input-action"><input id="packages" spellcheck="false" placeholder="Ohne Pfad beim Imagebau herunterladen"><button type="button" id="browse-packages" class="icon-button" aria-label="Paketordner durchsuchen" title="Durchsuchen"><span class="icon icon-folder" aria-hidden="true"></span></button></div><button type="button" id="download-packages" class="package-download">Pakete herunterladen</button><div id="package-status"></div></div>
 <div class="field"><h2><label for="ssid">Steuer-WLAN</label></h2><input id="ssid" value="Pi4" required></div>
-<div class="section-heading"><h2>Steuergeräte</h2><button type="button" id="add" class="icon-button" aria-label="Steuergerät hinzufügen" title="Steuergerät hinzufügen"><span class="icon icon-plus" aria-hidden="true"></span></button></div><div id="devices"></div>
+<div class="section-heading"><h2>Steuergeräte</h2><div class="device-actions"><button type="button" id="add" class="icon-button" aria-label="Steuergerät hinzufügen" title="Steuergerät hinzufügen"><span class="icon icon-plus" aria-hidden="true"></span></button><button type="button" id="remove" class="icon-button" aria-label="Letztes Steuergerät entfernen" title="Letztes Steuergerät entfernen"><span class="icon icon-minus" aria-hidden="true"></span></button></div></div><div id="devices"></div>
+<section id="remote-access" hidden>
+<h2>Desktop und Shell</h2>
+<div class="credentials">
+  <label for="remote-username">Benutzername<input id="remote-username" value="kali" readonly autocomplete="username"></label>
+  <div><label for="remote-password">Passwort</label><div class="input-action"><input id="remote-password" type="password" autocomplete="new-password"><button type="button" id="reveal-remote" class="icon-button" aria-label="Passwort für Desktop und Shell anzeigen" aria-pressed="false" title="Passwort anzeigen"><span class="icon icon-eye" aria-hidden="true"></span></button></div></div>
+  <label class="checkbox-field"><input id="direct-ssh" type="checkbox">SSH im Steuernetz aktivieren</label>
+</div>
+</section>
 <div class="actions"><button class="primary" type="submit" id="build">Image erstellen</button><button type="button" id="cancel" hidden>Abbrechen</button></div>
 </form>
-<div id="status" class="status" role="status"><div class="progress-head"><span class="status-label"><span id="spinner" class="spinner" aria-hidden="true" hidden></span><span id="message">Bereit</span></span><span id="percent"></span></div><progress id="progress" value="0" max="100" hidden></progress><div id="output"></div></div>
+<div id="image-status"><div id="status" class="status" role="status"><div class="progress-head"><span class="status-label"><span id="spinner" class="spinner" aria-hidden="true" hidden></span><span id="message">Bereit</span></span><span id="percent"></span></div><progress id="progress" value="0" max="100" hidden></progress><div id="output"></div></div></div>
 </main>
 <script>
-let token = '', lastStatus = '', validationError = false, pickingImage = false, deviceId = 0;
+let token = '', lastStatus = '', validationError = false, pickingImage = false, deviceId = 0, lastPackageOutput = '', activeOperation = 'image', remoteEnabled = false;
 const $ = selector => document.querySelector(selector);
+
+function togglePassword(button, input, name = 'Passwort') {
+  const visible = input.type === 'password';
+  input.type = visible ? 'text' : 'password';
+  button.setAttribute('aria-pressed', String(visible));
+  button.setAttribute('aria-label', name + (visible ? ' verbergen' : ' anzeigen'));
+  button.title = button.getAttribute('aria-label');
+  button.firstElementChild.className = 'icon ' + (visible ? 'icon-eye-off' : 'icon-eye');
+}
 
 function addDevice() {
   const row = document.createElement('div');
@@ -157,23 +180,19 @@ function addDevice() {
   row.innerHTML = `
     <label>Bezeichnung<input name="name" required autocomplete="off"></label>
     <label>WLAN-MAC<input name="mac" required placeholder="AA:BB:CC:DD:EE:FF" spellcheck="false" autocomplete="off"></label>
-    <div class="password"><label for="${passwordId}">WLAN-Passwort</label><div class="input-action"><input id="${passwordId}" name="password" type="password" required minlength="8" maxlength="63" autocomplete="new-password"><button type="button" class="icon-button reveal" aria-label="Passwort anzeigen" aria-pressed="false" title="Passwort anzeigen"><span class="icon icon-eye" aria-hidden="true"></span></button></div></div>
-    <button type="button" class="remove">Entfernen</button>`;
-  row.querySelector('.remove').onclick = () => row.remove();
-  row.querySelector('.reveal').onclick = event => {
-    const button = event.currentTarget;
-    const input = row.querySelector('[name=password]');
-    const visible = input.type === 'password';
-    input.type = visible ? 'text' : 'password';
-    button.setAttribute('aria-pressed', String(visible));
-    button.setAttribute('aria-label', visible ? 'Passwort verbergen' : 'Passwort anzeigen');
-    button.title = button.getAttribute('aria-label');
-    button.firstElementChild.className = 'icon ' + (visible ? 'icon-eye-off' : 'icon-eye');
-  };
+    <div class="password"><label for="${passwordId}">WLAN-Passwort</label><div class="input-action"><input id="${passwordId}" name="password" type="password" required minlength="8" maxlength="63" autocomplete="new-password"><button type="button" class="icon-button reveal" aria-label="Passwort anzeigen" aria-pressed="false" title="Passwort anzeigen"><span class="icon icon-eye" aria-hidden="true"></span></button></div></div>`;
+  row.querySelector('.reveal').onclick = event => togglePassword(event.currentTarget, row.querySelector('[name=password]'));
   $('#devices').append(row);
+  updateControls();
 }
 
 function display(state) {
+  activeOperation = state.operation || activeOperation;
+  const packageOperation = activeOperation === 'packages';
+  const statusParent = $(packageOperation ? '#package-status' : '#image-status');
+  if ($('#status').parentElement !== statusParent) statusParent.append($('#status'));
+  const cancelParent = $(packageOperation ? '#status' : '.actions');
+  if ($('#cancel').parentElement !== cancelParent) cancelParent.append($('#cancel'));
   const running = state.status === 'running';
   $('#spinner').hidden = !running;
   $('#message').textContent = state.message;
@@ -184,13 +203,22 @@ function display(state) {
   $('#cancel').disabled = false;
   $('#status').classList.toggle('error', state.status === 'failed');
   $('#output').textContent = state.output || '';
+  if (state.status === 'complete' && state.operation === 'packages' && state.output !== lastPackageOutput) {
+    $('#packages').value = state.output;
+    lastPackageOutput = state.output;
+  }
   lastStatus = state.status;
   updateControls();
 }
 
 function updateControls() {
   document.querySelectorAll('#builder input, #builder button:not(#cancel)')
-    .forEach(element => element.disabled = lastStatus === 'running' || pickingImage);
+    .forEach(element => element.disabled = !token || lastStatus === 'running' || pickingImage ||
+      (!remoteEnabled && element.closest('#remote-access') !== null));
+  if (!$('#devices').children.length) {
+    $('#remove').disabled = true;
+    $('#build').disabled = true;
+  }
 }
 
 async function post(path, data) {
@@ -220,13 +248,18 @@ async function poll() {
 }
 
 $('#add').onclick = addDevice;
-$('#browse').onclick = async () => {
+$('#reveal-remote').onclick = event => togglePassword(event.currentTarget, $('#remote-password'), 'Passwort für Desktop und Shell');
+$('#remove').onclick = () => {
+  $('#devices').lastElementChild?.remove();
+  updateControls();
+};
+async function browse(field, kind) {
   pickingImage = true;
   updateControls();
   try {
-    const selection = await post('/api/browse', {initial: $('#image').value});
+    const selection = await post('/api/browse', {initial: $(field).value, kind});
     if (selection.path) {
-      $('#image').value = selection.path;
+      $(field).value = selection.path;
       validationError = false;
       display(await (await fetch('/api/status')).json());
     }
@@ -237,14 +270,30 @@ $('#browse').onclick = async () => {
     pickingImage = false;
     updateControls();
   }
+}
+$('#browse').onclick = () => browse('#image', 'image');
+$('#browse-packages').onclick = () => browse('#packages', 'packages');
+$('#download-packages').onclick = async () => {
+  validationError = false;
+  activeOperation = 'packages';
+  try {
+    await post('/api/packages', {image: $('#image').value});
+    display({status: 'running', percent: 0, message: 'Paketdownload vorbereiten'});
+  } catch (error) {
+    validationError = true;
+    display({status: 'failed', percent: 0, message: error.message});
+  }
 };
 $('#builder').onsubmit = async event => {
   event.preventDefault();
   validationError = false;
+  activeOperation = 'image';
   const devices = [...document.querySelectorAll('.device')].map(row =>
     Object.fromEntries([...row.querySelectorAll('input')].map(input => [input.name, input.value])));
   try {
-    await post('/api/build', {image: $('#image').value, ssid: $('#ssid').value, devices});
+    const payload = {image: $('#image').value, packages: $('#packages').value, ssid: $('#ssid').value, devices};
+    if (remoteEnabled) payload.remote = {username: 'kali', password: $('#remote-password').value, direct_ssh: $('#direct-ssh').checked};
+    await post('/api/build', payload);
     display({status: 'running', percent: 0, message: 'Bauumgebung starten'});
   } catch (error) {
     validationError = true;
@@ -263,8 +312,12 @@ $('#cancel').onclick = async () => {
 addDevice();
 fetch('/api/setup').then(response => response.json()).then(setup => {
   token = setup.token;
+  remoteEnabled = setup.remote_enabled === true;
+  $('#remote-access').hidden = !remoteEnabled;
+  $('#remote-password').required = remoteEnabled;
   $('#image').value = setup.image;
   $('#download').href = setup.base.url;
+  updateControls();
   poll();
 }).catch(() => display({status: 'failed', message: 'Builder nicht erreichbar.', percent: 0}));
 </script>

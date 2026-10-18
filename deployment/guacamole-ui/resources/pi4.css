@@ -1,0 +1,145 @@
+/* Mobile layout adapted from network-sensor; see NOTICE.txt. */
+@font-face { font-family: Plex; src: url('app/ext/pi4/fonts/IBMPlexSans-Medium.woff2') format('woff2'); font-weight: 400 500; font-display: swap; }
+@font-face { font-family: Plex; src: url('app/ext/pi4/fonts/IBMPlexSans-SemiBold.woff2') format('woff2'); font-weight: 600 700; font-display: swap; }
+:root {
+  color-scheme: dark;
+  --pi4-bg: #101721;
+  --pi4-surface: #182433;
+  --pi4-input: #1a2838;
+  --pi4-border: #3b526b;
+  --pi4-text: #f0f4fa;
+  --pi4-focus: #88bfff;
+  --pi4-heading: radial-gradient(ellipse at 50% 100%, #1d2e43 0%, #192635 58%, #151f2c 100%);
+}
+html, body { background: var(--pi4-bg); color: var(--pi4-text); font: 500 16px/1.45 Plex, 'Segoe UI', sans-serif; }
+body, button, input, select, textarea, .button, .notification { font-family: Plex, 'Segoe UI', sans-serif; }
+h1, h2, h3, th, strong { font-weight: 600; color: inherit; }
+a, a:visited { color: var(--pi4-focus); }
+button, a.button, input[type=submit], input[type=button] {
+  box-sizing: border-box; color: var(--pi4-text); background: var(--pi4-input);
+  border: 1px solid var(--pi4-border); border-radius: 8px; box-shadow: none;
+  text-shadow: none; font-size: 16px; font-weight: 500; line-height: 1.45;
+  min-height: 44px; padding: 9px 12px; cursor: pointer;
+}
+button:hover, a.button:hover, input[type=submit]:hover, input[type=button]:hover {
+  color: var(--pi4-text); background: #20344b; border-color: #567aa0; box-shadow: none;
+}
+button:disabled, input:disabled, select:disabled { opacity: .6; cursor: default; }
+:is(.login-ui, .menu, .settings, .text-input, .home-view) :is(input[type=text], input[type=password], input[type=number], select, textarea) {
+  box-sizing: border-box; max-width: 100%; color: var(--pi4-text); background: var(--pi4-input);
+  border: 1px solid var(--pi4-border); border-radius: 8px; font-size: 16px;
+  font-weight: 500; padding: 9px 12px; min-height: 44px; box-shadow: none;
+}
+input::placeholder, textarea::placeholder { color: #9aaec4; }
+input[type=checkbox], input[type=radio] { accent-color: var(--pi4-focus); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible {
+  outline: 2px solid var(--pi4-focus); outline-offset: 2px;
+}
+.header, .page-tabs, .menu .header { color: var(--pi4-text); background: var(--pi4-heading); border-color: var(--pi4-border); box-shadow: none; text-shadow: none; }
+.menu, .menu .menu-content, .menu .menu-body { color: var(--pi4-text); background: var(--pi4-surface); border-color: var(--pi4-border); }
+.menu .menu-section { border-color: var(--pi4-border); }
+.menu .menu-section .content, .menu .description, .menu .caption { color: inherit; font-weight: 500; }
+.menu-dropdown, .menu-dropdown:hover, .menu-dropdown.open, .menu-dropdown.open:hover { background: transparent; border-color: var(--pi4-border); }
+.menu-dropdown .menu-contents { color: var(--pi4-text); background: var(--pi4-surface); border: 1px solid var(--pi4-border); border-radius: 8px; box-shadow: none; }
+.menu-dropdown .menu-contents li a, .menu-dropdown .menu-contents li a:hover { color: inherit; background-color: transparent; text-shadow: none; }
+.menu-dropdown .menu-indicator { background-image: url('app/ext/pi4/icons/chevron-down.svg'); filter: brightness(0) invert(1); }
+.user-menu .menu-dropdown .menu-title { background-image: none; padding-left: 8px; font-weight: 600; white-space: nowrap; }
+.user-menu .menu-dropdown .menu-contents li a { background-image: none; padding-left: 12px; }
+.menu .clipboard-editor .clipboard-contents-hidden-hint .clipboard-contents-hidden-hint-text { color: var(--pi4-text); background: var(--pi4-input); font-style: normal; }
+.notification { color: var(--pi4-text); background: var(--pi4-surface); border-color: var(--pi4-border); border-radius: 12px; box-shadow: none; text-shadow: none; }
+.notification .title, .notification .text { color: inherit; text-shadow: none; }
+.notification .buttons, .menu .buttons { display: flex; gap: 12px; flex-wrap: wrap; }
+.notification .buttons > *, .menu .buttons > * { flex: 1 1 0; min-width: 0; margin: 0; }
+.logged-out-modal guac-modal { background: var(--pi4-bg); color: var(--pi4-text); }
+
+/* Preserve Guacamole's authentication, connection list and user-menu actions. */
+div.login-ui { background: var(--pi4-bg); color: var(--pi4-text); }
+.login-ui .login-dialog, .login-ui.continuation .login-dialog {
+  box-sizing: border-box; width: calc(100% - 32px); max-width: 440px; padding: 22px;
+  background: linear-gradient(120deg, #182433, #141f2b); border: 1px solid var(--pi4-border);
+  border-radius: 12px; font-size: 16px; box-shadow: none;
+}
+.login-ui .login-dialog .logo { display: none; }
+.login-ui .login-dialog .version {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  gap: 14px; margin: 0 0 24px; padding: 12px;
+  background: var(--pi4-heading); border: 1px solid #34495f; border-radius: 10px;
+}
+.login-ui .login-dialog .version .app-name { grid-column: 1; grid-row: 1; text-align: left; text-transform: none; font-size: 20px; line-height: 1.3; font-weight: 600; }
+.login-ui .login-dialog .version-number { display: none; }
+.login-ui .login-fields .labeled-field { margin: 0 0 18px; }
+.login-ui .login-fields .labeled-field .field-header { position: static; margin: 0 0 7px; font-size: 16px; opacity: 1; }
+.login-ui .login-fields .labeled-field input,
+.login-ui .login-fields .labeled-field.empty input,
+.login-ui .login-fields .labeled-field input:focus {
+  width: 100%; margin: 0; background: var(--pi4-input); color: var(--pi4-text);
+  font: 500 16px/1.45 Plex, sans-serif; border: 1px solid var(--pi4-border);
+  border-radius: 8px; padding: 9px 12px;
+}
+.login-ui .login-dialog .buttons { margin: 18px 0 0; }
+.login-ui .login-dialog .buttons input[type=submit] { width: 100%; margin: 0; min-height: 44px; background: #20344b; border-color: #567aa0; }
+.login-ui.error p.login-error { background: #392b2c; color: var(--pi4-text); border-color: #cb9292; border-radius: 8px; }
+.login-ui.error .login-dialog { animation: none; }
+.home-view .connection-list-ui { box-sizing: border-box; max-width: 1000px; margin: 24px auto; padding: 0 16px; }
+.home-view .connection-list-ui > .header {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px;
+  margin: 24px 0 18px; border: 1px solid #34495f; border-radius: 10px;
+}
+.home-view .connection-list-ui > .header h2 { margin: 0; font-size: 18px; letter-spacing: normal; text-transform: none; flex: 1 1 auto; }
+.home-view .connection-list-ui > .header .user-menu { flex: 0 0 auto; margin-left: auto; }
+.home-view .connection-list-ui > .header > .pi4-language { margin-left: auto; }
+.home-view .all-connections .home-connection {
+  box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%;
+  min-height: 52px; padding: 14px; margin: 12px 0; color: var(--pi4-text);
+  border: 1px solid var(--pi4-border); border-radius: 10px;
+  background: linear-gradient(120deg, #182433, #141f2b); text-decoration: none;
+}
+.home-view .all-connections .home-connection:hover { border-color: var(--pi4-focus); background: #20344b; }
+.home-view .all-connections .home-connection .name { flex: 1; white-space: normal; overflow-wrap: anywhere; color: var(--pi4-text); }
+.home-view .all-connections .home-connection .icon { flex: 0 0 auto; filter: brightness(0) invert(1); }
+.home-view .recent-connections { color: #b9c9dc; }
+.home-view .recent-connections .placeholder { color: #b9c9dc; font-size: 16px; }
+.home-view .all-connections .home-connection .activeUserCount { float: none; font-size: 14px; color: #b9c9dc; }
+
+.pi4-language { display: inline-flex; gap: 0; flex: none; border: 1px solid var(--pi4-border); border-radius: 8px; overflow: hidden; }
+.pi4-language button { border: 0; border-radius: 0; background: transparent; width: auto; min-width: 44px; min-height: 44px; margin: 0; padding: 8px; }
+.pi4-language button[aria-pressed=true] { background: #20344b; box-shadow: inset 0 -2px var(--pi4-focus); }
+.pi4-language button:focus-visible { outline-offset: -3px; }
+.login-dialog .version > .pi4-language { grid-column: 2; grid-row: 1; justify-self: end; }
+.pi4-client-settings { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px; }
+.pi4-menu-close { display: flex; align-items: center; justify-content: center; width: 44px; padding: 9px; }
+.pi4-menu-close span { width: 22px; height: 22px; background: currentColor; -webkit-mask: url('app/ext/pi4/icons/x.svg') center / contain no-repeat; mask: url('app/ext/pi4/icons/x.svg') center / contain no-repeat; }
+.pi4-open-clipboard { display: block; width: 100%; }
+
+/* Native guac-key buttons preserve modifier state, keyup and input focus. */
+.text-input-container .text-input {
+  flex-direction: column; align-items: stretch; background: var(--pi4-surface); color: var(--pi4-text);
+  border-top: 1px solid var(--pi4-border); padding: 6px 6px max(6px, env(safe-area-inset-bottom)); box-sizing: border-box;
+}
+.text-input-container .text-input-field { flex: none; min-height: 44px; margin-bottom: 6px; border: 1px solid var(--pi4-border); border-radius: 8px; background: var(--pi4-input); }
+.text-input-container .text-input textarea.target { border: 0; border-radius: 8px; background: transparent; font: 500 16px/1.45 Plex, sans-serif; min-height: 42px; padding: 8px; }
+.text-input .text-input-buttons { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.text-input .pi4-navigation-keys { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.text-input .text-input-buttons button {
+  box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+  width: 100%; min-width: 0; max-width: none; min-height: 40px; margin: 0; padding: 7px 4px;
+  font: 600 13px/1.4 Plex, sans-serif; color: var(--pi4-text); background: var(--pi4-input);
+  border: 1px solid var(--pi4-border); border-radius: 8px; text-shadow: none; box-shadow: none; touch-action: manipulation;
+}
+.text-input .text-input-buttons button.pressed, .text-input .text-input-buttons button:active { background: #20344b; border-color: var(--pi4-focus); }
+.text-input .text-input-buttons button.pressed { box-shadow: inset 0 -2px var(--pi4-focus); }
+.text-input .text-input-buttons button.pi4-arrow { font-size: 0; }
+.pi4-arrow::after { content: ''; width: 20px; height: 20px; background: currentColor; -webkit-mask: url('app/ext/pi4/icons/chevron-left.svg') center / contain no-repeat; mask: url('app/ext/pi4/icons/chevron-left.svg') center / contain no-repeat; }
+.pi4-arrow-right::after { transform: rotate(180deg); }
+.pi4-arrow-up::after { transform: rotate(90deg); }
+.pi4-arrow-down::after { transform: rotate(-90deg); }
+.pi4-settings span { width: 20px; height: 20px; background: currentColor; -webkit-mask: url('app/ext/pi4/icons/settings.svg') center / contain no-repeat; mask: url('app/ext/pi4/icons/settings.svg') center / contain no-repeat; }
+@media (max-width: 480px) {
+  .login-ui .login-dialog { padding: 16px; }
+  .login-ui .login-dialog .version { gap: 8px; }
+  .login-ui .login-dialog .version .app-name { font-size: 18px; }
+  .home-view .all-connections .home-connection { flex-wrap: wrap; }
+  .home-view .all-connections .home-connection .activeUserCount { width: 100%; }
+  .home-view .connection-list-ui > .header .filter { width: 100%; }
+  .home-view .connection-list-ui > .header .filter input { width: 100%; }
+}

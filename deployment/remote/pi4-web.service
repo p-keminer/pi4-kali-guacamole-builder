@@ -1,0 +1,23 @@
+[Unit]
+Description=Pi4 Guacamole web application
+After=network.target pi4-guacd.service
+Wants=pi4-guacd.service
+
+[Service]
+Type=simple
+User=pi4-web
+Group=pi4-web
+Environment=GUACAMOLE_HOME=/etc/guacamole
+CacheDirectory=pi4-web
+ReadWritePaths=/var/cache/pi4-web
+ExecStart=/usr/bin/java -Xms64m -Xmx256m -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=64m -Djava.awt.headless=true -Djava.util.logging.config.file=/opt/pi4/tomcat-base/conf/logging.properties -Dcatalina.home=/opt/pi4/tomcat -Dcatalina.base=/opt/pi4/tomcat-base -Djava.io.tmpdir=/var/cache/pi4-web/temp -classpath /opt/pi4/tomcat/bin/bootstrap.jar:/opt/pi4/tomcat/bin/tomcat-juli.jar org.apache.catalina.startup.Bootstrap start
+Restart=on-failure
+RestartSec=2
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=true
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

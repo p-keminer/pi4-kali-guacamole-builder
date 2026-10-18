@@ -1,0 +1,17 @@
+{
+  "APP": {"NAME": "Pi4 – Desktop and Shell"},
+  "PI4": {
+    "KEY_HOME": "Home",
+    "KEY_END": "End",
+    "KEY_LEFT": "Left",
+    "KEY_RIGHT": "Right",
+    "KEY_UP": "Up",
+    "KEY_DOWN": "Down",
+    "KEY_DELETE": "Del",
+    "NAVIGATION": "Terminal navigation",
+    "SETTINGS": "Settings",
+    "LANGUAGE": "Language",
+    "CLOSE_MENU": "Close menu",
+    "OPEN_CLIPBOARD": "Open clipboard"
+  }
+}
