@@ -10,8 +10,10 @@ und unabhängig geprüft; noch nicht erneut geflasht.**
 
 Das erste persönliche Image wurde geflasht und vollständig zurückgelesen; die
 laufende Karte wurde anschließend separat korrigiert. Dort sind je drei Laptop-/
-iPhone-Wiederanmeldungen und die gleichzeitige Verbindung bestätigt. Starts ohne
-LAN und die Abweisung einer unbekannten MAC bleiben offen. Das neue Image liegt unter
+iPhone-Wiederanmeldungen und die gleichzeitige Verbindung bestätigt. Eine nicht
+zugelassene MAC erhält auch mit richtigem Passwort keine autorisierte Verbindung.
+Starts ohne LAN und die Hardwareprüfung des frisch geflashten Neubaus bleiben offen.
+Das neue Image liegt unter
 `dist/build-wlan-fixed-20261018T002134Z/pi4-wlan.img.xz`; Prüfsumme und Prüfbericht
 stehen im [Testplan](docs/TESTPLAN.md). Das alte komprimierte Image bleibt ohne Fix.
 Guacamole, HTTPS und Desktop/Shell sind für v0.2 lokal vorbereitet, aber noch nicht
