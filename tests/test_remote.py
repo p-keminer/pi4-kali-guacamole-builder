@@ -275,6 +275,79 @@ class RemoteConfigurationTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "posix" and shutil.which("cc") and shutil.which("patch"),
                          "native C compiler and patch required")
+    def test_vnc_resize_waits_for_connection_and_preserves_pending_and_connected_sizes(self):
+        archive_path = Path(os.environ.get("PI4_TEST_GUAC_SOURCE", str(
+            remote.SOURCE.parent.parent / "build/evidence/remote-upstream/guacamole-server-1.6.0.tar.gz")))
+        if not archive_path.is_file():
+            self.skipTest("verified local Guacamole source archive unavailable")
+        pin = next(item for item in remote.ARTIFACTS if item["file"] == archive_path.name)
+        self.assertEqual(hashlib.sha256(archive_path.read_bytes()).hexdigest(), pin["digest"])
+        with tempfile.TemporaryDirectory(prefix="pi4-guac-vnc-resize-test-") as temporary:
+            work = Path(temporary)
+            with tarfile.open(archive_path) as archive:
+                archive.extractall(work, filter="data")
+            source = work / "guacamole-server-1.6.0"
+            driver = work / "resize.c"
+            binary = work / "resize"
+            # Run the actual upstream handler with a display-boundary sentinel.
+            # Exit 86 proves it passed NULL before the fix without creating cores.
+            types = r'''
+#include <assert.h>
+#include <stdlib.h>
+typedef struct { int marker; } rfbClient;
+typedef struct { rfbClient* rfb_client; } guac_vnc_client;
+typedef struct { void* data; } guac_client;
+typedef struct {
+    guac_client* client;
+    struct { int optimal_width; int optimal_height; } info;
+} guac_user;
+#define GUAC_LOG_TRACE 0
+#define guac_user_log(...) ((void)0)
+static int calls, seen_width, seen_height;
+static void guac_vnc_display_set_size(rfbClient* client, int width, int height) {
+    if (client == NULL) exit(86);
+    assert(client->marker == 42);
+    calls++;
+    seen_width = width;
+    seen_height = height;
+}
+'''
+            exercise = r'''
+int main(void) {
+    guac_vnc_client vnc = {0};
+    guac_client client = { .data = &vnc };
+    guac_user user = { .client = &client, .info = {1280, 720} };
+    assert(guac_vnc_user_size_handler(&user, 800, 400) == 0);
+    assert(calls == 0 && user.info.optimal_width == 800 && user.info.optimal_height == 400);
+    assert(guac_vnc_user_size_handler(&user, 900, 500) == 0);
+    assert(calls == 0 && user.info.optimal_width == 900 && user.info.optimal_height == 500);
+    rfbClient connected = { .marker = 42 };
+    vnc.rfb_client = &connected;
+    assert(guac_vnc_user_size_handler(&user, 1024, 768) == 0);
+    assert(calls == 1 && seen_width == 1024 && seen_height == 768);
+    assert(guac_vnc_user_size_handler(&user, 640, 480) == 0);
+    assert(calls == 2 && seen_width == 640 && seen_height == 480);
+    return 0;
+}
+'''
+
+            def compile_and_run():
+                original = (source / "src/protocols/vnc/input.c").read_text()
+                start = original.index("int guac_vnc_user_size_handler(")
+                end = original.index("#endif // LIBVNC_HAS_RESIZE_SUPPORT", start)
+                driver.write_text(types + original[start:end] + exercise)
+                compiled = subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror",
+                    str(driver), "-o", str(binary)], text=True, capture_output=True)
+                self.assertEqual(compiled.returncode, 0, compiled.stderr)
+                return subprocess.run([str(binary)], capture_output=True).returncode
+
+            self.assertEqual(compile_and_run(), 86, "released handler reaches the display code with NULL")
+            remote.patch_source(SimpleNamespace(run=lambda args:
+                subprocess.run(args, check=True, capture_output=True)), source)
+            self.assertEqual(compile_and_run(), 0)
+
+    @unittest.skipUnless(os.name == "posix" and shutil.which("cc") and shutil.which("patch"),
+                         "native C compiler and patch required")
     def test_const_patch_preserves_bounded_search_and_terminal_colours(self):
         archive_path = Path(os.environ.get("PI4_TEST_GUAC_SOURCE", str(
             remote.SOURCE.parent.parent / "build/evidence/remote-upstream/guacamole-server-1.6.0.tar.gz")))

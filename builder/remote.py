@@ -31,6 +31,7 @@ SERVICES = ("pi4-guacd.service", "pi4-web.service", "pi4-desktop.service",
 SOURCE_PATCHES = (
     ("GUACAMOLE-2182", "f721b24342ca663b34075c894d185b718bde49ae3d5e2daa54988d4ebe105777"),
     ("GUACAMOLE-2136", "7f587042af139ef397f1061338c0b76453c97d0a6f96433278502e0777d598fc"),
+    ("GUACAMOLE-2148", "c7135cc63374907937004b25189c5f1be44c865bdf3677906c38de48987d0801"),
 )
 
 
@@ -199,7 +200,7 @@ def extension_jar(resources, destination):
 
 
 def patch_source(build, source):
-    """Backport Apache fixes without weakening compiler diagnostics."""
+    """Apply pinned source fixes without weakening compiler diagnostics."""
     # Verify the complete set before applying any patch to the pinned archive.
     for name, digest in SOURCE_PATCHES:
         if hashlib.sha256((SOURCE / (name + ".patch")).read_bytes()).hexdigest() != digest:

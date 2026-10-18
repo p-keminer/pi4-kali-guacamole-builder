@@ -1,0 +1,45 @@
+From da7a4e064da78dc019c511c7bc535bda5c8d4944 Mon Sep 17 00:00:00 2001
+From: Brandon Bloom <brandon@brandonbloom.name>
+Date: Mon, 12 Oct 2026 05:20:56 -0700
+Subject: [PATCH] GUACAMOLE-2148: Defer VNC display resize until the VNC
+ connection exists.
+
+The size handler passed vnc_client->rfb_client to
+guac_vnc_display_set_size() unconditionally, but rfb_client is NULL until
+the VNC connection completes, including while guacd waits for
+credentials requested with the "required" instruction. A "size" from
+the client during that time crashed the connection process. Like the
+mouse and key handlers (GUACAMOLE-306), check for the VNC client first;
+until it exists, record the requested size as the owner's optimal size,
+which the initial resize sent after connecting uses.
+
+Claude-Session: https://claude.ai/code/session_018d54ihfYuHWcLhisxTMfwf
+---
+ src/protocols/vnc/input.c | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/src/protocols/vnc/input.c b/src/protocols/vnc/input.c
+index 5c4700b7db..5535ba7f31 100644
+--- a/src/protocols/vnc/input.c
++++ b/src/protocols/vnc/input.c
+@@ -71,9 +71,19 @@ int guac_vnc_user_size_handler(guac_user* user, int width, int height) {
+ 
+     /* Get the Guacamole VNC client */
+     guac_vnc_client* vnc_client = (guac_vnc_client*) user->client->data;
++    rfbClient* rfb_client = vnc_client->rfb_client;
++
++    /* The VNC client object does not exist until the connection, including
++     * any prompt for credentials, has completed. Until then, remember the
++     * requested size; the initial resize sent once connected uses it. */
++    if (rfb_client == NULL) {
++        user->info.optimal_width = width;
++        user->info.optimal_height = height;
++        return 0;
++    }
+ 
+     /* Send display update */
+-    guac_vnc_display_set_size(vnc_client->rfb_client, width, height);
++    guac_vnc_display_set_size(rfb_client, width, height);
+ 
+     return 0;
+ 

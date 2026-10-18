@@ -1,0 +1,24 @@
+Guacamole 1.6.0 / VNC resize during the native credential prompt
+
+Unmodified proposed fix by Brandon Bloom, linked in the open Apache PR 706:
+https://github.com/apache/guacamole-server/pull/706
+https://issues.apache.org/jira/browse/GUACAMOLE-2148
+https://github.com/brandonbloom/guacamole-server/commit/da7a4e064da78dc019c511c7bc535bda5c8d4944
+
+Downloaded from:
+https://github.com/brandonbloom/guacamole-server/commit/da7a4e064da78dc019c511c7bc535bda5c8d4944.patch
+SHA256: c7135cc63374907937004b25189c5f1be44c865bdf3677906c38de48987d0801
+Licence: Apache-2.0, as the affected Guacamole source file. The source
+distribution's LICENSE and NOTICE are preserved in the built image.
+This proposal was not merged into Apache main as of 2026-10-18.
+
+The native VNC size handler may receive a browser resize while awaiting Linux
+credentials, before rfb_client exists. It now saves the requested owner size
+until connection completes. The existing initial resize uses that size;
+subsequent display resizing is unchanged. Authentication and timeouts remain
+unchanged. The local compiled regression executes the actual released handler
+before/after this patch, including repeated pre-auth and post-auth resizes.
+
+Applied with --fuzz=0 to the independently pinned guacamole-server-1.6.0
+archive after GUACAMOLE-2182 and GUACAMOLE-2136. Reassess/remove when the
+release pin changes or an upstream release includes the correction.
