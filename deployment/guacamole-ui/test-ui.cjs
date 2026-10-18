@@ -10,7 +10,8 @@ const resources = path.join(__dirname, 'resources');
 const source = fs.readFileSync(path.join(resources, 'pi4.js'), 'utf8');
 
 function load() {
-    const module = {requires: [], runs: [], configs: [], directives: {}};
+    const module = {requires: [], runs: [], configs: [], directives: {}, constants: {}};
+    module.constant = (name, value) => { module.constants[name] = value; return module; };
     module.directive = (name, value) => { module.directives[name] = value; return module; };
     module.run = value => { module.runs.push(value); return module; };
     module.config = value => { module.configs.push(value); return module; };

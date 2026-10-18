@@ -18,11 +18,11 @@ from builder import remote
 
 class RemoteConfigurationTests(unittest.TestCase):
     def setUp(self):
-        self.access = SimpleNamespace(username="kali", password=' x:<>"&ü ${GUAC_USERNAME} ')
+        self.access = SimpleNamespace(username="kali", guacamole_password=' x:<>"&ü ${GUAC_USERNAME} ')
         self.host_key = "[127.0.0.1]:2222 ssh-ed25519 AAAATEST"
-        self.files = remote.render(self.access, "VNCTest8", self.host_key)
+        self.files = remote.render(self.access, self.host_key)
 
-    def test_common_login_xml_escaping_and_independent_connections(self):
+    def test_guacamole_gate_and_independent_linux_authentication(self):
         mode, xml = self.files["etc/guacamole/user-mapping.xml"]
         self.assertEqual(mode, 0o640)
         document = ET.fromstring(xml)
@@ -30,17 +30,21 @@ class RemoteConfigurationTests(unittest.TestCase):
         self.assertEqual(len(accounts), 1)
         self.assertEqual(accounts[0].attrib,
                          {"username": "kali", "encoding": "sha256",
-                          "password": hashlib.sha256(self.access.password.encode("utf-8")).hexdigest()})
+                          "password": hashlib.sha256(self.access.guacamole_password.encode("utf-8")).hexdigest()})
         connections = {node.attrib["name"]: node for node in accounts[0].findall("connection")}
         self.assertEqual(set(connections), {"Desktop", "Shell"})
         self.assertEqual(connections["Desktop"].findtext("protocol"), "vnc")
         self.assertEqual(connections["Shell"].findtext("protocol"), "ssh")
         shell = {node.attrib["name"]: node.text for node in connections["Shell"].findall("param")}
-        self.assertEqual(shell["username"], "${GUAC_USERNAME}")
-        self.assertEqual(shell["password"], "${GUAC_PASSWORD}")
+        for connection in connections.values():
+            parameters = {node.attrib["name"]: node.text for node in connection.findall("param")}
+            self.assertNotIn("username", parameters)
+            self.assertNotIn("password", parameters)
+            self.assertFalse(any("${GUAC_" in value for value in parameters.values()))
         self.assertEqual(shell["host-key"], self.host_key)
         self.assertIn("new-session -A -s pi4", shell["command"])
-        self.assertNotIn(self.access.password, shell.values())
+        self.assertEqual(shell["enable-sftp"], "true")
+        self.assertIsNone(connections["Desktop"].find("param[@name='enable-sftp']"))
 
     def test_remote_transports_listen_on_loopback_without_root_login(self):
         ssh = self.files["etc/pi4/sshd_config"][1]
@@ -53,6 +57,14 @@ class RemoteConfigurationTests(unittest.TestCase):
         desktop = self.files["etc/systemd/system/pi4-desktop.service"][1]
         self.assertIn("User=kali\n", desktop)
         self.assertIn("-localhost yes", desktop)
+        self.assertIn("-SecurityTypes Plain -PAMService tigervnc -PlainUsers kali", desktop)
+        self.assertNotIn("VncAuth", desktop)
+        self.assertNotIn("PasswordFile", desktop)
+        self.assertIn("PAMName=tigervnc\n", desktop)
+        self.assertIn("Environment=XDG_SESSION_TYPE=x11\n", desktop)
+        self.assertNotIn("Environment=XDG_RUNTIME_DIR=", desktop)
+        # Linux sudo and the standard Polkit agent must retain normal privileges.
+        self.assertNotIn("NoNewPrivileges", desktop)
         server = ET.fromstring(self.files["opt/pi4/tomcat-base/conf/server.xml"][1])
         connectors = server.findall("./Service/Connector")
         self.assertEqual(len(connectors), 1)
@@ -60,8 +72,8 @@ class RemoteConfigurationTests(unittest.TestCase):
         self.assertEqual(connectors[0].attrib["port"], "8080")
 
     def test_direct_ssh_is_explicit_and_waits_for_firewall(self):
-        access = SimpleNamespace(username="kali", password="x", direct_ssh=True)
-        files = remote.render(access, "VNCTest8", self.host_key)
+        access = SimpleNamespace(username="kali", guacamole_password="x", direct_ssh=True)
+        files = remote.render(access, self.host_key)
         ssh = files["etc/pi4/sshd_config"][1]
         self.assertIn("ListenAddress 127.0.0.1:2222\n", ssh)
         self.assertIn("ListenAddress 0.0.0.0:22\n", ssh)
@@ -79,14 +91,13 @@ class RemoteConfigurationTests(unittest.TestCase):
                 self.assertNotIn("network-online.target", text, path)
         # Account setup must not create a new privileged shell account.
         with self.assertRaisesRegex(ValueError, "Kali-Konto"):
-            remote.render(SimpleNamespace(username="root", password="x"), "12345678", self.host_key)
+            remote.render(SimpleNamespace(username="root", guacamole_password="x"), self.host_key)
 
-    def test_credentials_files_never_contain_the_plain_user_password(self):
-        # SHA256 for auth and GUAC_PASSWORD for SSH avoid a plaintext password file.
+    def test_guacamole_password_cannot_become_a_linux_password(self):
+        # Only the Guacamole SHA256 digest is stored. Linux credentials are prompted.
         for name, (mode, value) in self.files.items():
-            self.assertNotIn(self.access.password, value, name)
-            if name != "etc/guacamole/user-mapping.xml":
-                self.assertNotIn("VNCTest8", value, name)
+            self.assertNotIn(self.access.guacamole_password, value, name)
+            self.assertNotIn("${GUAC_PASSWORD}", value, name)
 
     def test_extension_retains_licences_and_rejects_custom_auth(self):
         with tempfile.TemporaryDirectory() as work:

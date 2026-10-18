@@ -1,7 +1,7 @@
 /* Mobile controls adapted from network-sensor; see NOTICE.txt and its MIT license. */
 'use strict';
 
-angular.module('pi4Ui', ['settings']);
+angular.module('pi4Ui', ['settings']).constant('PI4_GUAC_USERNAME', 'kali');
 angular.module('index').requires.push('pi4Ui');
 
 angular.module('pi4Ui').directive('pi4Language', ['preferenceService', '$translate', function (preferences, translate) {
@@ -28,6 +28,15 @@ angular.module('pi4Ui').run(['preferenceService', 'localStorageService', '$windo
         templates.put(path, client.replace('<guac-clipboard></guac-clipboard>',
             '<div ng-init="pi4Clipboard = {open: false}"><button type="button" class="pi4-open-clipboard" ng-if="!pi4Clipboard.open" ng-click="pi4Clipboard.open = true">{{\'PI4.OPEN_CLIPBOARD\' | translate}}</button><guac-clipboard ng-if="pi4Clipboard.open"></guac-clipboard></div>'));
 
+    // With two fixed connections there is no filter. Bind the native list
+    // directly, so removing the filter does not leave its output undefined.
+    var homePath = 'app/home/templates/home.html';
+    var home = templates.get(homePath);
+    if (typeof home === 'string')
+        templates.put(homePath, home
+            .replace(/<guac-group-list-filter\b[\s\S]*?<\/guac-group-list-filter>/, '')
+            .replace('connection-groups="filteredRootConnectionGroups"', 'connection-groups="rootConnectionGroups"'));
+
     // Apply phone defaults once. Later input-mode choices remain native
     // Guacamole preferences rather than being reset on every page load.
     var key = 'PI4_TOUCH_DEFAULTS_V1';
@@ -40,6 +49,35 @@ angular.module('pi4Ui').run(['preferenceService', 'localStorageService', '$windo
 }]);
 
 angular.module('pi4Ui').config(['$provide', function ($provide) {
+    // Only the outer Guacamole login has one fixed account. Connection-level
+    // SSH/VNC credential forms use guacClientNotification and stay unchanged.
+    $provide.decorator('guacLoginDirective', ['$delegate', 'PI4_GUAC_USERNAME', function (directives, username) {
+        var directive = directives[0];
+        var originalCompile = directive.compile;
+        directive.compile = function () {
+            var nativeLink = originalCompile ? originalCompile.apply(this, arguments) : null;
+            var nativePost = typeof nativeLink === 'function' ? nativeLink : nativeLink && nativeLink.post;
+            return {
+                pre: nativeLink && nativeLink.pre,
+                post: function (scope) {
+                    if (nativePost) nativePost.apply(this, arguments);
+                    scope.$watchGroup(['form', 'values', 'enteredValues'], function () {
+                        scope.enteredValues.username = username;
+                        scope.remainingFields = scope.remainingFields.filter(function (field) { return field.name !== 'username'; });
+                        if (scope.relevantField && scope.relevantField.name === 'username')
+                            scope.relevantField = scope.remainingFields.find(function (field) { return !scope.enteredValues[field.name]; }) || null;
+                    });
+                    var nativeLogin = scope.login;
+                    scope.login = function () {
+                        scope.enteredValues.username = username;
+                        return nativeLogin.apply(this, arguments);
+                    };
+                }
+            };
+        };
+        return directives;
+    }]);
+
     $provide.decorator('guacClientDirective', ['$delegate', '$window', function (directives, window) {
         var directive = directives[0];
         var originalCompile = directive.compile;

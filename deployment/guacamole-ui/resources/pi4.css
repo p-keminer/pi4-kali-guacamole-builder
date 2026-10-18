@@ -52,6 +52,34 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .notification .buttons > *, .menu .buttons > * { flex: 1 1 0; min-width: 0; margin: 0; }
 .logged-out-modal guac-modal { background: var(--pi4-bg); color: var(--pi4-text); }
 
+/* The native required-parameter dialog authenticates Linux, independently of
+   Guacamole's outer login. Only its presentation changes here. */
+.client-status-modal .notification.parameters-required {
+  box-sizing: border-box; width: calc(100% - 32px); max-width: 440px; padding: 20px;
+  color: var(--pi4-text); background: var(--pi4-surface);
+  border: 1px solid var(--pi4-border); border-radius: 12px; text-align: left;
+}
+.client-status-modal .notification.parameters-required .parameters .fields,
+.client-status-modal .notification.parameters-required .parameters .labeled-field,
+.client-status-modal .notification.parameters-required .parameters .field-header,
+.client-status-modal .notification.parameters-required .parameters .form-field {
+  display: block; width: 100%; padding: 0;
+}
+.client-status-modal .notification.parameters-required .parameters .labeled-field { margin: 0 0 18px; }
+.client-status-modal .notification.parameters-required .parameters .field-header { margin: 0 0 7px; }
+.client-status-modal .notification.parameters-required .parameters :is(input[type=text], input[type=password], input[type=number], input[type=email], textarea) {
+  box-sizing: border-box; width: 100%; max-width: 100%; min-height: 44px;
+  padding: 9px 12px; color: var(--pi4-text); background: var(--pi4-input);
+  border: 1px solid var(--pi4-border); border-radius: 8px; font-size: 16px;
+}
+.client-status-modal .notification.parameters-required .buttons { margin: 18px 0 0; }
+.client-status-modal .notification.parameters-required .buttons .button {
+  background: var(--pi4-input); border: 1px solid var(--pi4-border); font-weight: 500;
+}
+.client-status-modal .notification.parameters-required .buttons .button:hover {
+  background: #20344b; border-color: #567aa0; text-decoration: none;
+}
+
 /* Preserve Guacamole's authentication, connection list and user-menu actions. */
 div.login-ui { background: var(--pi4-bg); color: var(--pi4-text); }
 .login-ui .login-dialog, .login-ui.continuation .login-dialog {
@@ -86,15 +114,18 @@ div.login-ui { background: var(--pi4-bg); color: var(--pi4-text); }
   margin: 24px 0 18px; border: 1px solid #34495f; border-radius: 10px;
 }
 .home-view .connection-list-ui > .header h2 { margin: 0; font-size: 18px; letter-spacing: normal; text-transform: none; flex: 1 1 auto; }
-.home-view .connection-list-ui > .header .user-menu { flex: 0 0 auto; margin-left: auto; }
-.home-view .connection-list-ui > .header > .pi4-language { margin-left: auto; }
+.home-view .connection-list-ui > .header .pi4-home-account { display: flex; align-items: center; flex: 0 0 auto; gap: 12px; margin-left: auto; }
+.home-view .connection-list-ui > .header .pi4-home-account .user-menu { flex: 0 0 auto; margin: 0; }
+.home-view .connection-list-ui > .header:not(.ng-hide) ~ .header .pi4-home-account { display: none; }
 .home-view .all-connections .home-connection {
   box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%;
   min-height: 52px; padding: 14px; margin: 12px 0; color: var(--pi4-text);
   border: 1px solid var(--pi4-border); border-radius: 10px;
   background: linear-gradient(120deg, #182433, #141f2b); text-decoration: none;
 }
-.home-view .all-connections .home-connection:hover { border-color: var(--pi4-focus); background: #20344b; }
+.home-view .all-connections .list-item.selected,
+.home-view .all-connections .list-item:not(.selected) .caption:hover { background: transparent; }
+.home-view .all-connections .home-connection:hover { border-color: var(--pi4-focus); }
 .home-view .all-connections .home-connection .name { flex: 1; white-space: normal; overflow-wrap: anywhere; color: var(--pi4-text); }
 .home-view .all-connections .home-connection .icon { flex: 0 0 auto; filter: brightness(0) invert(1); }
 .home-view .recent-connections { color: #b9c9dc; }
@@ -140,6 +171,4 @@ div.login-ui { background: var(--pi4-bg); color: var(--pi4-text); }
   .login-ui .login-dialog .version .app-name { font-size: 18px; }
   .home-view .all-connections .home-connection { flex-wrap: wrap; }
   .home-view .all-connections .home-connection .activeUserCount { width: 100%; }
-  .home-view .connection-list-ui > .header .filter { width: 100%; }
-  .home-view .connection-list-ui > .header .filter input { width: 100%; }
 }

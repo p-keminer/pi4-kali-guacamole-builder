@@ -27,7 +27,7 @@ def linux_path(path):
 
 
 class Application:
-    def __init__(self, remote_enabled=False):
+    def __init__(self, remote_enabled=True):
         self.remote_enabled = remote_enabled
         self.token = secrets.token_urlsafe(32)
         self.lock = threading.Lock()
@@ -65,11 +65,13 @@ class Application:
                           "operation": "packages" if download_only else "image"}
             threading.Thread(target=self.worker, args=(image, output, config, packages, download_only), daemon=True).start()
 
-    def pick_image(self, initial, kind="image"):
+    def pick_image(self, initial, kind="image", language="de"):
         if not isinstance(initial, str):
             raise ConfigError("Ungültiger Dateipfad.")
         if kind not in ("image", "packages"):
             raise ConfigError("Ungültige Dateiauswahl.")
+        if language not in ("de", "en"):
+            raise ConfigError("Ungültige Sprache.")
         with self.lock:
             if self.state["status"] == "running" or self.picking_image:
                 raise ConfigError("Laufenden Imagebau oder Dateiauswahl zuerst abschließen.")
@@ -77,7 +79,7 @@ class Application:
         try:
             # Separate main thread for the native dialog; status polling stays responsive.
             result = subprocess.run([sys.executable, "-m", "builder.file_picker"],
-                                    input=json.dumps({"initial": initial, "kind": kind}), cwd=REPO, capture_output=True,
+                                    input=json.dumps({"initial": initial, "kind": kind, "language": language}), cwd=REPO, capture_output=True,
                                     text=True, encoding="utf-8")
             if result.returncode:
                 raise ConfigError("Dateiauswahl konnte nicht geöffnet werden. Dateipfad direkt eingeben.")
@@ -134,7 +136,7 @@ class Application:
                 self.state["message"] = "Abbruch angefordert; Imagekopie wird ausgehängt"
 
 
-def serve(open_browser=True, remote_enabled=False):
+def serve(open_browser=True, remote_enabled=True):
     app = Application(remote_enabled=remote_enabled)
 
     class Handler(BaseHTTPRequestHandler):
@@ -187,7 +189,7 @@ def serve(open_browser=True, remote_enabled=False):
                 elif self.path == "/api/cancel":
                     app.cancel()
                 elif self.path == "/api/browse":
-                    return self.send(200, {"path": app.pick_image(payload.get("initial", ""), payload.get("kind", "image"))})
+                    return self.send(200, {"path": app.pick_image(payload.get("initial", ""), payload.get("kind", "image"), payload.get("language", "de"))})
                 else:
                     return self.send(404, {"message": "Nicht gefunden"})
                 self.send(200, {"ok": True})
@@ -210,6 +212,6 @@ if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument("--no-browser", action="store_true")
-    parser.add_argument("--with-remote", action="store_true", help="Vorbereitete Desktop-/Shell-Integration aktivieren")
+    parser.add_argument("--with-remote", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
-    serve(not args.no_browser, remote_enabled=args.with_remote)
+    serve(not args.no_browser)

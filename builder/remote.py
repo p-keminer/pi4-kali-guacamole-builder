@@ -7,7 +7,6 @@ this single-user, control-WLAN-only installation; there is no custom auth server
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
-import secrets
 import shutil
 import tarfile
 import tempfile
@@ -24,6 +23,7 @@ REQUIRED = (
     "libwebp-dev", "fonts-dejavu-core", "openjdk-21-jre-headless",
     "tigervnc-standalone-server", "tigervnc-tools", "xfce4-session",
     "xfce4-panel", "xfwm4", "xfdesktop4", "xfce4-terminal", "dbus-x11",
+    "network-manager-applet", "nm-connection-editor", "mate-polkit",
     "openssh-server", "tmux", "openssl",
 )
 SERVICES = ("pi4-guacd.service", "pi4-web.service", "pi4-desktop.service",
@@ -54,29 +54,29 @@ def _connection(parent, name, protocol, params):
         ET.SubElement(connection, "param", name=key).text = str(value)
 
 
-def user_mapping(password, vnc_password, ssh_host_key):
-    """Use native connection tokens so the SSH login follows the Guacamole login."""
+def user_mapping(guacamole_password, ssh_host_key):
+    """Keep the Guacamole gate separate from each protocol's Linux/PAM prompt."""
     mapping = ET.Element("user-mapping")
     user = ET.SubElement(mapping, "authorize", username="kali", encoding="sha256",
-                         password=hashlib.sha256(password.encode("utf-8")).hexdigest())
-    sftp = {"enable-sftp": "true", "sftp-hostname": "127.0.0.1",
-            "sftp-port": "2222", "sftp-username": "${GUAC_USERNAME}",
-            "sftp-password": "${GUAC_PASSWORD}", "sftp-host-key": ssh_host_key}
+                         password=hashlib.sha256(guacamole_password.encode("utf-8")).hexdigest())
+    # Omitted credentials trigger Guacamole's native prompts. Plain is confined
+    # to loopback; TigerVNC validates the supplied Linux credentials through PAM.
     _connection(user, "Desktop", "vnc", {
-        "hostname": "127.0.0.1", "port": "5901", "password": vnc_password,
-        "color-depth": "24", **sftp,
+        "hostname": "127.0.0.1", "port": "5901", "color-depth": "24",
     })
     _connection(user, "Shell", "ssh", {
-        "hostname": "127.0.0.1", "port": "2222", "username": "${GUAC_USERNAME}",
-        "password": "${GUAC_PASSWORD}", "host-key": ssh_host_key,
+        "hostname": "127.0.0.1", "port": "2222", "host-key": ssh_host_key,
         "command": "exec /usr/bin/tmux -L pi4-guacamole -f /etc/pi4/tmux.conf new-session -A -s pi4 -c /home/kali",
-        "scrollback": "0", "font-name": "DejaVu Sans Mono", "font-size": "12", **sftp,
+        "scrollback": "0", "font-name": "DejaVu Sans Mono", "font-size": "12",
+        # SSH reuses its already authenticated session for SFTP. VNC cannot
+        # safely do so: its separate SFTP login precedes the VNC/PAM prompt.
+        "enable-sftp": "true",
     })
     ET.indent(mapping, space="  ")
     return ET.tostring(mapping, encoding="unicode") + "\n"
 
 
-def render(access, vnc_password, ssh_host_key):
+def render(access, ssh_host_key):
     """Configuration only. Secrets occur only in root/pi4-web-readable files."""
     if access.username != "kali":
         raise ValueError("Desktop und Shell verwenden das Kali-Konto kali.")
@@ -90,7 +90,7 @@ def render(access, vnc_password, ssh_host_key):
         "etc/guacamole/guacamole.properties": (0o644,
             "guacd-hostname: 127.0.0.1\nguacd-port: 4822\nallowed-languages: de, en\n"),
         "etc/guacamole/user-mapping.xml": (0o640,
-            user_mapping(access.password, vnc_password, ssh_host_key)),
+            user_mapping(access.guacamole_password, ssh_host_key)),
         "opt/pi4/tomcat-base/conf/context.xml": (0o644,
             '<Context useHttpOnly="true"><CookieProcessor sameSiteCookies="strict" /></Context>\n'),
         "opt/pi4/tomcat-base/conf/logging.properties": (0o644,
@@ -140,11 +140,12 @@ After=network.target
 Type=simple
 User=kali
 Group=kali
+PAMName=tigervnc
 Environment=HOME=/home/kali
-Environment=XDG_RUNTIME_DIR=/run/pi4-desktop
-RuntimeDirectory=pi4-desktop
-RuntimeDirectoryMode=0700
-ExecStart=/usr/bin/tigervncserver :1 -fg -localhost yes -geometry 1280x720 -depth 24 -SecurityTypes VncAuth -PasswordFile /home/kali/.config/tigervnc/passwd -AlwaysShared -xstartup /opt/pi4/desktop-start
+Environment=XDG_SESSION_TYPE=x11
+Environment=XDG_SESSION_CLASS=user
+WorkingDirectory=/home/kali
+ExecStart=/usr/bin/tigervncserver :1 -fg -localhost yes -geometry 1280x720 -depth 24 -SecurityTypes Plain -PAMService tigervnc -PlainUsers kali -AlwaysShared -xstartup /opt/pi4/desktop-start
 Restart=on-failure
 RestartSec=2
 KillMode=control-group
@@ -210,8 +211,8 @@ def install(build, access, artifact_folder, ui_resources):
     for account_name in ("pi4-web", "pi4-guacd"):
         build.chroot("useradd", "--system", "--user-group", "--no-create-home", "--home-dir", "/nonexistent",
                      "--shell", "/usr/sbin/nologin", account_name)
-    # chpasswd consumes the password on stdin, not argv/output or build logs.
-    build.chroot("chpasswd", input_text="kali:" + access.password + "\n")
+    # The Guacamole password must never change or substitute the Linux password.
+    # Both native connections authenticate against the unchanged Kali account.
     prefix = root / "opt/pi4"
     prefix.mkdir(parents=True, exist_ok=True)
     temporary = root / "var/tmp"
@@ -224,7 +225,7 @@ def install(build, access, artifact_folder, ui_resources):
         within = "/" + source.relative_to(root).as_posix()
         build.chroot("/bin/sh", "-c", 'cd "$1" && ./configure --prefix=/opt/pi4/guacamole '
                      '--disable-guacenc --disable-guaclog --without-rdp --without-telnet '
-                     '--without-kubernetes && make -j2 && make install', "sh", within)
+                     '--disable-kubernetes && make -j2 && make install', "sh", within)
         for protocol in ("ssh", "vnc"):
             if not list((prefix / "guacamole/lib").glob(f"libguac-client-{protocol}.so*")):
                 raise RuntimeError(f"Guacamole-Unterstützung fehlt: {protocol}")
@@ -254,15 +255,9 @@ def install(build, access, artifact_folder, ui_resources):
                  "-f", "/etc/pi4/ssh_host_ed25519_key")
     public_key = (root / "etc/pi4/ssh_host_ed25519_key.pub").read_text().split()
     host_key = "[127.0.0.1]:2222 " + " ".join(public_key[:2])
-    vnc_password = secrets.token_urlsafe(6)  # Eight random ASCII chars, local VNC only.
-    for destination, (mode, content) in render(access, vnc_password, host_key).items():
+    for destination, (mode, content) in render(access, host_key).items():
         build.write(destination, content, mode)
     build.chroot("chown", "root:pi4-web", "/etc/guacamole/user-mapping.xml")
-    build.chroot("install", "-d", "-m", "0700", "-o", "kali", "-g", "kali",
-                 "/home/kali/.config", "/home/kali/.config/tigervnc")
-    build.chroot("/bin/sh", "-c", "umask 077; tigervncpasswd -f > /home/kali/.config/tigervnc/passwd",
-                 input_text=vnc_password + "\n")
-    build.chroot("chown", "-R", "kali:kali", "/home/kali/.config/tigervnc")
     for name in ("work", "logs", "temp"):
         destination = root / "var/cache/pi4-web" / name
         destination.mkdir(parents=True)

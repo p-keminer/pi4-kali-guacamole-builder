@@ -19,6 +19,11 @@ body {
   font: 16px/1.45 'Segoe UI', sans-serif;
 }
 main { max-width: 960px; margin: 32px auto; padding: 0 24px; }
+.language { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.language button { width: auto; min-width: 44px; min-height: 44px; border: 0; border-radius: 0; background: transparent; padding: 8px; }
+.language button[aria-pressed=true] { background: #20344b; box-shadow: inset 0 -2px var(--accent); }
+.language button:focus-visible { outline-offset: -3px; }
+.language button:hover:not(:disabled) { outline: 1px solid #637d99; outline-offset: -1px; }
 .banner {
   position: relative;
   aspect-ratio: 6.2;
@@ -38,6 +43,7 @@ main { max-width: 960px; margin: 32px auto; padding: 0 24px; }
 }
 h2 {
   font-size: 18px;
+  text-align: center;
   padding: 12px;
   margin: 28px 0 18px;
   border: 1px solid #34495f;
@@ -56,6 +62,7 @@ input, button {
   padding: 9px 12px;
 }
 input:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:hover:not(:disabled) { border-color: #637d99; }
 button { cursor: pointer; }
 button:disabled { opacity: .6; cursor: default; }
 .input-action {
@@ -80,7 +87,7 @@ button:disabled { opacity: .6; cursor: default; }
   border-radius: 0 7px 7px 0;
   background: transparent;
 }
-.icon-button:hover:not(:disabled) { background: #ffffff0d; }
+.input-action .icon-button:hover:not(:disabled) { box-shadow: inset 0 0 0 1px #637d99; }
 .icon { display: block; width: 22px; height: 22px; background: currentColor; mask: center / contain no-repeat; }
 .icon-folder { mask-image: url('/assets/icons/folder-open.svg'); }
 .icon-eye { mask-image: url('/assets/icons/eye.svg'); }
@@ -89,8 +96,9 @@ button:disabled { opacity: .6; cursor: default; }
 .icon-minus { mask-image: url('/assets/icons/minus.svg'); }
 .device-actions { display: flex; gap: 8px; }
 .package-download { margin-top: 12px; }
-.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.section-heading h2 { flex: 1; padding: 0; margin: 0; border: 0; background: none; }
+.section-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; }
+.section-heading h2 { grid-column: 2; padding: 0; margin: 0; border: 0; background: none; }
+.section-heading > .language, .section-heading > .device-actions { grid-column: 3; justify-self: end; }
 .section-heading { margin: 28px 0 18px; padding: 6px 12px; border: 1px solid #34495f; border-radius: 10px; background: radial-gradient(ellipse at 50% 100%, #1d2e43 0%, #192635 58%, #151f2c 100%); }
 .section-heading .icon-button { width: 36px; height: 36px; padding: 6px; flex: 0 0 36px; display: flex; align-items: center; justify-content: center; }
 .field { margin-bottom: 18px; }
@@ -107,10 +115,18 @@ button:disabled { opacity: .6; cursor: default; }
   gap: 16px;
 }
 .device .password { grid-column: 1/-1; }
+.credentials > div { grid-column: 1/-1; }
 .device > label, .credentials > label { margin-bottom: 0; }
 .device > label input, .credentials > label input { display: block; margin-top: 7px; }
-.credentials .checkbox-field { display: flex; align-items: center; gap: 10px; grid-column: 1/-1; margin: 0; }
-.credentials .checkbox-field input { width: 18px; height: 18px; flex: 0 0 18px; margin: 0; padding: 0; accent-color: var(--accent); }
+.credentials .switch-field { display: flex; align-items: center; justify-content: space-between; gap: 16px; grid-column: 1/-1; min-height: 44px; margin: 0; cursor: pointer; }
+.credentials .switch-field input {
+  appearance: none; position: relative; width: 44px; height: 26px; flex: 0 0 44px;
+  margin: 0; padding: 0; border-radius: 13px; cursor: pointer;
+}
+.switch-field input::before { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #b9c9dc; }
+.switch-field input:checked { background: var(--accent); border-color: var(--accent); }
+.switch-field input:checked::before { transform: translateX(18px); background: var(--bg); }
+.switch-field input:disabled { opacity: .6; cursor: default; }
 .actions { display: flex; gap: 14px; margin: 26px 0; flex-wrap: wrap; }
 .actions button { flex: 1 1 0; min-width: 0; }
 .primary { background: #20344b; border-color: #567aa0; }
@@ -140,36 +156,203 @@ a { color: var(--accent); }
   .device, .credentials { grid-template-columns: 1fr; }
   .device .password { grid-column: 1; }
 }
+@media (max-width: 480px) {
+  .section-heading { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px; }
+  .section-heading h2, .section-heading > .language, .section-heading > .device-actions { grid-column: 1; }
+}
 </style>
 <main>
 <h1 class="banner"><img src="/assets/banner.png" alt="Pi4-Kali Imagebuilder"></h1>
+<div class="section-heading"><h2 data-i18n>Sprache</h2><div class="language" role="group" aria-label="Sprache" data-i18n-label="Sprache"><button type="button" data-language="de" lang="de" aria-pressed="true">DE</button><button type="button" data-language="en" lang="en" aria-pressed="false">EN</button></div></div>
 <form id="builder">
-<div class="field"><h2><label for="image">Kali-Image</label></h2><div class="input-action"><input id="image" required spellcheck="false"><button type="button" id="browse" class="icon-button" aria-label="Kali-Image durchsuchen" title="Durchsuchen"><span class="icon icon-folder" aria-hidden="true"></span></button></div><div class="muted">Kali ARM64 2026.2 · <a id="download" target="_blank" rel="noreferrer">Offizielles Image herunterladen</a></div></div>
-<div class="field"><h2>Pakete</h2><label for="packages">Paketordner (optional)</label><div class="input-action"><input id="packages" spellcheck="false" placeholder="Ohne Pfad beim Imagebau herunterladen"><button type="button" id="browse-packages" class="icon-button" aria-label="Paketordner durchsuchen" title="Durchsuchen"><span class="icon icon-folder" aria-hidden="true"></span></button></div><button type="button" id="download-packages" class="package-download">Pakete herunterladen</button><div id="package-status"></div></div>
-<div class="field"><h2><label for="ssid">Steuer-WLAN</label></h2><input id="ssid" value="Pi4" required></div>
-<div class="section-heading"><h2>Steuergeräte</h2><div class="device-actions"><button type="button" id="add" class="icon-button" aria-label="Steuergerät hinzufügen" title="Steuergerät hinzufügen"><span class="icon icon-plus" aria-hidden="true"></span></button><button type="button" id="remove" class="icon-button" aria-label="Letztes Steuergerät entfernen" title="Letztes Steuergerät entfernen"><span class="icon icon-minus" aria-hidden="true"></span></button></div></div><div id="devices"></div>
+<div class="field"><h2><label for="image" data-i18n>Kali-Image</label></h2><div class="input-action"><input id="image" required spellcheck="false"><button type="button" id="browse" class="icon-button" data-i18n-label="Kali-Image durchsuchen" data-i18n-title="Durchsuchen"><span class="icon icon-folder" aria-hidden="true"></span></button></div><div class="muted">Kali ARM64 2026.2 · <a id="download" target="_blank" rel="noreferrer" data-i18n>Offizielles Image herunterladen</a></div></div>
+<div class="field"><h2 data-i18n>Pakete</h2><label for="packages" data-i18n>Paketordner (optional)</label><div class="input-action"><input id="packages" spellcheck="false" data-i18n-placeholder="Ohne Pfad beim Imagebau herunterladen"><button type="button" id="browse-packages" class="icon-button" data-i18n-label="Paketordner durchsuchen" data-i18n-title="Durchsuchen"><span class="icon icon-folder" aria-hidden="true"></span></button></div><button type="button" id="download-packages" class="package-download" data-i18n>Pakete herunterladen</button><div id="package-status"></div></div>
+<div class="field"><h2><label for="ssid" data-i18n>Steuer-WLAN</label></h2><input id="ssid" value="Pi4" required></div>
+<div class="section-heading"><h2 data-i18n>Steuergeräte</h2><div class="device-actions"><button type="button" id="add" class="icon-button" data-i18n-label="Steuergerät hinzufügen" data-i18n-title="Steuergerät hinzufügen"><span class="icon icon-plus" aria-hidden="true"></span></button><button type="button" id="remove" class="icon-button" data-i18n-label="Letztes Steuergerät entfernen" data-i18n-title="Letztes Steuergerät entfernen"><span class="icon icon-minus" aria-hidden="true"></span></button></div></div><div id="devices"></div>
 <section id="remote-access" hidden>
-<h2>Desktop und Shell</h2>
+<h2 data-i18n>Desktop und Shell</h2>
 <div class="credentials">
-  <label for="remote-username">Benutzername<input id="remote-username" value="kali" readonly autocomplete="username"></label>
-  <div><label for="remote-password">Passwort</label><div class="input-action"><input id="remote-password" type="password" autocomplete="new-password"><button type="button" id="reveal-remote" class="icon-button" aria-label="Passwort für Desktop und Shell anzeigen" aria-pressed="false" title="Passwort anzeigen"><span class="icon icon-eye" aria-hidden="true"></span></button></div></div>
-  <label class="checkbox-field"><input id="direct-ssh" type="checkbox">SSH im Steuernetz aktivieren</label>
+  <div><label for="guacamole-password" data-i18n>Guacamole-Passwort</label><div class="input-action"><input id="guacamole-password" type="password" value="change-me-before-use" autocomplete="new-password"><button type="button" id="reveal-guacamole" class="icon-button" data-i18n-label="Guacamole-Passwort anzeigen" aria-pressed="false" data-i18n-title="Guacamole-Passwort anzeigen"><span class="icon icon-eye" aria-hidden="true"></span></button></div></div>
+  <label class="switch-field"><span data-i18n>SSH im Steuernetz aktivieren</span><input id="direct-ssh" type="checkbox" role="switch"></label>
 </div>
 </section>
-<div class="actions"><button class="primary" type="submit" id="build">Image erstellen</button><button type="button" id="cancel" hidden>Abbrechen</button></div>
+<div class="actions"><button class="primary" type="submit" id="build" data-i18n>Image erstellen</button><button type="button" id="cancel" hidden data-i18n>Abbrechen</button></div>
 </form>
 <div id="image-status"><div id="status" class="status" role="status"><div class="progress-head"><span class="status-label"><span id="spinner" class="spinner" aria-hidden="true" hidden></span><span id="message">Bereit</span></span><span id="percent"></span></div><progress id="progress" value="0" max="100" hidden></progress><div id="output"></div></div></div>
 </main>
 <script>
 let token = '', lastStatus = '', validationError = false, pickingImage = false, deviceId = 0, lastPackageOutput = '', activeOperation = 'image', remoteEnabled = false;
 const $ = selector => document.querySelector(selector);
+let language = 'de', currentMessage = 'Bereit';
+const english = {
+  'Sprache': 'Language', 'Kali-Image': 'Kali image', 'Kali-Image durchsuchen': 'Browse Kali image',
+  'Durchsuchen': 'Browse', 'Offizielles Image herunterladen': 'Download official image',
+  'Pakete': 'Packages', 'Paketordner (optional)': 'Package folder (optional)',
+  'Ohne Pfad beim Imagebau herunterladen': 'Leave empty to download when building',
+  'Paketordner durchsuchen': 'Browse package folder', 'Pakete herunterladen': 'Download packages',
+  'Steuer-WLAN': 'Control Wi-Fi', 'Steuergeräte': 'Control devices',
+  'Steuergerät hinzufügen': 'Add control device', 'Letztes Steuergerät entfernen': 'Remove last control device',
+  'Bezeichnung': 'Name', 'WLAN-MAC': 'Wi-Fi MAC', 'WLAN-Passwort': 'Wi-Fi password',
+  'Passwort anzeigen': 'Show password', 'Passwort verbergen': 'Hide password',
+  'Desktop und Shell': 'Desktop and shell', 'Guacamole-Passwort': 'Guacamole password',
+  'Guacamole-Passwort anzeigen': 'Show Guacamole password', 'Guacamole-Passwort verbergen': 'Hide Guacamole password',
+  'SSH im Steuernetz aktivieren': 'Enable SSH on the control network',
+  'Image erstellen': 'Build image', 'Abbrechen': 'Cancel', 'Bereit': 'Ready',
+  'Dieses Feld ausfüllen.': 'Fill in this field.',
+  'WPA2 benötigt ein WLAN-Passwort mit 8 bis 63 Zeichen.': 'WPA2 requires a Wi-Fi password of 8 to 63 characters.',
+  'Builder nicht erreichbar.': 'Builder unavailable.',
+  'Verbindung zum lokalen Builder unterbrochen.': 'Connection to the local builder interrupted.',
+  'Paketdownload vorbereiten': 'Preparing package download', 'Bauumgebung starten': 'Starting build environment',
+  'Bauprozess fehlgeschlagen. worker.log im Ausgabeordner prüfen.': 'Build failed. Check worker.log in the output folder.',
+  'Abbruch angefordert; Imagekopie wird ausgehängt': 'Cancellation requested; unmounting image copy',
+  'Build abgebrochen.': 'Build cancelled.',
+  'Dieser Builder erstellt ausschließlich das Steuer-WLAN.': 'This builder only sets up control Wi-Fi.',
+  'Vorhandene Kali-Imagedatei auswählen.': 'Select an existing Kali image file.',
+  'Ungültiger Paketordner.': 'Invalid package folder.', 'Ungültiger Dateipfad.': 'Invalid file path.',
+  'Ungültige Dateiauswahl.': 'Invalid file selection.', 'Ungültige Sprache.': 'Invalid language.',
+  'Laufenden Imagebau oder Dateiauswahl zuerst abschließen.': 'Finish the current build or file selection first.',
+  'Dateiauswahl konnte nicht geöffnet werden. Dateipfad direkt eingeben.': 'Could not open the file picker. Enter the file path directly.',
+  'Unzulässiger Host': 'Host not allowed', 'Nicht gefunden': 'Not found',
+  'Ungültige lokale Anfrage': 'Invalid local request', 'Ungültige Anfragegröße.': 'Invalid request size.',
+  'WLAN-Name und Steuergeräte angeben.': 'Enter a Wi-Fi name and control devices.',
+  'Der WLAN-Name muss 1 bis 32 UTF-8-Bytes lang sein.': 'The Wi-Fi name must be 1 to 32 UTF-8 bytes long.',
+  'Der WLAN-Name darf keine Steuerzeichen enthalten.': 'The Wi-Fi name must not contain control characters.',
+  'Mindestens ein Steuergerät eintragen.': 'Add at least one control device.',
+  'Name, WLAN-MAC und WLAN-Passwort angeben.': 'Enter a name, Wi-Fi MAC and Wi-Fi password.',
+  'eine Bezeichnung ohne Zeilenumbrüche angeben.': 'enter a name without line breaks.',
+  'gültige WLAN-MAC angeben.': 'enter a valid Wi-Fi MAC.',
+  'WLAN-MAC im Format AA:BB:CC:DD:EE:FF angeben.': 'enter the Wi-Fi MAC in AA:BB:CC:DD:EE:FF format.',
+  'eine Geräteadresse statt einer Gruppenadresse angeben.': 'enter a device address instead of a group address.',
+  'diese WLAN-MAC wurde bereits eingetragen.': 'this Wi-Fi MAC has already been entered.',
+  'für WPA2 druckbare ASCII-Zeichen verwenden.': 'use printable ASCII characters for WPA2.',
+  'Guacamole-Zugang unvollständig.': 'Guacamole access details are incomplete.',
+  'Guacamole verwendet den Benutzer kali.': 'Guacamole uses the username kali.',
+  'Guacamole: ein Passwort angeben.': 'Guacamole: enter a password.',
+  'Guacamole: das Passwort darf keine Steuerzeichen enthalten.': 'Guacamole: the password must not contain control characters.',
+  'SSH im Steuernetz: aktivieren oder deaktivieren.': 'Control-network SSH: enable or disable.',
+  'Kali-Basis prüfen': 'Checking Kali base image', 'Kali-Basis geprüft': 'Kali base image verified',
+  'Imagekopie entpacken': 'Extracting image copy',
+  'Kali-Pakete für WLAN, Desktop und Shell vorbereiten': 'Preparing Kali packages for Wi-Fi, desktop and shell',
+  'Kali-Pakete für das Steuernetz vorbereiten': 'Preparing Kali packages for control Wi-Fi',
+  'Lokale Pakete für WLAN, Desktop und Shell installieren': 'Installing local packages for Wi-Fi, desktop and shell',
+  'Lokale WLAN- und DHCP-Pakete installieren': 'Installing local Wi-Fi and DHCP packages',
+  'Pakete für WLAN, Desktop und Shell installieren': 'Installing packages for Wi-Fi, desktop and shell',
+  'WLAN- und DHCP-Pakete installieren': 'Installing Wi-Fi and DHCP packages',
+  'Desktop- und WLAN-Dateien herunterladen': 'Downloading desktop and Wi-Fi files',
+  'WLAN-Treiber herunterladen': 'Downloading Wi-Fi driver', 'WLAN-Treiber installieren': 'Installing Wi-Fi driver',
+  'Steuergeräte und WLAN konfigurieren': 'Configuring control devices and Wi-Fi',
+  'Desktop und Shell einrichten': 'Setting up desktop and shell', 'HTTPS-Zugang einrichten': 'Setting up HTTPS access',
+  'Imagekonfiguration geprüft': 'Image configuration verified', 'Paketordner fertigstellen': 'Finalizing package folder',
+  'Pakete heruntergeladen': 'Packages downloaded', 'Image erstellt': 'Image built',
+  'Fertiges Image komprimieren': 'Compressing completed image', 'Ausgabe prüfen': 'Verifying output',
+  'Pakete und Abhängigkeiten herunterladen': 'Downloading packages and dependencies',
+  'Paketdateien und Prüfsummen geprüft': 'Package files and checksums verified',
+  'Imagebearbeitung benötigt Linux mit Rootrechten (unter Windows: WSL2).': 'Image modification requires Linux with root privileges (WSL2 on Windows).',
+  'Ein reguläres Kali-Image auswählen, kein Laufwerk.': 'Select a regular Kali image file, not a drive.',
+  'Ausgabe existiert bereits. Einen neuen Ausgabeordner verwenden.': 'Output already exists. Use a new output folder.',
+  'Die Prüfsumme passt nicht zur freigegebenen Kali-ARM64-Basis 2026.2.': 'The checksum does not match the approved Kali ARM64 2026.2 base image.',
+  'Unsicheres Arbeitsverzeichnis.': 'Unsafe working directory.',
+  'Unerwartetes Kali-Partitionslayout; keine Änderung durchgeführt.': 'Unexpected Kali partition layout; no changes made.',
+  'Die gemountete Kopie ist kein Kali-System.': 'The mounted copy is not a Kali system.',
+  'Das Image verwendet nicht ARM64.': 'The image does not use ARM64.',
+  'Unerwartete vorhandene policy-rc.d; Basis prüfen.': 'Unexpected existing policy-rc.d; check the base image.',
+  'Unbekanntes Paketformat oder falsche Architektur.': 'Unknown package format or incorrect architecture.',
+  'Paketordner gehört zu einem anderen Kali-Image.': 'The package folder belongs to a different Kali image.',
+  'Paketordner passt nicht zu den benötigten Paketen dieses Builders.': 'The package folder does not match this builder’s required packages.',
+  'Paketversionen fehlen.': 'Package versions are missing.', 'Ungültige Paketversion.': 'Invalid package version.',
+  'Ungültiger oder doppelter Paketdateiname.': 'Invalid or duplicate package filename.',
+  'Widersprüchliche Paketversionen.': 'Conflicting package versions.',
+  'Paketordner enthält Dateien, die nicht zur Prüfliste gehören.': 'The package folder contains files not listed in the manifest.',
+  'Paketdateien fehlen in der Prüfliste.': 'Package files are missing from the manifest.',
+  'Paketordner passt nicht zum aktuellen WLAN-/Desktop-Stand. Pakete erneut herunterladen.': 'The package folder does not match the current Wi-Fi/desktop version. Download the packages again.',
+  'Installierte Paketversionen stimmen nicht mit dem Paketordner überein.': 'Installed package versions do not match the package folder.',
+  'Die lokale Zertifikatsbasis ist unvollständig. Vorhandene CA prüfen; sie wird nicht ersetzt.': 'The local certificate authority is incomplete. Check the existing CA; it will not be replaced.',
+  'CA-Zertifikat und Schlüssel passen nicht zusammen.': 'The CA certificate and key do not match.',
+  'Die vorhandene lokale Zertifikatsbasis ist ungültig. Sie wird nicht automatisch ersetzt.': 'The existing local certificate authority is invalid. It will not be replaced automatically.',
+  'Das private Zertifikatsverzeichnis darf keine Verknüpfung sein.': 'The private certificate directory must not be a symbolic link.',
+  'Die lokale Zertifikatsbasis darf keine Verknüpfung sein.': 'The local certificate authority must not be a symbolic link.',
+  'Im Ausgabeordner liegt bereits ein anderes Vertrauenszertifikat.': 'The output folder already contains a different trust certificate.',
+  'Desktop und Shell verwenden das Kali-Konto kali.': 'Desktop and shell use the Linux account kali.',
+  'Unerwarteter Pfad im Guacamole-Archiv.': 'Unexpected path in the Guacamole archive.',
+  'Die Guacamole-Oberfläche passt nicht zur Standardanmeldung.': 'The Guacamole interface does not match standard authentication.',
+  'Guacamole-Oberfläche enthält eine Dateiverknüpfung.': 'The Guacamole interface contains a symbolic link.',
+  'Guacamole benötigt die eingehängte Kali-Imagekopie.': 'Guacamole requires the mounted Kali image copy.',
+  'Das erwartete Kali-Benutzerkonto fehlt im Basisimage.': 'The expected Kali user account is missing from the base image.',
+  'Unerwartete nginx-Standardkonfiguration; nicht überschrieben.': 'Unexpected nginx default configuration; not overwritten.',
+  'Unerwartetes Ethernetprofil in der Kali-Basis.': 'Unexpected Ethernet profile in the Kali base image.',
+  'Unbekanntes Ethernetprofil; Kali-Basis vor der Änderung prüfen.': 'Unknown Ethernet profile; check the Kali base image before making changes.',
+  'Offizielles WLAN-Treiberpaket fehlt.': 'The official Wi-Fi driver package is missing.',
+  'WLAN-Treiberpaket stimmt nicht mit der geprüften Kali-Version überein.': 'The Wi-Fi driver package does not match the verified Kali version.',
+  'Lokales WLAN-Treiberpaket existiert bereits.': 'The local Wi-Fi driver package already exists.',
+  'Korrigierte WLAN-Treiberversion wurde nicht installiert.': 'The corrected Wi-Fi driver version was not installed.',
+  'WLAN-Treiber wurde nicht für den Pi-4-Kernel installiert.': 'The Wi-Fi driver was not installed for the Pi 4 kernel.',
+  'Imagekompression fehlgeschlagen: ': 'Image compression failed: ', 'Bauwerkzeug fehlt: ': 'Build tool missing: ',
+  'Falsche Paketarchitektur: ': 'Incorrect package architecture: ', 'Paketdatei fehlt: ': 'Package file missing: ',
+  'Paketdatei beschädigt: ': 'Package file corrupted: ', 'Paketordner ungültig: ': 'Invalid package folder: ',
+  'Paketdatei beim Kopieren verändert: ': 'Package file changed while copying: ',
+  'Guacamole-Datei fehlt: ': 'Guacamole file missing: ', 'Guacamole-Datei beschädigt: ': 'Guacamole file corrupted: ',
+  'Guacamole-Unterstützung fehlt: ': 'Guacamole support missing: ',
+  'Unerwartete WLAN-Paketvorlage: ': 'Unexpected Wi-Fi package template: ',
+  'Unbekannter WLAN-Treiberquelltext: ': 'Unknown Wi-Fi driver source: ',
+  'Installierter WLAN-Treiber besteht die Prüfung nicht: ': 'Installed Wi-Fi driver failed verification: ',
+};
+
+function translate(text) {
+  if (language !== 'en' || !text) return text;
+  if (Object.hasOwn(english, text)) return english[text];
+  const device = text.match(/^Steuergerät (\d+): (.*)$/s);
+  if (device) return `Control device ${device[1]}: ${translate(device[2])}`;
+  const command = text.match(/^(.+) fehlgeschlagen \(Code (-?\d+)\)\.([\s\S]*)$/);
+  if (command) return `${command[1]} failed (code ${command[2]}).${command[3]}`;
+  for (const key of Object.keys(english)) {
+    if (key.endsWith(': ') && text.startsWith(key)) return english[key] + translate(text.slice(key.length));
+  }
+  return text; // Preserve technical diagnostics and paths verbatim.
+}
+
+function localize(root = document) {
+  root.querySelectorAll('[data-i18n]').forEach(element => {
+    element.dataset.i18n ||= element.textContent;
+    element.textContent = translate(element.dataset.i18n);
+  });
+  for (const [suffix, attribute] of [['label', 'aria-label'], ['title', 'title'], ['placeholder', 'placeholder']]) {
+    root.querySelectorAll(`[data-i18n-${suffix}]`).forEach(element =>
+      element.setAttribute(attribute, translate(element.getAttribute(`data-i18n-${suffix}`))));
+  }
+}
+
+function showMessage(message) {
+  currentMessage = message;
+  $('#message').textContent = translate(message);
+}
+
+function validateField(input) {
+  input.setCustomValidity('');
+  if (input.validity.valueMissing) input.setCustomValidity(translate('Dieses Feld ausfüllen.'));
+  else if (input.validity.tooShort || input.validity.tooLong)
+    input.setCustomValidity(translate('WPA2 benötigt ein WLAN-Passwort mit 8 bis 63 Zeichen.'));
+}
+
+function setLanguage(next, persist = true) {
+  language = next === 'en' ? 'en' : 'de';
+  document.documentElement.lang = language;
+  localize();
+  showMessage(currentMessage);
+  document.querySelectorAll('[data-language]').forEach(button =>
+    button.setAttribute('aria-pressed', String(button.dataset.language === language)));
+  document.querySelectorAll('#builder input').forEach(input => {
+    if (input.validity.customError) validateField(input);
+  });
+  if (persist) { try { localStorage.setItem('pi4-builder-language', language); } catch (_) {} }
+}
 
 function togglePassword(button, input, name = 'Passwort') {
   const visible = input.type === 'password';
   input.type = visible ? 'text' : 'password';
   button.setAttribute('aria-pressed', String(visible));
-  button.setAttribute('aria-label', name + (visible ? ' verbergen' : ' anzeigen'));
-  button.title = button.getAttribute('aria-label');
+  button.dataset.i18nLabel = button.dataset.i18nTitle = name + (visible ? ' verbergen' : ' anzeigen');
+  button.setAttribute('aria-label', translate(button.dataset.i18nLabel));
+  button.title = translate(button.dataset.i18nTitle);
   button.firstElementChild.className = 'icon ' + (visible ? 'icon-eye-off' : 'icon-eye');
 }
 
@@ -178,11 +361,12 @@ function addDevice() {
   const passwordId = 'password-' + ++deviceId;
   row.className = 'device';
   row.innerHTML = `
-    <label>Bezeichnung<input name="name" required autocomplete="off"></label>
-    <label>WLAN-MAC<input name="mac" required placeholder="AA:BB:CC:DD:EE:FF" spellcheck="false" autocomplete="off"></label>
-    <div class="password"><label for="${passwordId}">WLAN-Passwort</label><div class="input-action"><input id="${passwordId}" name="password" type="password" required minlength="8" maxlength="63" autocomplete="new-password"><button type="button" class="icon-button reveal" aria-label="Passwort anzeigen" aria-pressed="false" title="Passwort anzeigen"><span class="icon icon-eye" aria-hidden="true"></span></button></div></div>`;
+    <label><span data-i18n>Bezeichnung</span><input name="name" required autocomplete="off"></label>
+    <label><span data-i18n>WLAN-MAC</span><input name="mac" required placeholder="AA:BB:CC:DD:EE:FF" spellcheck="false" autocomplete="off"></label>
+    <div class="password"><label for="${passwordId}" data-i18n>WLAN-Passwort</label><div class="input-action"><input id="${passwordId}" name="password" type="password" required minlength="8" maxlength="63" autocomplete="new-password"><button type="button" class="icon-button reveal" data-i18n-label="Passwort anzeigen" aria-pressed="false" data-i18n-title="Passwort anzeigen"><span class="icon icon-eye" aria-hidden="true"></span></button></div></div>`;
   row.querySelector('.reveal').onclick = event => togglePassword(event.currentTarget, row.querySelector('[name=password]'));
   $('#devices').append(row);
+  localize(row);
   updateControls();
 }
 
@@ -195,7 +379,7 @@ function display(state) {
   if ($('#cancel').parentElement !== cancelParent) cancelParent.append($('#cancel'));
   const running = state.status === 'running';
   $('#spinner').hidden = !running;
-  $('#message').textContent = state.message;
+  showMessage(state.message);
   $('#percent').textContent = running ? state.percent + ' %' : '';
   $('#progress').hidden = !running;
   $('#progress').value = state.percent;
@@ -241,14 +425,14 @@ async function poll() {
         (state.status !== 'idle' && !validationError)) display(state);
   } catch (error) {
     $('#spinner').hidden = true;
-    $('#message').textContent = 'Verbindung zum lokalen Builder unterbrochen.';
+    showMessage('Verbindung zum lokalen Builder unterbrochen.');
   } finally {
     setTimeout(poll, 1000);
   }
 }
 
 $('#add').onclick = addDevice;
-$('#reveal-remote').onclick = event => togglePassword(event.currentTarget, $('#remote-password'), 'Passwort für Desktop und Shell');
+$('#reveal-guacamole').onclick = event => togglePassword(event.currentTarget, $('#guacamole-password'), 'Guacamole-Passwort');
 $('#remove').onclick = () => {
   $('#devices').lastElementChild?.remove();
   updateControls();
@@ -257,9 +441,10 @@ async function browse(field, kind) {
   pickingImage = true;
   updateControls();
   try {
-    const selection = await post('/api/browse', {initial: $(field).value, kind});
+    const selection = await post('/api/browse', {initial: $(field).value, kind, language});
     if (selection.path) {
       $(field).value = selection.path;
+      validateField($(field));
       validationError = false;
       display(await (await fetch('/api/status')).json());
     }
@@ -292,7 +477,7 @@ $('#builder').onsubmit = async event => {
     Object.fromEntries([...row.querySelectorAll('input')].map(input => [input.name, input.value])));
   try {
     const payload = {image: $('#image').value, packages: $('#packages').value, ssid: $('#ssid').value, devices};
-    if (remoteEnabled) payload.remote = {username: 'kali', password: $('#remote-password').value, direct_ssh: $('#direct-ssh').checked};
+    if (remoteEnabled) payload.remote = {username: 'kali', guacamole_password: $('#guacamole-password').value, direct_ssh: $('#direct-ssh').checked};
     await post('/api/build', payload);
     display({status: 'running', percent: 0, message: 'Bauumgebung starten'});
   } catch (error) {
@@ -305,16 +490,22 @@ $('#cancel').onclick = async () => {
     $('#cancel').disabled = true;
     await post('/api/cancel', {});
   } catch (error) {
-    $('#message').textContent = error.message;
+    showMessage(error.message);
   }
 };
 
+document.querySelectorAll('[data-language]').forEach(button => button.onclick = () => setLanguage(button.dataset.language));
+$('#builder').addEventListener('invalid', event => validateField(event.target), true);
+$('#builder').addEventListener('input', event => validateField(event.target));
+let savedLanguage;
+try { savedLanguage = localStorage.getItem('pi4-builder-language'); } catch (_) {}
+setLanguage(savedLanguage, false);
 addDevice();
 fetch('/api/setup').then(response => response.json()).then(setup => {
   token = setup.token;
   remoteEnabled = setup.remote_enabled === true;
   $('#remote-access').hidden = !remoteEnabled;
-  $('#remote-password').required = remoteEnabled;
+  $('#guacamole-password').required = remoteEnabled;
   $('#image').value = setup.image;
   $('#download').href = setup.base.url;
   updateControls();

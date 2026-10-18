@@ -251,7 +251,8 @@ class Build:
                         self.run(["mount", *flags, source, str(destination)], cancellable=False)
                         mounts.append(destination)
                         self.check_cancel()
-                    self.progress(40, "Kali-Pakete für das Steuernetz vorbereiten")
+                    self.progress(40, "Kali-Pakete für WLAN, Desktop und Shell vorbereiten" if include_remote
+                                  else "Kali-Pakete für das Steuernetz vorbereiten")
                     resolver = self.root / "etc/resolv.conf"
                     resolver_link = os.readlink(resolver) if resolver.is_symlink() else None
                     resolver_data = resolver.read_bytes() if resolver.is_file() and not resolver_link else None
@@ -263,11 +264,13 @@ class Build:
                     if download_only:
                         package_bundle.download(self, staging, base_hash, include_remote=include_remote)
                     elif bundle:
-                        self.progress(50, "Lokale WLAN- und DHCP-Pakete installieren")
+                        self.progress(50, "Lokale Pakete für WLAN, Desktop und Shell installieren" if include_remote
+                                      else "Lokale WLAN- und DHCP-Pakete installieren")
                         package_bundle.install(self, Path(packages), bundle)
                     else:
                         self.chroot("env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "update")
-                        self.progress(50, "WLAN- und DHCP-Pakete installieren")
+                        self.progress(50, "Pakete für WLAN, Desktop und Shell installieren" if include_remote
+                                      else "WLAN- und DHCP-Pakete installieren")
                         self.chroot("env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y",
                                     "--no-install-recommends", *required)
                     artifact_folder = None
@@ -291,7 +294,7 @@ class Build:
                         prepare_base(self.root)
                         for path, (mode, content) in render(configuration).items():
                             self.write(path, content, mode)
-                        # No remotely accessible desktop/shell in this WLAN-only milestone.
+                        # The separate pi4-shell service owns SSH when remote access is installed.
                         self.chroot("systemctl", "mask", "ssh.service", "ssh.socket")
                         self.chroot("systemctl", "unmask", "hostapd.service")
                         self.chroot("systemctl", "enable", "systemd-networkd", "hostapd", "dnsmasq", "nftables", "pi4-radio")

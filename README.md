@@ -31,10 +31,9 @@ auf dem Pi installiert oder dort abgenommen. Sichtbarkeitsbefehle folgen später
 py -3 -m builder.web
 ```
 
-Der normale Start baut ausschließlich das Steuer-WLAN. Die lokal vorbereitete
-Guacamole-Integration wird für Entwicklung ausdrücklich mit
-`py -3 -m builder.web --with-remote` gestartet (Linux:
-`sudo python3 -m builder.web --with-remote --no-browser`); ihre Pi-Abnahme steht noch aus.
+Der normale Builder enthält jetzt Steuer-WLAN, Guacamole-Desktop und separate
+Shell. Die vollständige Guacamole-Integration befindet sich in der Bau- und
+Hardwareprüfung; der abgeschlossene WLAN-Teststand bleibt erhalten.
 
 Benötigt werden Python 3 mit Tkinter und `py`-Starter sowie WSL2 mit einer Distribution
 namens `Ubuntu-24.04`. Die unten genannten Linux-Bauwerkzeuge müssen dort vorhanden sein.
@@ -57,7 +56,7 @@ Linux-Abhängigkeiten, am Beispiel Ubuntu 24.04 (unter Windows **innerhalb von W
 
 ```sh
 sudo apt update
-sudo apt install python3 python3-tk qemu-user-static util-linux fdisk mount e2fsprogs xz-utils dpkg patch
+sudo apt install python3 python3-tk qemu-user-static util-linux fdisk mount e2fsprogs xz-utils dpkg patch openssl
 sudo systemctl restart systemd-binfmt
 ```
 
@@ -83,9 +82,13 @@ Browser hochgeladen.
 3. WLAN-Namen (Standard **Pi4**) und neue Steuergeräte eintragen: Bezeichnung,
    tatsächlich verwendete WLAN-MAC und jeweils ein eigenes WLAN-Passwort.
    Keine Komplexitätsregel; WPA2 benötigt 8–63 druckbare ASCII-Zeichen.
-   Nur mit `--with-remote` fragt der Builder außerdem das gemeinsame Passwort für
-   Desktop und Shell ab: Benutzer **kali**, Rootrechte über `sudo`.
-   Direkter SSH-Zugang im Steuernetz ist optional und standardmäßig ausgeschaltet.
+   Das eigene **Guacamole-Passwort** ist im Builder änderbar, Standard
+   `change-me-before-use`; Guacamole fragt nur dieses Passwort ab. Nach der Guacamole-Anmeldung
+   verlangen Desktop und Shell getrennt die Linux-Zugangsdaten. Das Linux-Passwort
+   wird vom Builder nicht geändert; Rootrechte über `sudo`.
+   Der Switch **SSH im Steuernetz aktivieren** ist standardmäßig ausgeschaltet.
+   Bei Aktivierung verwendet normaler SSH den Linux-Zugang und bleibt auf das
+   Steuernetz begrenzt. Die Guacamole-Shell benötigt diesen Switch nicht.
 4. **Image erstellen**. Der Builder arbeitet auf einer Kopie und schreibt Image,
    Prüfsumme, Paketmanifest und Bauprotokoll in einen neuen Ordner unter `dist/`.
 5. Erst ein vollständig erstelltes persönliches Image auf eine ausreichend große

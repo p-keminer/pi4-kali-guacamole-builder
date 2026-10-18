@@ -1,0 +1,182 @@
+'use strict';
+
+// Execute the pinned upstream login controller, not a rewritten approximation.
+// Usage: node test-native.cjs /path/guacamole-1.6.0.war (PYTHON may select Python).
+const assert = require('node:assert/strict');
+const {test} = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const {spawnSync} = require('node:child_process');
+
+const war = process.argv[2] || path.resolve(__dirname, '../../build/evidence/remote-upstream/guacamole-1.6.0.war');
+const python = process.env.PYTHON || (process.platform === 'win32' ? 'py' : 'python3');
+const args = (process.platform === 'win32' && !process.env.PYTHON) ? ['-3'] : [];
+const extraction = spawnSync(python, [...args, '-c', 'import sys,zipfile,json; z=zipfile.ZipFile(sys.argv[1]); print(json.dumps([z.read(p).decode() for p in ["app/login/directives/login.js","app/client/directives/guacClientNotification.js","app/home/templates/home.html"]]))', war], {encoding: 'utf8'});
+assert.equal(extraction.status, 0, extraction.stderr || extraction.error?.message);
+const [upstream, upstreamNotification, upstreamHome] = JSON.parse(extraction.stdout);
+const extension = fs.readFileSync(path.join(__dirname, 'resources/pi4.js'), 'utf8');
+
+function invoke(injected, services) {
+    return injected.at(-1)(...injected.slice(0, -1).map(name => services[name]));
+}
+
+function loginFixture() {
+    const definitions = {}, decorators = {}, constants = {};
+    const module = {requires: [], directive(name, value) { definitions[name] = value; return this; }, constant(name, value) { constants[name] = value; return this; }, run() { return this; }, config(value) { invoke(value, {$provide: {decorator(name, value) { decorators[name] = value; }}}); return this; }};
+    const angular = {module: () => module, extend: Object.assign, forEach: (array, callback) => array.forEach(callback)};
+    vm.runInNewContext(upstream, {angular});
+    vm.runInNewContext(extension, {angular});
+    const native = invoke(definitions.guacLogin, {});
+    const watchers = [], groups = [], events = {}, submissions = [];
+    const scope = {
+        form: [{name: 'username', type: 'USERNAME'}, {name: 'password', type: 'PASSWORD'}], values: {},
+        $watch(name, callback) { watchers.push([name, callback]); },
+        $watchGroup(names, callback) { groups.push(callback); }
+    };
+    const services = {
+        Error: {Type: {INSUFFICIENT_CREDENTIALS: 'INSUFFICIENT_CREDENTIALS', INVALID_CREDENTIALS: 'INVALID_CREDENTIALS'}},
+        Field: {Type: {USERNAME: 'USERNAME'}},
+        $location: {search: () => ({username: 'url-must-not-override', destination: 'unchanged'})},
+        $rootScope: {$on(name, callback) { events[name] = callback; }},
+        $route: {reload() {}}, requestService: {IGNORE() {}},
+        authenticationService: {authenticate(params) { submissions.push(params); return Promise.resolve(); }}
+    };
+    invoke(native.controller, {$scope: scope, $injector: {get: name => services[name]}});
+    invoke(decorators.guacLoginDirective, {$delegate: [native], ...constants});
+    native.compile().post(scope);
+    const digest = () => { watchers.forEach(([name, fn]) => fn(scope[name])); groups.forEach(fn => fn()); };
+    digest();
+    return {scope, events, submissions, digest, decorators};
+}
+
+test('native Guacamole login shows password only, focuses it, and submits the fixed account', () => {
+    const {scope, submissions} = loginFixture();
+    assert.deepEqual(Array.from(scope.remainingFields, field => field.name), ['password']);
+    assert.equal(scope.relevantField.name, 'password');
+    assert.equal(scope.isContinuation(), false);
+    scope.enteredValues.password = 'fixture-only';
+    scope.enteredValues.username = 'not-the-fixed-account';
+    scope.login();
+    assert.equal(submissions[0].username, 'kali');
+    assert.equal(submissions[0].password, 'fixture-only');
+    assert.equal(submissions[0].destination, 'unchanged');
+});
+
+test('native invalid-password feedback, password clearing and retry are retained', () => {
+    const {scope, events, submissions, digest} = loginFixture();
+    scope.enteredValues.password = 'wrong';
+    scope.login();
+    events.guacLoginPending();
+    assert.equal(scope.submitted, true);
+    events.guacLoginFailed({}, {}, {type: 'INVALID_CREDENTIALS'});
+    assert.equal(scope.submitted, false);
+    assert.equal(scope.loginError.key, 'LOGIN.ERROR_INVALID_LOGIN');
+    assert.equal(scope.enteredValues.password, '');
+    assert.equal(scope.enteredValues.username, 'kali');
+    digest();
+    scope.enteredValues.password = 'fixture-only';
+    scope.login();
+    assert.equal(submissions.length, 2);
+    assert.equal(submissions[1].username, 'kali');
+});
+
+test('native route resets recover the fixed user and client credential forms have no decorator', () => {
+    const {scope, events, digest, decorators} = loginFixture();
+    events.$routeChangeSuccess();
+    digest();
+    assert.equal(scope.enteredValues.username, 'kali');
+    assert.deepEqual(Object.keys(decorators).sort(), ['guacClientDirective', 'guacLoginDirective']);
+    assert.equal(decorators.guacClientNotificationDirective, undefined);
+    assert.equal(decorators.guacFormDirective, undefined);
+});
+
+function connectionFixture(protocol) {
+    let definition, update;
+    const sent = [], replacements = [], events = {};
+    let disconnected = 0;
+    vm.runInNewContext(upstreamNotification, {angular: {module: () => ({directive: (_, value) => { definition = value; }})}});
+    const scope = {
+        client: {id: protocol, protocol, requiredParameters: {username: '', password: ''},
+            forms: [{name: 'authentication', fields: [{name: 'username', type: 'TEXT'}, {name: 'password', type: 'PASSWORD'}]}],
+            clientState: {connectionState: 'WAITING', statusCode: 0},
+            clientProperties: {focused: true}, client: {disconnect() { disconnected++; }}},
+        $watchGroup(_, callback) { update = callback; }, $on(name, callback) { events[name] = callback; }
+    };
+    const states = ['CONNECTING', 'WAITING', 'CONNECTED', 'DISCONNECTED', 'CLIENT_ERROR', 'TUNNEL_ERROR'];
+    const services = {
+        ManagedClient: {sendArguments: (client, params) => sent.push({client, params})},
+        ManagedClientState: {ConnectionState: Object.fromEntries(states.map(state => [state, state]))},
+        Protocol: {getNamespace: value => 'PROTOCOL_' + value.toUpperCase()},
+        $location: {path: () => '/client', search: () => ({}), url() {}},
+        authenticationService: {updateCurrentToken: () => Promise.resolve(), logout: () => Promise.resolve()},
+        guacClientManager: {replaceManagedClient(id) { replacements.push(id); return {id}; }},
+        guacTranslate: id => Promise.resolve({id}), requestService: {IGNORE() {}, WARN() {}},
+        userPageService: {getHomePage: () => Promise.resolve({url: '/'})}
+    };
+    invoke(invoke(definition, {}).controller, {$scope: scope, $injector: {get: name => services[name]}, $element: {}});
+    const refresh = () => update([scope.client.clientState.connectionState, scope.client.requiredParameters, protocol, scope.client.forms]);
+    refresh();
+    return {scope, sent, replacements, events, refresh, disconnected: () => disconnected};
+}
+
+for (const protocol of ['ssh', 'vnc']) test(`native ${protocol} credentials stay empty until entered and submit only connection arguments`, () => {
+    const fixture = connectionFixture(protocol);
+    const {scope, sent, events} = fixture;
+    assert.equal(scope.status.className, 'parameters-required');
+    assert.equal(scope.status.formNamespace, 'PROTOCOL_' + protocol.toUpperCase());
+    assert.equal(scope.status.formModel.username, '');
+    assert.equal(scope.status.formModel.password, '');
+    let prevented = 0;
+    events.guacBeforeKeydown({preventDefault() { prevented++; }});
+    assert.equal(prevented, 1, 'login typing must not reach the desktop behind the dialog');
+    scope.status.formModel.username = 'kali';
+    scope.status.formModel.password = 'linux-fixture-only';
+    scope.status.formSubmitCallback();
+    assert.equal(scope.client.requiredParameters, null);
+    assert.equal(sent[0].params.username, 'kali');
+    assert.equal(sent[0].params.password, 'linux-fixture-only');
+});
+
+test('native connection credential cancel disconnects and does not submit', () => {
+    const fixture = connectionFixture('ssh');
+    fixture.scope.status.actions.find(action => action.name === 'CLIENT.ACTION_CANCEL').callback();
+    assert.equal(fixture.disconnected(), 1);
+    assert.equal(fixture.sent.length, 0);
+    assert.equal(fixture.scope.client.requiredParameters, null);
+});
+
+test('native authorization failure offers explicit reconnect without automatic retry', async () => {
+    const fixture = connectionFixture('vnc');
+    fixture.scope.client.requiredParameters = null;
+    fixture.scope.client.clientState = {connectionState: 'CLIENT_ERROR', statusCode: 0x0300};
+    fixture.refresh();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(fixture.scope.status.text.key, 'CLIENT.ERROR_CLIENT_300');
+    assert.equal(fixture.scope.status.countdown, null);
+    fixture.scope.status.actions.find(action => action.name === 'CLIENT.ACTION_RECONNECT').callback();
+    assert.deepEqual(fixture.replacements, ['vnc']);
+    assert.equal(fixture.scope.status, false);
+});
+
+test('removing the native Home filter preserves its unfiltered connection list and recent-history setting', () => {
+    const runs = [];
+    const module = {requires: [], directive() { return this; }, constant() { return this; }, run(value) { runs.push(value); return this; }, config() { return this; }};
+    vm.runInNewContext(extension, {angular: {module: () => module}});
+    const homePath = 'app/home/templates/home.html';
+    const templates = new Map([[homePath, upstreamHome]]);
+    const services = {
+        preferenceService: {}, localStorageService: {},
+        $window: {matchMedia: () => ({matches: false})},
+        $templateCache: {get: key => templates.get(key), put: (key, value) => templates.set(key, value)}
+    };
+    invoke(runs[0], services);
+    const home = templates.get(homePath);
+    assert.ok(!home.includes('guac-group-list-filter'));
+    assert.ok(!home.includes('filteredRootConnectionGroups'));
+    assert.match(home, /<guac-group-list\s+connection-groups="rootConnectionGroups"/);
+    assert.ok(home.includes('ng-show="isRecentConnectionsVisible()"'));
+    assert.equal((home.match(/<guac-user-menu>/g) || []).length, 2);
+    invoke(runs[0], services);
+    assert.equal(templates.get(homePath), home);
+});

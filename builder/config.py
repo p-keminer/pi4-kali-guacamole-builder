@@ -17,7 +17,7 @@ class Device:
 @dataclass(frozen=True)
 class RemoteAccess:
     username: str
-    password: str = field(repr=False)
+    guacamole_password: str = field(repr=False)
     direct_ssh: bool = False
 
 
@@ -65,16 +65,16 @@ def validate(data: dict) -> Configuration:
     remote = None
     if "remote" in data:
         access = data["remote"]
-        if not isinstance(access, dict) or set(access) not in ({"username", "password"}, {"username", "password", "direct_ssh"}):
-            raise ConfigError("Desktop und Shell: Benutzername und Passwort angeben.")
-        username, password = access["username"], access["password"]
+        if not isinstance(access, dict) or set(access) not in ({"username", "guacamole_password"}, {"username", "guacamole_password", "direct_ssh"}):
+            raise ConfigError("Guacamole-Zugang unvollständig.")
+        username, password = access["username"], access["guacamole_password"]
         if username != "kali":
-            raise ConfigError("Desktop und Shell verwenden den Benutzer kali.")
+            raise ConfigError("Guacamole verwendet den Benutzer kali.")
         if not isinstance(password, str) or not password:
-            raise ConfigError("Desktop und Shell: ein Passwort angeben.")
+            raise ConfigError("Guacamole: ein Passwort angeben.")
         if any(ord(c) < 32 or 127 <= ord(c) <= 159 or 0xD800 <= ord(c) <= 0xDFFF
                or ord(c) in (0xFFFE, 0xFFFF) for c in password):
-            raise ConfigError("Desktop und Shell: das Passwort darf keine Steuerzeichen enthalten.")
+            raise ConfigError("Guacamole: das Passwort darf keine Steuerzeichen enthalten.")
         direct_ssh = access.get("direct_ssh", False)
         if not isinstance(direct_ssh, bool):
             raise ConfigError("SSH im Steuernetz: aktivieren oder deaktivieren.")
