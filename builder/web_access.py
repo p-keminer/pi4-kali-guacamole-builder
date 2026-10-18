@@ -11,6 +11,11 @@ server {
     server_name _;
     access_log off;
 
+    location = /cert {
+        alias /etc/pi4/tls/ca.crt;
+        default_type application/x-x509-ca-cert;
+        add_header Content-Disposition 'attachment; filename="pi4-ca.crt"';
+    }
     location = /pi4-ca.crt {
         alias /etc/pi4/tls/ca.crt;
         default_type application/x-x509-ca-cert;
@@ -27,6 +32,11 @@ server {
     ssl_protocols TLSv1.2 TLSv1.3;
     access_log off;
 
+    location = /cert {
+        alias /etc/pi4/tls/ca.crt;
+        default_type application/x-x509-ca-cert;
+        add_header Content-Disposition 'attachment; filename="pi4-ca.crt"';
+    }
     location = / { return 302 /remote/; }
     location = /remote { return 301 /remote/; }
     location /remote/ {

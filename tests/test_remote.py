@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import time
 from types import SimpleNamespace
@@ -87,7 +88,10 @@ class RemoteConfigurationTests(unittest.TestCase):
         for name in ("pi4-desktop.service", "pi4-shell.service"):
             unit = self.files["etc/systemd/system/" + name][1]
             self.assertIn("After=network.target cloud-config.service\n", unit)
-            self.assertIn("Wants=cloud-config.service\n", unit)
+            # The stock generator schedules cloud-config on first boot only.
+            # Pulling it in ourselves would also activate network-online on
+            # later boots even when its cloud-init.disabled condition skips it.
+            self.assertNotIn("Wants=cloud-config.service\n", unit)
             # cloud-final and cloud-init.target start after multi-user.target;
             # waiting for either here would create an ordering cycle.
             self.assertNotIn("cloud-final", unit)
@@ -214,6 +218,42 @@ class RemoteConfigurationTests(unittest.TestCase):
                 raise InterruptedError("cancelled")
             with self.assertRaises(InterruptedError):
                 remote.verify_artifacts(work, cancelled)
+
+    @unittest.skipUnless(os.name == "posix" and shutil.which("cc") and shutil.which("patch"),
+                         "native C preprocessor and patch required")
+    def test_upstream_patch_prevents_repeated_feature_macro_definition(self):
+        archive_path = Path(os.environ.get("PI4_TEST_GUAC_SOURCE", str(
+            remote.SOURCE.parent.parent / "build/evidence/remote-upstream/guacamole-server-1.6.0.tar.gz")))
+        if not archive_path.is_file():
+            self.skipTest("verified local Guacamole source archive unavailable")
+        pin = next(item for item in remote.ARTIFACTS if item["file"] == archive_path.name)
+        self.assertEqual(hashlib.sha256(archive_path.read_bytes()).hexdigest(), pin["digest"])
+        with tempfile.TemporaryDirectory(prefix="pi4-guac-patch-test-") as work:
+            with tarfile.open(archive_path) as archive:
+                archive.extractall(work, filter="data")
+            source = Path(work) / "guacamole-server-1.6.0"
+            (source / "config.h").write_text("#define _GNU_SOURCE 1\n#define _XOPEN_SOURCE 700\n")
+            # Reproduce the actual glibc 2.42 transition after the first system
+            # header, using the released raw_encoder.h that failed in the build.
+            fixture = '#include "config.h"\n#include <unistd.h>\n#undef _XOPEN_SOURCE\n#define _XOPEN_SOURCE 800\n#include "src/libguac/raw_encoder.h"\n'
+            command = ["cc", "-E", "-Werror", "-I", str(source),
+                       "-I", str(source / "src/libguac"), "-x", "c", "-"]
+            before = subprocess.run(command, input=fixture, text=True, capture_output=True)
+            self.assertNotEqual(before.returncode, 0)
+            self.assertIn("_XOPEN_SOURCE", before.stderr)
+            def run(args):
+                result = subprocess.run(args, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertNotIn("offset", result.stdout)
+                self.assertNotIn("fuzz", result.stdout)
+            remote.patch_source(SimpleNamespace(run=run), source)
+            after = subprocess.run(command, input=fixture, text=True, capture_output=True)
+            self.assertEqual(after.returncode, 0, after.stderr)
+            self.assertEqual(after.stderr, "")
+            # Strict forward application refuses another application to modified
+            # sources instead of silently assuming the build is still pinned.
+            with self.assertRaises(AssertionError):
+                remote.patch_source(SimpleNamespace(run=run), source)
 
     @unittest.skipUnless(os.name == "posix" and shutil.which("tmux"), "needs native Linux tmux")
     def test_native_tmux_mobile_bindings_and_terminal_disconnect(self):

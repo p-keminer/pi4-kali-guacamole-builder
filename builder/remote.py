@@ -28,6 +28,7 @@ REQUIRED = (
 )
 SERVICES = ("pi4-guacd.service", "pi4-web.service", "pi4-desktop.service",
             "pi4-shell.service")
+SOURCE_PATCH_SHA256 = "f721b24342ca663b34075c894d185b718bde49ae3d5e2daa54988d4ebe105777"
 
 
 def verify_artifacts(folder, check_cancel=lambda: None):
@@ -117,7 +118,6 @@ Subsystem sftp internal-sftp
         "etc/systemd/system/pi4-shell.service": (0o644, """[Unit]
 Description=Pi4 separate SSH shell through Guacamole
 After=network.target cloud-config.service
-Wants=cloud-config.service
 
 [Service]
 Type=simple
@@ -136,7 +136,6 @@ WantedBy=multi-user.target
         "etc/systemd/system/pi4-desktop.service": (0o644, """[Unit]
 Description=Pi4 Kali XFCE desktop on local VNC
 After=network.target cloud-config.service
-Wants=cloud-config.service
 
 [Service]
 Type=simple
@@ -196,6 +195,15 @@ def extension_jar(resources, destination):
                 archive.write(path, path.relative_to(resources).as_posix())
 
 
+def patch_source(build, source):
+    """Backport Apache GUACAMOLE-2182 without weakening compiler diagnostics."""
+    patch_file = SOURCE / "GUACAMOLE-2182.patch"
+    if hashlib.sha256(patch_file.read_bytes()).hexdigest() != SOURCE_PATCH_SHA256:
+        raise ValueError("Der Guacamole-Kompatibilitätspatch wurde verändert.")
+    build.run(["patch", "--batch", "--forward", "--fuzz=0", "-p1",
+               "-d", str(source), "-i", str(patch_file)])
+
+
 def install(build, access, artifact_folder, ui_resources):
     """Install into Build.root after the shared APT package phase. No network I/O."""
     root = Path(build.root).resolve()
@@ -231,6 +239,7 @@ def install(build, access, artifact_folder, ui_resources):
         with tarfile.open(source_archive) as archive:
             archive.extractall(staging, filter="data")
         source = staging / f"guacamole-server-{LOCK['guacamole']}"
+        patch_source(build, source)
         within = "/" + source.relative_to(root).as_posix()
         build.chroot("/bin/sh", "-c", 'cd "$1" && ./configure --prefix=/opt/pi4/guacamole '
                      '--disable-guacenc --disable-guaclog --without-rdp --without-telnet '
@@ -242,6 +251,8 @@ def install(build, access, artifact_folder, ui_resources):
         notices.mkdir(parents=True)
         for name in ("LICENSE", "NOTICE"):
             shutil.copyfile(source / name, notices / name)
+        for name in ("GUACAMOLE-2182.patch", "GUACAMOLE-2182.txt"):
+            shutil.copyfile(SOURCE / name, notices / name)
         with tarfile.open(Path(artifact_folder) / f"apache-tomcat-{LOCK['tomcat']}.tar.gz") as archive:
             archive.extractall(staging, filter="data")
         shutil.copytree(staging / f"apache-tomcat-{LOCK['tomcat']}", prefix / "tomcat")

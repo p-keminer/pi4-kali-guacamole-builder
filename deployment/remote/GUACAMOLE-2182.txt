@@ -1,0 +1,22 @@
+Guacamole 1.6.0 / glibc 2.42 compatibility
+
+Unmodified upstream patch from Apache Guacamole PR 626, merged 2025-12-13:
+https://github.com/apache/guacamole-server/pull/626
+https://issues.apache.org/jira/browse/GUACAMOLE-2182
+
+Commits by Nick Couchman:
+309971b2113b0e7692eeb25e3f0cd6c233d25670
+14154e81f7c2390b6e64cb597aece0408037fbc1
+
+Downloaded from https://github.com/apache/guacamole-server/pull/626.patch
+SHA256: f721b24342ca663b34075c894d185b718bde49ae3d5e2daa54988d4ebe105777
+Licence: Apache-2.0, as the affected Guacamole source files. The source
+distribution's LICENSE and NOTICE are preserved in the built image.
+
+The patch removes config.h from internal headers and includes it in the
+implementation files that need it. This prevents config.h being processed
+again after glibc features.h has raised _XOPEN_SOURCE from 700 to 800 under
+_GNU_SOURCE. No authentication, protocol or compiler-warning policy changes.
+
+Applied with --fuzz=0 to the independently pinned guacamole-server-1.6.0
+source archive, before configure. Reassess/remove when that release pin changes.

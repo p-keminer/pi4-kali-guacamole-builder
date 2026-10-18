@@ -12,6 +12,7 @@
 *.js text eol=lf
 # Unified diffs need their original context whitespace on every build host.
 deployment/wifi/*.patch text eol=lf -whitespace
+deployment/remote/*.patch text eol=lf -whitespace
 deployment/remote/desktop-start text eol=lf
 *.service text eol=lf
 *.ps1 text eol=crlf

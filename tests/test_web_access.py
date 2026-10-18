@@ -134,8 +134,9 @@ class NginxEndpointTests(unittest.TestCase):
                                     server_hostname="10.78.0.1")
 
     def test_http_exposes_only_public_certificate(self):
-        for path, expected in (("/pi4-ca.crt", 200), ("/", 404), ("/remote/", 404),
-                               ("/server.key", 404), ("/pi4-ca.crt/extra", 404)):
+        for path, expected in (("/cert", 200), ("/pi4-ca.crt", 200), ("/", 404), ("/remote/", 404),
+                               ("/server.key", 404), ("/ca.key", 404),
+                               ("/cert/extra", 404), ("/pi4-ca.crt/extra", 404)):
             with self.subTest(path=path):
                 connection = http.client.HTTPConnection("127.0.0.1", self.http_port, timeout=5)
                 try:
@@ -147,6 +148,25 @@ class NginxEndpointTests(unittest.TestCase):
                     if expected == 200:
                         self.assertEqual(body, self.certificates.ca_certificate)
                         self.assertIn('filename="pi4-ca.crt"', response.getheader("Content-Disposition"))
+                        self.assertEqual(response.getheader("Content-Type"), "application/x-x509-ca-cert")
+                finally:
+                    connection.close()
+
+    def test_https_certificate_download_uses_same_public_ca(self):
+        for path, expected in (("/cert", 200), ("/cert/extra", 404), ("/ca.key", 404), ("/server.key", 404)):
+            with self.subTest(path=path):
+                connection = http.client.HTTPConnection("10.78.0.1", self.https_port, timeout=5)
+                connection.sock = self.connect_tls()
+                try:
+                    connection.request("GET", path)
+                    response = connection.getresponse()
+                    body = response.read().decode()
+                    self.assertEqual(response.status, expected)
+                    self.assertNotIn("PRIVATE KEY", body)
+                    if expected == 200:
+                        self.assertEqual(body, self.certificates.ca_certificate)
+                        self.assertEqual(response.getheader("Content-Disposition"), 'attachment; filename="pi4-ca.crt"')
+                        self.assertEqual(response.getheader("Content-Type"), "application/x-x509-ca-cert")
                 finally:
                     connection.close()
 

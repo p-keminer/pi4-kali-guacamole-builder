@@ -128,7 +128,10 @@ behandeln. Es gibt keinen allgemeinen WLAN-Ersatzschlüssel.
 
 Offizielles Kali-Image auswählen → Steuergeräte und Zugangsdaten eintragen →
 lokal angepasstes Image erzeugen → flashen → Steuernetz verbinden →
-Zertifikat einmal herunterladen und vertrauen → Desktop oder Shell im Browser öffnen.
+Im Steuer-WLAN das Zertifikat unter `http://10.78.0.1/cert` herunterladen und
+auf dem Steuergerät als vertrauenswürdig einrichten. Anschließend
+`https://10.78.0.1/` öffnen und Desktop oder Shell auswählen. Das öffentliche
+Zertifikat liegt zusätzlich als `pi4-ca.crt` im Image-Ausgabeordner.
 
 Die Sichtbarkeit wird später mit `wifi visible` und `wifi invisible` umgeschaltet.
 Sie ist kein Eingabefeld im Imagebuilder. Ein frisch eingerichtetes System startet sichtbar.
