@@ -12,6 +12,8 @@
     "icons/chevron-left.svg": "image/svg+xml",
     "icons/chevron-down.svg": "image/svg+xml",
     "icons/settings.svg": "image/svg+xml",
+    "icons/eye.svg": "image/svg+xml",
+    "icons/eye-off.svg": "image/svg+xml",
     "icons/x.svg": "image/svg+xml"
   }
 }

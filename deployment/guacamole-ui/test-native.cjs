@@ -12,9 +12,9 @@ const {spawnSync} = require('node:child_process');
 const war = process.argv[2] || path.resolve(__dirname, '../../build/evidence/remote-upstream/guacamole-1.6.0.war');
 const python = process.env.PYTHON || (process.platform === 'win32' ? 'py' : 'python3');
 const args = (process.platform === 'win32' && !process.env.PYTHON) ? ['-3'] : [];
-const extraction = spawnSync(python, [...args, '-c', 'import sys,zipfile,json; z=zipfile.ZipFile(sys.argv[1]); print(json.dumps([z.read(p).decode() for p in ["app/login/directives/login.js","app/client/directives/guacClientNotification.js","app/home/templates/home.html"]]))', war], {encoding: 'utf8'});
+const extraction = spawnSync(python, [...args, '-c', 'import sys,zipfile,json; z=zipfile.ZipFile(sys.argv[1]); print(json.dumps([z.read(p).decode() for p in ["app/login/directives/login.js","app/client/directives/guacClientNotification.js","app/home/templates/home.html","app/form/controllers/passwordFieldController.js","app/form/templates/passwordField.html","guacamole-common-js/modules/Keyboard.js","app/index/controllers/indexController.js","jquery.min.js"]]))', war], {encoding: 'utf8'});
 assert.equal(extraction.status, 0, extraction.stderr || extraction.error?.message);
-const [upstream, upstreamNotification, upstreamHome] = JSON.parse(extraction.stdout);
+const [upstream, upstreamNotification, upstreamHome, upstreamPasswordController, upstreamPasswordTemplate, upstreamKeyboard, upstreamIndex, upstreamJQuery] = JSON.parse(extraction.stdout);
 const extension = fs.readFileSync(path.join(__dirname, 'resources/pi4.js'), 'utf8');
 
 function invoke(injected, services) {
@@ -157,6 +157,134 @@ test('native authorization failure offers explicit reconnect without automatic r
     fixture.scope.status.actions.find(action => action.name === 'CLIENT.ACTION_RECONNECT').callback();
     assert.deepEqual(fixture.replacements, ['vnc']);
     assert.equal(fixture.scope.status, false);
+});
+
+test('native password visibility button preserves input binding and value with accessible keyboard semantics', () => {
+    const runs = [];
+    let controller;
+    const module = {requires: [], directive() { return this; }, constant() { return this; }, run(value) { runs.push(value); return this; }, config() { return this; }, controller(name, value) { controller = value; return this; }};
+    const context = {angular: {module: () => module}};
+    vm.runInNewContext(extension, context);
+    vm.runInNewContext(upstreamPasswordController, context);
+    const passwordPath = 'app/form/templates/passwordField.html';
+    const templates = new Map([[passwordPath, upstreamPasswordTemplate]]);
+    const services = {
+        preferenceService: {}, localStorageService: {},
+        $window: {matchMedia: () => ({matches: false})},
+        $templateCache: {get: key => templates.get(key), put: (key, value) => templates.set(key, value)}
+    };
+    invoke(runs[0], services);
+    const template = templates.get(passwordPath);
+    assert.equal(template.match(/<input\b[^>]*>/)[0], upstreamPasswordTemplate.match(/<input\b[^>]*>/)[0],
+        'keep the exact native input, including ng-model, no trimming, focus and disabled state');
+    const button = template.match(/<button\b[^>]*>/)[0];
+    assert.match(button, /type="button"/, 'native button supports Enter/Space without submitting the credential form');
+    assert.match(button, /ng-disabled="disabled"/);
+    assert.match(button, /ng-click="togglePassword\(\)"/);
+    assert.match(button, /aria-label="{{getTogglePasswordHelpText\(\) \| translate}}"/);
+    assert.match(button, / pi4-password-toggle /, 'button uses its scoped native-Space compatibility hook');
+    const pressedExpression = button.match(/ng-attr-aria-pressed="{{([^}]+)}}"/)[1];
+    const scope = {model: '  fixture-ä-!  '};
+    invoke(controller, {$scope: scope});
+    const initialValue = scope.model;
+    assert.equal(scope.passwordInputType, 'password');
+    assert.equal(vm.runInNewContext(pressedExpression, scope), false);
+    assert.equal(scope.getTogglePasswordHelpText(), 'FORM.HELP_SHOW_PASSWORD');
+    scope.togglePassword();
+    assert.equal(scope.passwordInputType, 'text');
+    assert.equal(vm.runInNewContext(pressedExpression, scope), true);
+    assert.equal(scope.getTogglePasswordHelpText(), 'FORM.HELP_HIDE_PASSWORD');
+    assert.equal(scope.model, initialValue);
+    scope.togglePassword();
+    assert.equal(scope.passwordInputType, 'password');
+    assert.equal(scope.model, initialValue);
+    invoke(runs[0], services);
+    assert.equal(templates.get(passwordPath), template, 'template patch is idempotent');
+});
+
+for (const eventLayer of ['native', 'jquery']) test(`Space restores exactly one password click after Guacamole capture cancellation (${eventLayer} events)`, () => {
+    const directives = {}, captured = {}, handlers = {}, scopeEvents = {}, remoteKeys = [];
+    let controller, clicks = 0;
+    const module = {requires: [], directive(name, value) { directives[name] = value; return this; }, constant() { return this; }, run() { return this; }, config() { return this; }, controller(name, value) { controller = value; return this; }};
+    const context = vm.createContext({
+        angular: {module: () => module}, navigator: {platform: 'Win32'},
+        window: {setTimeout() { return 1; }, clearTimeout() {}, setInterval() { return 2; }, clearInterval() {}}
+    });
+    vm.runInContext(extension, context);
+    vm.runInContext(upstreamPasswordController, context);
+    vm.runInContext(upstreamKeyboard, context);
+    const keyboard = new context.Guacamole.Keyboard({addEventListener(name, handler, capture) {
+        if (/^key/.test(name)) assert.equal(capture, true);
+        captured[name] = handler;
+    }});
+    const notification = connectionFixture('ssh');
+    context.keyboard = keyboard;
+    context.ApplicationState = {READY: 'READY'};
+    context.$scope = {applicationState: 'READY', $broadcast(name, ...args) {
+        const event = {defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }};
+        if (notification.events[name]) notification.events[name](event, ...args);
+        if (name === 'guacKeydown' || name === 'guacKeyup') remoteKeys.push(name);
+        return event;
+    }};
+    // Execute the actual index-controller wiring and native notification guards.
+    vm.runInContext(upstreamIndex.slice(upstreamIndex.indexOf('keyboard.onkeydown ='),
+        upstreamIndex.indexOf('// Release all keys when window loses focus')), context);
+    const scope = {model: '  fixture-ä-!  ', $on(name, handler) { scopeEvents[name] = handler; }};
+    invoke(controller, {$scope: scope});
+    const button = {disabled: false, click() { if (!this.disabled) { clicks++; scope.togglePassword(); } }};
+    const element = {0: button, on(name, handler) { handlers[name] = handler; }, off(name, handler) { if (handlers[name] === handler) delete handlers[name]; }};
+    // Angular uses the bundled jQuery. Execute its actual Event constructor and
+    // prototype, including the native-event default-prevention normalization.
+    const jqueryStart = upstreamJQuery.indexOf('ce.Event=function(');
+    const jqueryEnd = upstreamJQuery.indexOf(',ce.each({altKey:', jqueryStart);
+    assert.ok(jqueryStart >= 0 && jqueryEnd > jqueryStart);
+    const jqueryContext = {ce: {extend: Object.assign, expando: 'fixture'}, Ne: () => true, qe: () => false};
+    vm.runInNewContext(upstreamJQuery.slice(jqueryStart, jqueryEnd), jqueryContext);
+    function dispatch(type, key = ' ', repeat = false, useCapture = true) {
+        const event = {type, key, keyCode: key === 'Enter' ? 13 : 32, which: key === 'Enter' ? 13 : 32,
+            charCode: key === 'Enter' ? 13 : 32, location: 0, repeat, defaultPrevented: false,
+            getModifierState() { return false; }, preventDefault() { this.defaultPrevented = true; }};
+        if (useCapture && captured[type]) captured[type](event);
+        const delivered = eventLayer === 'jquery' ? new jqueryContext.ce.Event(event, {key}) : event;
+        if (eventLayer === 'jquery') {
+            assert.equal(delivered.defaultPrevented, undefined);
+            assert.equal(delivered.isDefaultPrevented(), event.defaultPrevented);
+        }
+        if (handlers[type]) handlers[type](delivered);
+        // Browser button defaults: Enter activates on down, Space on release.
+        if (!event.defaultPrevented && ((key === 'Enter' && type === 'keydown') || (key === ' ' && type === 'keyup')))
+            button.click();
+        return event;
+    }
+    const space = (useCapture = true) => {
+        dispatch('keydown', ' ', false, useCapture);
+        dispatch('keypress', ' ', false, useCapture);
+        return dispatch('keyup', ' ', false, useCapture);
+    };
+    assert.equal(space().defaultPrevented, true, 'upstream capture cancels the Space keyup default');
+    assert.equal(clicks, 0, 'reproduce the missing native click before the compatibility hook');
+    directives.pi4PasswordToggle().link(scope, element);
+    space();
+    assert.equal(clicks, 1);
+    assert.equal(scope.passwordInputType, 'text');
+    dispatch('keydown'); dispatch('keydown', ' ', true); dispatch('keypress'); dispatch('keyup');
+    assert.equal(clicks, 2, 'holding Space still activates only on release');
+    assert.equal(scope.passwordInputType, 'password');
+    dispatch('keydown', 'Enter'); dispatch('keyup', 'Enter');
+    assert.equal(clicks, 3, 'Enter retains native activation without an extra toggle');
+    space(false);
+    assert.equal(clicks, 4, 'without capture cancellation native Space is not duplicated');
+    button.disabled = true;
+    space();
+    assert.equal(clicks, 4);
+    button.disabled = false;
+    dispatch('keydown'); handlers.blur(); dispatch('keyup');
+    assert.equal(clicks, 4, 'moving focus away cancels a pending Space activation');
+    assert.equal(scope.model, '  fixture-ä-!  ');
+    assert.deepEqual(remoteKeys, [], 'credential dialog still suppresses all remote key events');
+    scopeEvents.$destroy();
+    assert.deepEqual(Object.keys(handlers), [], 'destroying the field removes local handlers');
+    keyboard.reset();
 });
 
 test('removing the native Home filter preserves its unfiltered connection list and recent-history setting', () => {

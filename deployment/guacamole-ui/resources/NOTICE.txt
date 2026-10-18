@@ -8,6 +8,8 @@ copied. The original MIT license is included as LICENSE-network-sensor.txt.
 Copied unchanged: fonts/IBMPlexSans-Medium.woff2,
 fonts/IBMPlexSans-SemiBold.woff2, icons/chevron-left.svg,
 icons/chevron-down.svg, icons/settings.svg, icons/x.svg.
+Copied unchanged from this project's builder/assets/icons: icons/eye.svg and
+icons/eye-off.svg, under the same Lucide licenses in icons/LICENSE.
 
 IBM Plex fonts: Copyright 2017 IBM Corp., SIL Open Font License 1.1.
 Full license: fonts/LICENSE.txt.

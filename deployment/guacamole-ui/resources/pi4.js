@@ -19,7 +19,43 @@ angular.module('pi4Ui').directive('pi4Language', ['preferenceService', '$transla
     };
 }]);
 
+angular.module('pi4Ui').directive('pi4PasswordToggle', function () {
+    return {restrict: 'A', link: function (scope, element) {
+        var spacePressed = false;
+        var isSpace = function (event) { return event.key === ' ' || event.key === 'Spacebar'; };
+        var keydown = function (event) { spacePressed = isSpace(event); };
+        var clear = function () { spacePressed = false; };
+        var keyup = function (event) {
+            // Guacamole.Keyboard cancels keyup in document capture phase,
+            // suppressing Space's native button click. Restore only that click.
+            // Angular's jQuery wrapper exposes this through isDefaultPrevented().
+            var cancelled = event.isDefaultPrevented ? event.isDefaultPrevented() : event.defaultPrevented;
+            if (spacePressed && isSpace(event) && cancelled && !element[0].disabled)
+                element[0].click();
+            clear();
+        };
+        element.on('keydown', keydown);
+        element.on('keyup', keyup);
+        element.on('blur', clear);
+        scope.$on('$destroy', function () {
+            element.off('keydown', keydown);
+            element.off('keyup', keyup);
+            element.off('blur', clear);
+        });
+    }};
+});
+
 angular.module('pi4Ui').run(['preferenceService', 'localStorageService', '$window', '$templateCache', function (preferences, storage, window, templates) {
+    // Keep Guacamole's input, model and visibility controller. Only replace its
+    // mouse-only toggle with a keyboard-accessible button and our shared icons.
+    var passwordPath = 'app/form/templates/passwordField.html';
+    var password = templates.get(passwordPath);
+    if (typeof password === 'string')
+        templates.put(passwordPath, password
+            .replace('class="password-field"', 'class="password-field pi4-password-field"')
+            .replace('<div class="icon toggle-password" ng-click="togglePassword()" title="{{getTogglePasswordHelpText() | translate}}"></div>',
+                '<button type="button" class="pi4-password-toggle" pi4-password-toggle ng-disabled="disabled" ng-click="togglePassword()" ng-attr-aria-pressed="{{passwordInputType === \'text\'}}" aria-label="{{getTogglePasswordHelpText() | translate}}" title="{{getTogglePasswordHelpText() | translate}}"><span aria-hidden="true"></span></button>'));
+
     // Creating Guacamole's clipboard editor reads the OS clipboard. Opening
     // settings must not trigger Safari's Paste prompt; instantiate on request.
     var path = 'app/client/templates/client.html';
