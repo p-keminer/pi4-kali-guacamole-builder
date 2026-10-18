@@ -264,7 +264,9 @@ def install(build, access, artifact_folder, ui_resources):
         shutil.copytree(staging / f"apache-tomcat-{LOCK['tomcat']}", prefix / "tomcat")
     # Use a dedicated empty webapp directory; upstream examples/manager are never deployed.
     tomcat_base = prefix / "tomcat-base"
-    (tomcat_base / "conf").mkdir(parents=True)
+    # HostConfig checks both appBase and conf/<Engine>/<Host> before deployment.
+    # Precreate its configuration directory: pi4-web must not write into conf.
+    (tomcat_base / "conf/Catalina/localhost").mkdir(parents=True)
     for name in ("web.xml", "catalina.properties"):
         shutil.copyfile(prefix / "tomcat/conf" / name, tomcat_base / "conf" / name)
     _extract_zip(Path(artifact_folder) / f"guacamole-{LOCK['guacamole']}.war",
