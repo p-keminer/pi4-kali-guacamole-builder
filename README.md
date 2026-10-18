@@ -12,7 +12,8 @@ Das erste persönliche Image wurde geflasht und vollständig zurückgelesen; die
 laufende Karte wurde anschließend separat korrigiert. Dort sind je drei Laptop-/
 iPhone-Wiederanmeldungen und die gleichzeitige Verbindung bestätigt. Eine nicht
 zugelassene MAC erhält auch mit richtigem Passwort keine autorisierte Verbindung.
-Starts ohne LAN und die Hardwareprüfung des frisch geflashten Neubaus bleiben offen.
+Einer von drei Starts ohne LAN ist auf dieser Karte bestanden; zwei Wiederholungen
+und die Hardwareprüfung des frisch geflashten Neubaus bleiben offen.
 Das neue Image liegt unter
 `dist/build-wlan-fixed-20261018T002134Z/pi4-wlan.img.xz`; Prüfsumme und Prüfbericht
 stehen im [Testplan](docs/TESTPLAN.md). Das alte komprimierte Image bleibt ohne Fix.
