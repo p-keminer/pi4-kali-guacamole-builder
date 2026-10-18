@@ -244,7 +244,12 @@ class RemoteConfigurationTests(unittest.TestCase):
             def run(args):
                 result = subprocess.run(args, text=True, capture_output=True)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                self.assertNotIn("offset", result.stdout)
+                # PR 690 targets the identical function 15 lines later on the
+                # upstream patch branch; no reduced context is permitted.
+                offsets = [line for line in result.stdout.splitlines() if "offset" in line]
+                expected = (["Hunk #1 succeeded at 103 (offset -15 lines)."]
+                            if args[-1].endswith("GUACAMOLE-2136.patch") else [])
+                self.assertEqual(offsets, expected)
                 self.assertNotIn("fuzz", result.stdout)
             remote.patch_source(SimpleNamespace(run=run), source)
             after = subprocess.run(command, input=fixture, text=True, capture_output=True)
@@ -254,6 +259,105 @@ class RemoteConfigurationTests(unittest.TestCase):
             # sources instead of silently assuming the build is still pinned.
             with self.assertRaises(AssertionError):
                 remote.patch_source(SimpleNamespace(run=run), source)
+
+    def test_changed_patch_is_rejected_before_modifying_source(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            for name, _ in remote.SOURCE_PATCHES:
+                shutil.copyfile(remote.SOURCE / (name + ".patch"), folder / (name + ".patch"))
+            # A changed final patch must not leave the first patch applied.
+            last = folder / (remote.SOURCE_PATCHES[-1][0] + ".patch")
+            last.write_bytes(last.read_bytes() + b"\nmodified\n")
+            with patch.object(remote, "SOURCE", folder), patch.object(subprocess, "run") as run:
+                with self.assertRaisesRegex(ValueError, "verändert"):
+                    remote.patch_source(SimpleNamespace(run=run), folder)
+                run.assert_not_called()
+
+    @unittest.skipUnless(os.name == "posix" and shutil.which("cc") and shutil.which("patch"),
+                         "native C compiler and patch required")
+    def test_const_patch_preserves_bounded_search_and_terminal_colours(self):
+        archive_path = Path(os.environ.get("PI4_TEST_GUAC_SOURCE", str(
+            remote.SOURCE.parent.parent / "build/evidence/remote-upstream/guacamole-server-1.6.0.tar.gz")))
+        if not archive_path.is_file():
+            self.skipTest("verified local Guacamole source archive unavailable")
+        pin = next(item for item in remote.ARTIFACTS if item["file"] == archive_path.name)
+        self.assertEqual(hashlib.sha256(archive_path.read_bytes()).hexdigest(), pin["digest"])
+        with tempfile.TemporaryDirectory(prefix="pi4-guac-const-test-") as work:
+            work = Path(work)
+            with tarfile.open(archive_path) as archive:
+                archive.extractall(work, filter="data")
+            source = work / "guacamole-server-1.6.0"
+            (source / "config.h").write_text("#define _GNU_SOURCE 1\n#define _XOPEN_SOURCE 700\n")
+            compatibility = work / "const-results.h"
+            # These callers pass const inputs. Reproduce C23's const result
+            # types even on a test host with older GCC/glibc, retaining -Werror.
+            compatibility.write_text('#include "config.h"\n#include <stdlib.h>\n#include <string.h>\n'
+                '#define memchr(s,c,n) ((const void*)memchr((s),(c),(n)))\n'
+                '#define bsearch(k,b,n,s,c) ((const void*)bsearch((k),(b),(n),(s),(c)))\n')
+            flags = ["cc", "-Wall", "-Werror", "-pedantic", "-ffunction-sections",
+                     "-include", str(compatibility), "-I", str(source),
+                     "-I", str(source / "src/libguac"), "-I", str(source / "src/terminal")]
+            units = ("src/libguac/string.c", "src/terminal/named-colors.c")
+            def compile_unit(name):
+                return subprocess.run(flags + ["-c", str(source / name),
+                    "-o", str(work / (Path(name).stem + ".o"))], text=True, capture_output=True)
+            for name in units:
+                before = compile_unit(name)
+                self.assertNotEqual(before.returncode, 0)
+                self.assertIn("discard", before.stderr, before.stderr)
+                self.assertIn("const", before.stderr, before.stderr)
+            remote.patch_source(SimpleNamespace(run=lambda args:
+                subprocess.run(args, check=True, capture_output=True)), source)
+            for name in units:
+                after = compile_unit(name)
+                self.assertEqual(after.returncode, 0, after.stderr)
+                self.assertEqual(after.stderr, "")
+            driver = work / "search-test.c"
+            driver.write_text(r'''
+#include "config.h"
+#include <guacamole/string.h>
+#include <terminal/palette.h>
+#include <terminal/named-colors.h>
+#include <assert.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <unistd.h>
+int main(void) {
+    const char* text = "aaaab";
+    assert(guac_strnstr(text, "", 0) == text);
+    assert(guac_strnstr(text, "a", 0) == NULL);
+    assert(guac_strnstr(text, "aab", 5) == text + 2);
+    assert(guac_strnstr(text, "aab", 4) == NULL);
+    assert(guac_strnstr(text, "aaaab", 5) == text);
+    assert(guac_strnstr(text, "z", 5) == NULL);
+    long size = sysconf(_SC_PAGESIZE);
+    assert(size > 0);
+    char* pages = mmap(NULL, 2 * size, PROT_READ | PROT_WRITE,
+                      MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    assert(pages != MAP_FAILED);
+    assert(mprotect(pages + size, size, PROT_NONE) == 0);
+    char* edge = pages + size - 3;
+    memcpy(edge, "abc", 3);
+    assert(guac_strnstr(edge, "abc", 3) == edge);
+    assert(guac_strnstr(edge, "abcd", 3) == NULL);
+    assert(guac_strnstr(edge, "c", 2) == NULL);
+    assert(guac_strnstr(edge, "c", 3) == edge + 2);
+    assert(munmap(pages, 2 * size) == 0);
+    guac_terminal_color color;
+    assert(guac_terminal_find_color("red", &color) == 0);
+    assert(color.red == 255 && color.green == 0 && color.blue == 0);
+    assert(guac_terminal_find_color("not-a-colour", &color) != 0);
+    return 0;
+}
+''')
+            executable = work / "search-test"
+            linked = subprocess.run(["cc", "-Wall", "-Werror", "-I", str(source),
+                "-I", str(source / "src/libguac"), "-I", str(source / "src/terminal"),
+                str(driver), str(work / "string.o"), str(work / "named-colors.o"),
+                "-Wl,--gc-sections", "-o", str(executable)], text=True, capture_output=True)
+            self.assertEqual(linked.returncode, 0, linked.stderr)
+            executed = subprocess.run([str(executable)], text=True, capture_output=True, timeout=5)
+            self.assertEqual(executed.returncode, 0, executed.stderr)
 
     @unittest.skipUnless(os.name == "posix" and shutil.which("tmux"), "needs native Linux tmux")
     def test_native_tmux_mobile_bindings_and_terminal_disconnect(self):

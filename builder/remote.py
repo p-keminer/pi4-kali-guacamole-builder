@@ -28,7 +28,10 @@ REQUIRED = (
 )
 SERVICES = ("pi4-guacd.service", "pi4-web.service", "pi4-desktop.service",
             "pi4-shell.service")
-SOURCE_PATCH_SHA256 = "f721b24342ca663b34075c894d185b718bde49ae3d5e2daa54988d4ebe105777"
+SOURCE_PATCHES = (
+    ("GUACAMOLE-2182", "f721b24342ca663b34075c894d185b718bde49ae3d5e2daa54988d4ebe105777"),
+    ("GUACAMOLE-2136", "7f587042af139ef397f1061338c0b76453c97d0a6f96433278502e0777d598fc"),
+)
 
 
 def verify_artifacts(folder, check_cancel=lambda: None):
@@ -196,12 +199,14 @@ def extension_jar(resources, destination):
 
 
 def patch_source(build, source):
-    """Backport Apache GUACAMOLE-2182 without weakening compiler diagnostics."""
-    patch_file = SOURCE / "GUACAMOLE-2182.patch"
-    if hashlib.sha256(patch_file.read_bytes()).hexdigest() != SOURCE_PATCH_SHA256:
-        raise ValueError("Der Guacamole-Kompatibilitätspatch wurde verändert.")
-    build.run(["patch", "--batch", "--forward", "--fuzz=0", "-p1",
-               "-d", str(source), "-i", str(patch_file)])
+    """Backport Apache fixes without weakening compiler diagnostics."""
+    # Verify the complete set before applying any patch to the pinned archive.
+    for name, digest in SOURCE_PATCHES:
+        if hashlib.sha256((SOURCE / (name + ".patch")).read_bytes()).hexdigest() != digest:
+            raise ValueError("Der Guacamole-Kompatibilitätspatch wurde verändert.")
+    for name, _ in SOURCE_PATCHES:
+        build.run(["patch", "--batch", "--forward", "--fuzz=0", "-p1",
+                   "-d", str(source), "-i", str(SOURCE / (name + ".patch"))])
 
 
 def install(build, access, artifact_folder, ui_resources):
@@ -251,8 +256,9 @@ def install(build, access, artifact_folder, ui_resources):
         notices.mkdir(parents=True)
         for name in ("LICENSE", "NOTICE"):
             shutil.copyfile(source / name, notices / name)
-        for name in ("GUACAMOLE-2182.patch", "GUACAMOLE-2182.txt"):
-            shutil.copyfile(SOURCE / name, notices / name)
+        for name, _ in SOURCE_PATCHES:
+            for suffix in (".patch", ".txt"):
+                shutil.copyfile(SOURCE / (name + suffix), notices / (name + suffix))
         with tarfile.open(Path(artifact_folder) / f"apache-tomcat-{LOCK['tomcat']}.tar.gz") as archive:
             archive.extractall(staging, filter="data")
         shutil.copytree(staging / f"apache-tomcat-{LOCK['tomcat']}", prefix / "tomcat")

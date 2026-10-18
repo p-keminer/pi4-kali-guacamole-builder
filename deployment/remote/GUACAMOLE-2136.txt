@@ -1,0 +1,24 @@
+Guacamole 1.6.0 / C23 const-correct library results
+
+Unmodified upstream commit from Apache Guacamole PR 690, merged 2026-07-13:
+https://github.com/apache/guacamole-server/pull/690
+https://issues.apache.org/jira/browse/GUACAMOLE-2136
+
+Commit by Michael Jumper:
+c3c4685be6bc528870f2c2fe55e071df339280f3
+
+Downloaded from:
+https://github.com/apache/guacamole-server/commit/c3c4685be6bc528870f2c2fe55e071df339280f3.patch
+SHA256: 7f587042af139ef397f1061338c0b76453c97d0a6f96433278502e0777d598fc
+Licence: Apache-2.0, as the affected Guacamole source files. The source
+distribution's LICENSE and NOTICE are preserved in the built image.
+
+The patch preserves constness for memchr/bsearch results in libguac's bounded
+string search, terminal colour lookup and guaclog key lookup. GCC 15 defaults
+to C23; current C library headers preserve constness for these operations.
+No compiler diagnostics, authentication or protocol checks are disabled.
+
+Applied with --fuzz=0 to the independently pinned guacamole-server-1.6.0
+source archive, after GUACAMOLE-2182. All three files apply unchanged; the
+string.c hunk has the same full context at line 103 instead of 118 (offset
+-15 lines). Reassess/remove when that release pin changes.
