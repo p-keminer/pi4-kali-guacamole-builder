@@ -1,5 +1,7 @@
 import os
 import hashlib
+from contextlib import redirect_stdout
+import io
 import json
 import lzma
 from pathlib import Path
@@ -36,6 +38,17 @@ class LifecycleTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == 'posix' and os.geteuid() == 0, 'Root image preflight')
     def test_simulated_amd64_root_aborts_before_install_and_cleans(self):
+        self.check_simulated_abort()
+
+    @unittest.skipUnless(os.name == 'posix' and os.geteuid() == 0, 'Root image preflight')
+    def test_primary_failure_survives_unmount_failure_and_keeps_workspace(self):
+        self.check_simulated_abort(fail_unmount=True)
+
+    @unittest.skipUnless(os.name == 'posix' and os.geteuid() == 0, 'Root image preflight')
+    def test_cancellation_survives_unmount_failure_and_keeps_workspace(self):
+        self.check_simulated_abort(fail_unmount=True, cancel=True)
+
+    def check_simulated_abort(self, *, fail_unmount=False, cancel=False):
         """Exercise real worker flow with simulated mounts/chroot, not an amd64 image."""
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)
@@ -47,6 +60,8 @@ class LifecycleTests(unittest.TestCase):
             Path(loop + 'p2').touch()
             calls = []
             resources = {'attached': False, 'mounted': False}
+            cleanup_failure = RuntimeError('umount failed: target is busy')
+            cancellation = Cancelled('Build abgebrochen.')
 
             class FixtureBuild(Build):
                 def run(self, args, **options):
@@ -69,8 +84,14 @@ class LifecycleTests(unittest.TestCase):
                         (self.root / 'etc/os-release').write_text('ID=kali\n')
                         return ''
                     if args == ['chroot', str(self.root), 'dpkg', '--print-architecture']:
+                        if cancel:
+                            raise cancellation
                         return 'amd64\n'
                     if args == ['umount', str(self.root)]:
+                        if options.get('cancellable') is not False:
+                            raise AssertionError('Cleanup must ignore cancellation')
+                        if fail_unmount:
+                            raise cleanup_failure
                         resources['mounted'] = False
                         return ''
                     if args == ['losetup', '--detach', loop] and not resources['mounted']:
@@ -90,20 +111,56 @@ class LifecycleTests(unittest.TestCase):
                   patch.object(image_module.package_bundle, 'install') as install_packages,
                   patch.object(image_module.wifi_driver, 'install') as install_driver,
                   patch.object(image_module, 'prepare_base') as prepare_network,
-                  patch.object(image_module, 'render') as render_network):
-                with self.assertRaisesRegex(RuntimeError, 'Das Image verwendet nicht ARM64'):
+                  patch.object(image_module, 'render') as render_network,
+                  redirect_stdout(io.StringIO()) as stdout):
+                message = 'Build abgebrochen.' if cancel else 'Das Image verwendet nicht ARM64'
+                with self.assertRaisesRegex(Cancelled if cancel else RuntimeError, message) as caught:
                     build.execute(source, folder / 'output', config)
                 for operation in (install_packages, install_driver, prepare_network, render_network):
                     operation.assert_not_called()
             self.assertIn(('chroot', str(build.root), 'dpkg', '--print-architecture'), calls)
-            self.assertEqual(calls[-2:], [('umount', str(build.root)), ('losetup', '--detach', loop)])
-            self.assertEqual(resources, {'attached': False, 'mounted': False})
-            self.assertIsNone(build.loop)
-            self.assertFalse(build.root.parent.exists())
-            self.assertEqual(list(work_base.iterdir()), [])
+            events = [json.loads(line) for line in stdout.getvalue().splitlines()]
+            if fail_unmount:
+                self.assertIs(build.cleanup_error, cleanup_failure)
+                self.assertEqual(calls[-1], ('umount', str(build.root)))
+                self.assertNotIn(('losetup', '--detach', loop), calls)
+                self.assertEqual(resources, {'attached': True, 'mounted': True})
+                self.assertEqual(build.loop, loop)
+                self.assertTrue(build.root.parent.exists())
+                self.assertIn({'cleanup_required': str(build.root.parent)}, events)
+                report = build.error_message(caught.exception)
+                self.assertTrue(report.startswith(message))
+                self.assertIn('Aufräumen fehlgeschlagen: umount failed: target is busy', report)
+                if cancel:
+                    self.assertIs(caught.exception, cancellation)
+            else:
+                self.assertIsNone(build.cleanup_error)
+                self.assertEqual(calls[-2:], [('umount', str(build.root)), ('losetup', '--detach', loop)])
+                self.assertEqual(resources, {'attached': False, 'mounted': False})
+                self.assertIsNone(build.loop)
+                self.assertFalse(build.root.parent.exists())
+                self.assertEqual(list(work_base.iterdir()), [])
+                self.assertFalse(any('cleanup_required' in event for event in events))
             self.assertEqual(source.read_bytes(), data)
             self.assertFalse((folder / 'output/pi4-wlan.img.xz').exists())
             self.assertFalse((folder / 'output/manifest.json').exists())
+
+    def test_main_reports_primary_and_cleanup_failures(self):
+        for error, status, code in ((RuntimeError('original installation failure'), 'failed', 1),
+                                    (Cancelled('Build abgebrochen.'), 'cancelled', 2)):
+            with self.subTest(status=status):
+                build = Build('/unused-cancel')
+                build.cleanup_error = RuntimeError('umount failed: target is busy')
+                with (patch.object(image_module, 'Build', return_value=build),
+                      patch.object(build, 'execute', side_effect=error),
+                      patch.object(sys, 'argv', ['builder.image', '--image', 'unused.img.xz',
+                                   '--output', 'unused-output', '--cancel-file', '/unused-cancel',
+                                   '--download-packages']), redirect_stdout(io.StringIO()) as stdout):
+                    self.assertEqual(image_module.main(), code)
+                event = json.loads(stdout.getvalue())
+                self.assertEqual(event['status'], status)
+                self.assertEqual(event['message'], str(error) +
+                                 '\n\nAufräumen fehlgeschlagen: umount failed: target is busy')
 
     def test_failed_command_surfaces_failure(self):
         with tempfile.TemporaryDirectory() as folder:

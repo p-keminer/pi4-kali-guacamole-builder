@@ -116,7 +116,8 @@ Subsystem sftp internal-sftp
 """),
         "etc/systemd/system/pi4-shell.service": (0o644, """[Unit]
 Description=Pi4 separate SSH shell through Guacamole
-After=network.target
+After=network.target cloud-config.service
+Wants=cloud-config.service
 
 [Service]
 Type=simple
@@ -134,7 +135,8 @@ WantedBy=multi-user.target
 """),
         "etc/systemd/system/pi4-desktop.service": (0o644, """[Unit]
 Description=Pi4 Kali XFCE desktop on local VNC
-After=network.target
+After=network.target cloud-config.service
+Wants=cloud-config.service
 
 [Service]
 Type=simple
@@ -166,8 +168,8 @@ WantedBy=multi-user.target
     if direct_ssh:
         key = "etc/systemd/system/pi4-shell.service"
         mode, text = files[key]
-        files[key] = (mode, text.replace("After=network.target\n",
-            "After=network.target nftables.service\nRequires=nftables.service\n"))
+        files[key] = (mode, text.replace("After=network.target cloud-config.service\n",
+            "After=network.target cloud-config.service nftables.service\nRequires=nftables.service\n"))
     return files
 
 
@@ -202,12 +204,19 @@ def install(build, access, artifact_folder, ui_resources):
     if access.username != "kali":
         raise ValueError("Desktop und Shell verwenden das Kali-Konto kali.")
     verify_artifacts(artifact_folder, build.check_cancel)
-    # Check the official image account; do not rename/create user accounts or
-    # change the base image's sudo policy.
+    # Fresh Kali ARM images create kali through cloud-init on their first boot.
+    # Keep that standard account/password/sudo setup intact; the two services
+    # wait for cloud-config.service, which completes its password module too.
+    # If an image already has the account, reject an incompatible replacement.
     account = next((line.split(":") for line in (root / "etc/passwd").read_text().splitlines()
                     if line.startswith("kali:")), None)
-    if not account or int(account[2]) < 1000 or account[5] != "/home/kali":
-        raise ValueError("Das erwartete Kali-Benutzerkonto fehlt im Basisimage.")
+    if account and (int(account[2]) < 1000 or account[5] != "/home/kali"):
+        raise ValueError("Das vorhandene Kali-Benutzerkonto passt nicht zum Basisimage.")
+    if not account:
+        first_boot = build.chroot("python3", "-", "/",
+            input_text=(SOURCE / "check-firstboot.py").read_text(encoding="utf-8"))
+        if first_boot.strip() != "ready":
+            raise ValueError("Die Kali-Erststarteinrichtung für das Benutzerkonto fehlt im Basisimage.")
     for account_name in ("pi4-web", "pi4-guacd"):
         build.chroot("useradd", "--system", "--user-group", "--no-create-home", "--home-dir", "/nonexistent",
                      "--shell", "/usr/sbin/nologin", account_name)

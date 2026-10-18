@@ -279,7 +279,10 @@ const english = {
   'Die Guacamole-Oberfläche passt nicht zur Standardanmeldung.': 'The Guacamole interface does not match standard authentication.',
   'Guacamole-Oberfläche enthält eine Dateiverknüpfung.': 'The Guacamole interface contains a symbolic link.',
   'Guacamole benötigt die eingehängte Kali-Imagekopie.': 'Guacamole requires the mounted Kali image copy.',
-  'Das erwartete Kali-Benutzerkonto fehlt im Basisimage.': 'The expected Kali user account is missing from the base image.',
+  'Das vorhandene Kali-Benutzerkonto passt nicht zum Basisimage.': 'The existing Kali user account does not match the base image.',
+  'Die Kali-Erststarteinrichtung für das Benutzerkonto fehlt im Basisimage.': 'The Kali first-boot user setup is missing from the base image.',
+  'Unbekannte Kali-Erststart-Tastaturkonfiguration; Basisimage prüfen.': 'Unknown Kali first-boot keyboard configuration; check the base image.',
+  'Aufräumen fehlgeschlagen: ': 'Cleanup failed: ',
   'Unerwartete nginx-Standardkonfiguration; nicht überschrieben.': 'Unexpected nginx default configuration; not overwritten.',
   'Unerwartetes Ethernetprofil in der Kali-Basis.': 'Unexpected Ethernet profile in the Kali base image.',
   'Unbekanntes Ethernetprofil; Kali-Basis vor der Änderung prüfen.': 'Unknown Ethernet profile; check the Kali base image before making changes.',
@@ -302,6 +305,8 @@ const english = {
 function translate(text) {
   if (language !== 'en' || !text) return text;
   if (Object.hasOwn(english, text)) return english[text];
+  const cleanup = text.indexOf('\n\nAufräumen fehlgeschlagen: ');
+  if (cleanup !== -1) return translate(text.slice(0, cleanup)) + '\n\n' + translate(text.slice(cleanup + 2));
   const device = text.match(/^Steuergerät (\d+): (.*)$/s);
   if (device) return `Control device ${device[1]}: ${translate(device[2])}`;
   const command = text.match(/^(.+) fehlgeschlagen \(Code (-?\d+)\)\.([\s\S]*)$/);

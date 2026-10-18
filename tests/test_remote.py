@@ -81,7 +81,79 @@ class RemoteConfigurationTests(unittest.TestCase):
         self.assertIn("PermitRootLogin no\n", ssh)
         unit = files["etc/systemd/system/pi4-shell.service"][1]
         self.assertIn("Requires=nftables.service\n", unit)
-        self.assertIn("After=network.target nftables.service\n", unit)
+        self.assertIn("After=network.target cloud-config.service nftables.service\n", unit)
+
+    def test_linux_connections_wait_for_standard_first_boot_account_setup(self):
+        for name in ("pi4-desktop.service", "pi4-shell.service"):
+            unit = self.files["etc/systemd/system/" + name][1]
+            self.assertIn("After=network.target cloud-config.service\n", unit)
+            self.assertIn("Wants=cloud-config.service\n", unit)
+            # cloud-final and cloud-init.target start after multi-user.target;
+            # waiting for either here would create an ordering cycle.
+            self.assertNotIn("cloud-final", unit)
+            self.assertNotIn("cloud-init.target", unit)
+
+    def test_install_accepts_first_boot_kali_without_creating_linux_login(self):
+        class ReachedServiceAccounts(Exception):
+            pass
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            (root / "etc").mkdir()
+            (root / "etc/os-release").write_text("ID=kali\n")
+            passwd = root / "etc/passwd"
+            passwd.write_text("root:x:0:0:root:/root:/bin/bash\n")
+            first_boot = "ready\n"
+            def chroot(*command, **kwargs):
+                if command == ("python3", "-", "/"):
+                    self.assertEqual(kwargs["input_text"],
+                        (remote.SOURCE / "check-firstboot.py").read_text(encoding="utf-8"))
+                    return first_boot
+                self.assertEqual(command, ("useradd", "--system", "--user-group",
+                    "--no-create-home", "--home-dir", "/nonexistent", "--shell",
+                    "/usr/sbin/nologin", "pi4-web"))
+                raise ReachedServiceAccounts()
+            build = SimpleNamespace(root=root, check_cancel=lambda: None, chroot=chroot)
+            with patch.object(remote, "verify_artifacts"):
+                with self.assertRaises(ReachedServiceAccounts):
+                    remote.install(build, self.access, root, root)
+                self.assertEqual(passwd.read_text(), "root:x:0:0:root:/root:/bin/bash\n")
+                first_boot = "unavailable\n"
+                with self.assertRaisesRegex(ValueError, "Erststarteinrichtung"):
+                    remote.install(build, self.access, root, root)
+                passwd.write_text("kali:x:0:0:wrong:/root:/bin/bash\n")
+                with self.assertRaisesRegex(ValueError, "Benutzerkonto"):
+                    remote.install(build, self.access, root, root)
+
+    @unittest.skipUnless(os.name == "posix", "uses the installed Linux cloud-init reader")
+    def test_cloud_init_plan_uses_real_parser_and_honours_overrides(self):
+        available = subprocess.run(["python3", "-c", "import cloudinit"], capture_output=True)
+        if available.returncode:
+            self.skipTest("cloud-init Python module unavailable")
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            cloud = root / "etc/cloud"
+            (cloud / "cloud.cfg.d").mkdir(parents=True)
+            (root / "boot").mkdir()
+            (root / "boot/user-data").write_text("#cloud-config\nusers: [default]\n")
+            (cloud / "cloud.cfg").write_text(
+                "users: [default]\ncloud_init_modules: [users_groups, ssh]\n"
+                "cloud_config_modules: [keyboard, set_passwords]\n"
+                "system_info:\n  default_user:\n    name: kali\n")
+            command = ["python3", str(remote.SOURCE / "check-firstboot.py"), str(root)]
+            def result():
+                return subprocess.check_output(command, text=True).strip()
+            self.assertEqual(result(), "ready")
+            override = cloud / "cloud.cfg.d/99-override.cfg"
+            override.write_text("cloud_config_modules: [keyboard]\n")
+            self.assertEqual(result(), "unavailable")
+            override.write_text("system_info:\n  default_user:\n    name: other\n")
+            self.assertEqual(result(), "unavailable")
+            override.unlink()
+            (root / "boot/user-data").write_text("#cloud-config\nusers: []\n")
+            self.assertEqual(result(), "unavailable")
+            (root / "boot/user-data").write_text("#cloud-config\nusers: [default]\n")
+            (cloud / "cloud-init.disabled").touch()
+            self.assertEqual(result(), "unavailable")
 
     def test_browser_network_failure_cannot_bind_desktop_to_control_network(self):
         for path, (_, text) in self.files.items():

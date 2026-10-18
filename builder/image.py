@@ -35,6 +35,13 @@ class Build:
         self.root = None
         self.log = None
         self.loop = None
+        self.cleanup_error = None
+
+    def error_message(self, error):
+        message = str(error)
+        if self.cleanup_error is not None and self.cleanup_error is not error:
+            message += "\n\nAufräumen fehlgeschlagen: " + str(self.cleanup_error)
+        return message
 
     @contextmanager
     def workspace(self, base):
@@ -219,6 +226,7 @@ class Build:
                 self.run(["sfdisk", "--no-reread", "-N", "2", str(disk)],
                          input_text=f"start={parts[1]['start']}, size={size}, type=83\n")
                 loop, mounts = None, []
+                primary_error = None
                 try:
                     # Finish attachment before honouring cancellation so cleanup knows
                     # the exact resource even if cancellation arrives during the syscall.
@@ -319,13 +327,23 @@ class Build:
                                                          *required, "systemd", wifi_driver.PACKAGE)
                         self.progress(75, "Imagekonfiguration geprüft")
                     self.chroot("apt-get", "clean")
+                except BaseException as error:
+                    primary_error = error
+                    raise
                 finally:
                     # Cleanup must finish even when cancellation was requested.
-                    for mounted in reversed(mounts):
-                        self.run(["umount", str(mounted)], cancellable=False)
-                    if loop:
-                        self.run(["losetup", "--detach", loop], cancellable=False)
-                        self.loop = None
+                    try:
+                        for mounted in reversed(mounts):
+                            self.run(["umount", str(mounted)], cancellable=False)
+                        if loop:
+                            self.run(["losetup", "--detach", loop], cancellable=False)
+                            self.loop = None
+                    except Exception as error:
+                        self.cleanup_error = error
+                        # Keep the first failure (including cancellation). A failed
+                        # unmount also leaves self.loop set, preserving the workspace.
+                        if primary_error is None:
+                            raise
                 self.check_cancel()
                 if download_only:
                     self.progress(95, "Paketordner fertigstellen")
@@ -375,10 +393,10 @@ def main():
                                download_only=args.download_packages, include_remote=args.with_remote)
         print(json.dumps({"status": "complete", "output": result}), flush=True)
     except Cancelled as error:
-        print(json.dumps({"status": "cancelled", "message": str(error)}), flush=True)
+        print(json.dumps({"status": "cancelled", "message": build.error_message(error)}), flush=True)
         return 2
     except Exception as error:
-        print(json.dumps({"status": "failed", "message": str(error)}, ensure_ascii=False), flush=True)
+        print(json.dumps({"status": "failed", "message": build.error_message(error)}, ensure_ascii=False), flush=True)
         return 1
     return 0
 
