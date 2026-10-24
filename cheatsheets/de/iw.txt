@@ -1,0 +1,161 @@
+TOOL: iw – WLAN-Fähigkeiten, Verbindung, Scan und eigene Monitorinterfaces
+KATEGORIE: Netzwerk
+
+ZWECK:
+WLAN-Hardware, Netzinterface und Assoziierung auseinanderhalten. Eigene
+Clientprobleme diagnostizieren und mit einem separaten freien Labadapter einen
+Scan oder ein temporäres Monitorinterface nachvollziehbar einrichten.
+
+VORAUSSETZUNGEN:
+iw, nl80211-fähiger Treiber und passende Firmware. Detailabfragen sowie Änderungen
+brauchen teils sudo. Für Umschaltungen einen eigenen freien Adapter wählen,
+der keinen wichtigen Steuer- oder Uplinkzugang trägt.
+
+GRUNDLAGEN:
+phy bezeichnet die gemeinsame Funkhardware, dev eines ihrer Netzinterfaces.
+Ein phy kann mehrere Interfaces unterstützen; erlaubte Kombinationen sind
+treiberabhängig. Zwei Interfaces auf einem phy sind keine zwei unabhängigen Funkgeräte.
+
+managed ist der gewöhnliche Clienttyp. AP bedient Stationen, monitor liefert
+Funkframes für einen geeigneten Mitschnitt. Die Fähigkeiten müssen zum Versuch passen.
+Ein erfolgreicher Monitor-add-Aufruf beweist noch keine brauchbare Capturequalität.
+
+iw verwaltet weder DHCP noch DNS. Für WPA2/WPA3-Anmeldungen bleiben Supplicant
+beziehungsweise NetworkManager zuständig. Ein mit iw verbundener Link kann
+deshalb weiterhin ohne brauchbare IP-Konfiguration sein.
+
+PLATZHALTER:
+wlan_lab ist ein eigener separater Testadapter, phy2 dessen frisch gelesene PHY.
+labmon ist ein neu angelegtes eigenes Interface. LabNet und
+02:00:00:00:00:10 bezeichnen den eigenen AP auf Kanal 6.
+Namen und Kanal müssen zum tatsächlichen eigenen Labor passen.
+
+SCHNELLSTART:
+  # Vorhandene Interfaces mit PHY-Zuordnung lesen.
+  $ iw dev
+  # Typ, Frequenz und Hardwareadresse des Testgeräts anzeigen.
+  $ iw dev wlan_lab info
+  # Aktuelle Clientassoziierung prüfen.
+  $ iw dev wlan_lab link
+
+BEISPIELE:
+1. Fähigkeiten vor dem Versuch prüfen.
+  # Unterstützte Typen und erlaubte Interfacekombinationen lesen.
+  $ iw phy phy2 info
+  # Aktuelle Regulierungsinformationen anzeigen.
+  $ iw reg get
+disabled, no IR und Radarvorgaben sind Betriebsgrenzen. Keine andere Länderkennung
+als vermeintliche Reparatur wählen. Ein Kanal muss für Ort und Betriebsart erlaubt sein.
+
+2. Den eigenen verbundenen Client untersuchen.
+  # BSSID, Frequenz, Signal und momentane PHY-Rate lesen.
+  $ iw dev wlan_lab link
+  # Stationszähler und Wiederholungsinformationen ergänzen.
+  $ sudo iw dev wlan_lab station dump
+-45 dBm ist stärker als -75 dBm. Eine PHY-Rate ist kein gemessener Nutzdatendurchsatz.
+Zähler sind kumulativ; für Änderungen zwei Zeitpunkte vergleichen.
+
+3. Neue und bereits vorhandene Scanergebnisse unterscheiden.
+  # Einen neuen Scan auf dem eigenen freien Adapter ausführen.
+  $ sudo iw dev wlan_lab scan
+  # Den bereits gespeicherten Kernelbestand ohne neuen Scan lesen.
+  $ sudo iw dev wlan_lab scan dump
+Ein Scan kann Probe Requests senden. scan dump kann ältere Ergebnisse enthalten;
+Zeit seit der letzten Sichtung beachten. Eine leere SSID ist keine Funkstille.
+
+4. Nur nach dem eigenen bekannten Namen suchen.
+  # Gezielte aktive Probe für die eigene SSID anfordern.
+  $ sudo iw dev wlan_lab scan ssid LabNet
+Der Name kann dabei über Funk sichtbar werden. Für reine Bestandslesung zunächst
+scan dump verwenden; keine Funkstille aus einem fehlenden Ergebnis folgern.
+
+5. Ein temporäres Monitorinterface am eigenen freien PHY verwenden.
+  # Nur auf dem zuvor identifizierten freien PHY ein neues Interface anlegen.
+  $ sudo iw phy phy2 interface add labmon type monitor
+  # Das selbst erzeugte Interface administrativ aktivieren.
+  $ sudo ip link set dev labmon up
+  # Den erlaubten eigenen Laborkanal wählen.
+  $ sudo iw dev labmon set channel 6
+  # Tatsächlichen Interfacetyp und Kanal kontrollieren.
+  $ iw dev labmon info
+  # Nach dem Versuch ausschließlich das eigene temporäre Interface löschen.
+  $ sudo iw dev labmon del
+Ein Kanalwechsel kann andere Interfaces desselben PHY beeinflussen. Der Ablauf
+ist deshalb für freie separate Hardware gedacht, nicht für das bestehende Steuernetz.
+
+FORTGESCHRITTEN:
+Energiesparzustand getrennt von Signal und Rate prüfen.
+  # Aktuelle Einstellung lesen und vor einem Vergleich notieren.
+  $ iw dev wlan_lab get power_save
+  # Für einen eigenen Vergleich Energiesparen temporär ausschalten.
+  $ sudo iw dev wlan_lab set power_save off
+Anschließend den vorherigen Zustand wiederherstellen. Ein anderer Verwalter kann
+die Einstellung erneut setzen; off ist kein allgemeiner Qualitätsfix.
+
+Kanalstatistik und Ereignisse ergänzen die Momentaufnahme.
+  # Kanalnutzungszähler lesen, soweit der Treiber sie liefert.
+  $ sudo iw dev wlan_lab survey dump
+  # WLAN-Ereignisse mit Zeitstempeln beobachten; Strg+C beendet.
+  $ sudo iw event -t
+Busy-Zeit benötigt einen Bezugszeitraum. Eine einzelne absolute Zahl ist keine
+vergleichbare Auslastungsquote. Ereignisse erscheinen erst ab Monitorstart.
+
+OPTIONEN:
+dev NAME: Interface wählen; phy NAME: dessen gemeinsame Funkhardware wählen.
+info: Informationen im jeweiligen Kontext, nicht überall derselbe Detailumfang.
+link: Clientassoziierung; station dump: Stationsstatistik.
+scan: neuer Scan; scan dump: vorhandener Bestand, möglicherweise veraltet.
+interface add NAME type monitor: zusätzliches Interface, soweit unterstützt.
+set channel KANAL: Kanal setzen, kann weitere Interfaces desselben PHY betreffen.
+--version: Werkzeugversion; --debug: Netlinkdiagnostik für einen konkreten Fehler.
+
+AUSGABEN LESEN:
+Illustrativ, keine reale Funkmessung:
+  Interface wlan_lab
+    type managed
+    channel 6 (2437 MHz), width: 20 MHz
+  Connected to 02:00:00:00:00:10
+    SSID: LabNet
+    signal: -52 dBm
+Das ist eine Assoziierung mit dem bezeichneten Funkendpunkt, kein Identitätsbeweis.
+Not connected ist keine Aussage über eventuell noch gespeicherte lokale IP-Adressen.
+
+FEHLERDIAGNOSE:
+No such device: iw dev erneut lesen. USB-Neuanmeldung kann Namen und PHY ändern.
+
+Operation not supported: unterstützte Typen und Interfacekombinationen prüfen.
+Kein zusätzlicher Schalter kann fehlende Treiberfähigkeit herbeizaubern.
+
+Device or resource busy: laufender Scan, Supplicant oder AP kann das Gerät nutzen.
+Konkreten Besitzer feststellen; Netzwerkdienste nicht pauschal beenden.
+
+RF-kill block: rfkill lesen. Eine Hardwaresperre ist kein Passwortproblem.
+
+Starkes Signal, langsame Anwendung: Wiederholungen, Kanalbelegung und IP-/DNS-Pfad
+prüfen. Aus einer guten Signalzahl folgt keine fehlerfreie Anwendung.
+
+ARBEITSABLAUF:
+1. Adapter, PHY und vorhandene virtuelle Interfaces eindeutig zuordnen.
+2. Fähigkeiten und erlaubten eigenen Kanal prüfen.
+3. Bei Clientproblemen zuerst link/station dump lesen, erst danach neu scannen.
+4. BSSID, Frequenz, Signal und Beobachtungszeit zusammen dokumentieren.
+5. Monitorversuch nur auf freiem geeignetem PHY; Captureformat separat bestätigen.
+6. Eigenes labmon entfernen und geänderte Einstellungen zum Ausgangszustand
+zurückführen.
+7. Endzustand mit iw und zuständigem Netzwerkverwalter kontrollieren.
+
+GRENZEN:
+Nicht jeder Treiber implementiert alle Unterbefehle. Empfang auf einem Kanal
+erfasst nicht gleichzeitig alle anderen Kanäle. Funkdiagnose ersetzt keine
+IP-, DNS-, Anwendungs- oder vollständige Hardwareabnahme.
+
+HILFE:
+  # Lokal verfügbare Unterbefehle und genaue Syntax anzeigen.
+  $ iw help
+  # Versionsstand des Werkzeugs festhalten.
+  $ iw --version
+
+QUELLEN:
+https://www.kali.org/tools/iw/
+https://wireless.docs.kernel.org/en/latest/en/users/documentation/iw.html
+Geprüft: 2026-10-23

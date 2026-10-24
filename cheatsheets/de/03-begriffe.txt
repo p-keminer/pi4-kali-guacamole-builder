@@ -1,0 +1,402 @@
+BEGRIFFE: Kurz erklärt und mit passenden Werkzeugblättern verbunden
+VERSION: 2026-10-23
+
+SUCHEN:
+  $ less 03-begriffe.txt
+  $ grep -nHi -- 'Gateway' *.txt
+Jeder BEGRIFF ist ein eigener Suchanker. Englische Begriffe und deutsche
+Synonyme stehen nebeneinander. Die genannten TXT-Dateien enthalten Beispiele.
+
+BEGRIFF: Shell / Terminal / Kommandozeile
+Das Terminal zeigt Ein- und Ausgabe; die Shell interpretiert deine Befehle.
+Ein $ in Beispielen ist die Promptmarke. Einstieg: 00-start.txt, ssh.txt.
+
+BEGRIFF: Option / Schalter / Argument / Parameter
+Optionen wie -n beeinflussen einen Befehl; ein Argument liefert z.B. Dateiname
+oder Ziel. Bedeutung und Schreibweise sind werkzeugabhängig: jeweiliges Blatt.
+
+BEGRIFF: Hilfe / help / Handbuch / man / apropos
+TOOL --help bzw. TOOL -h zeigt oft Kurzoptionen, man TOOL das Handbuch.
+apropos DNS sucht in vorhandenen Handbuchbeschreibungen; less.txt, 00-start.txt.
+
+BEGRIFF: Pfad / absolut / relativ / Arbeitsverzeichnis
+/home/kali/lab ist absolut, lab/datei relativ zum aktuellen Ordner (pwd).
+~ bezeichnet das Homeverzeichnis. Dateinamen mit Leerzeichen zitieren: find.txt.
+
+BEGRIFF: Quoting / Anführungszeichen / Escaping
+'Text' bleibt wörtlich; in "Text $VAR" werden Variablen ersetzt.
+Ein Backslash kann ein Sonderzeichen schützen. Beispiele: xargs.txt, ssh.txt.
+
+BEGRIFF: Glob / Platzhalter / Wildcard
+Die Shell erweitert *.txt zu passenden Dateinamen. Das ist keine Regex.
+Bei find ein Muster wie '*.log' zitieren, damit find es auswertet: find.txt.
+
+BEGRIFF: Regex / regulärer Ausdruck / Muster
+Beschreibt Textmuster, z.B. ^ERROR für einen Zeilenanfang. Syntax unterscheidet
+sich je nach Werkzeug und Modus; grep.txt, sed.txt, awk.txt.
+
+BEGRIFF: stdin / stdout / stderr / Standardeingabe / Fehlerausgabe
+Prozesse haben Eingabe, normale Ausgabe und Fehlerausgabe. > schreibt stdout,
+2> stderr, | verbindet stdout mit dem nächsten Befehl: grep.txt, xargs.txt.
+
+BEGRIFF: Pipe / Pipeline / Umleitung
+A | B reicht die normale Ausgabe von A an B weiter. > DATEI ersetzt eine Datei,
+>> DATEI hängt an. Fehlerkanäle und Exitcodes getrennt beachten: jq.txt, sort.txt.
+
+BEGRIFF: Exitcode / Rückgabewert / Fehlerstatus
+0 bedeutet üblicherweise Erfolg, andere Werte haben werkzeugspezifische Bedeutung.
+$? sofort nach dem Befehl lesen. Ein HTTP404 ist nicht automatisch curl-Exit4.
+Siehe curl.txt, grep.txt, 02-arbeitsablaeufe.txt.
+
+BEGRIFF: root / sudo / Berechtigung / Permission denied
+root ist das Administratorkonto; sudo führt einen einzelnen Befehl mit passenden
+Rechten aus. Rechtefehler können Datei, Ordner oder Gerät betreffen: lsblk.txt.
+
+BEGRIFF: Prozess / PID / Dienst / Service / Unit / Timer
+PID ist die Prozessnummer. systemd verwaltet u.a. Dienste und zeitgesteuerte
+Timer als Units. Aktiv heißt nicht automatisch funktionsfähig: ps.txt, systemctl.txt.
+
+BEGRIFF: Log / Journal / Protokoll / Zeitstempel
+Aufzeichnungen helfen, Ereignisse zeitlich zuzuordnen. journalctl liest das
+systemd-Journal; grep filtert Textlogs. Zeitzone und Boot beachten: journalctl.txt.
+
+BEGRIFF: JSON / JSONL / YAML
+JSON speichert strukturierte Werte; JSONL je Zeile ein JSON-Dokument.
+YAML ist ein anderes Konfigurationsformat. Zum Abfragen: jq.txt, yq.txt.
+
+BEGRIFF: Archiv / Kompression / TAR / XZ / ZIP / 7z
+Ein Archiv bündelt Dateien; Kompression verkleinert Daten. .tar.xz kombiniert
+beides. Inhalt vor dem Entpacken ansehen: tar.txt, 7z.txt.
+
+BEGRIFF: IP-Adresse / IPv4 / IPv6
+IP-Adressen adressieren Netzschnittstellen. IPv4 hat 32, IPv6 128 Bit.
+Eine IPv6-Adresse wie fe80::1 ist keine MAC-Adresse: ip.txt.
+
+BEGRIFF: MAC-Adresse / Hardwareadresse
+Eine Ethernet-/WLAN-Adresse sieht etwa wie 02:00:00:00:00:10 aus. Sie gehört
+zur lokalen Verbindung, kann geändert oder zufällig gewählt werden: ip.txt, iw.txt.
+
+BEGRIFF: Netzmaske / Subnetz / CIDR / Präfix
+192.0.2.0/24 beschreibt einen IPv4-Netzbereich; /64 ist ein typisches
+IPv6-LAN-Präfix. Die Zahl gibt Netzbits an, nicht Hostzahl: ip.txt.
+
+BEGRIFF: Gateway / Route / Routing / Standardroute / Default route
+Eine Route legt den nächsten Weg zu einem Ziel fest. Die Standardroute gilt,
+wenn keine speziellere passt. Gateway und Ausgang prüfen: ip.txt, tracepath.txt.
+
+BEGRIFF: Link-local / fe80 / ULA / GUA
+fe80::/10 ist IPv6-linklokal und braucht oft eine Schnittstellenangabe (%IF).
+ULA ist für lokale Netze, GUA für globale Adressierung: ip.txt, ping.txt.
+
+BEGRIFF: preferred / deprecated / gültige IPv6-Adresse
+Eine deprecated Adresse kann noch gültig sein, soll aber nicht bevorzugt für
+neue Verbindungen gewählt werden. Lebensdauern mit ip -6 addr prüfen: ip.txt.
+
+BEGRIFF: NAT / SNAT / DNAT / Portweiterleitung
+NAT übersetzt Adressen und ggf. Ports. SNAT betrifft Quell-, DNAT Zieladressen.
+Eine sichtbare öffentliche IP verrät daher nicht alle internen Wege: tcpdump.txt.
+
+BEGRIFF: ARP / Nachbartabelle / NDP
+ARP ordnet IPv4-Nachbarn lokale MAC-Adressen zu; IPv6 nutzt Neighbor Discovery.
+Ein Wechsel kann legitim oder verdächtig sein und braucht Kontext: ip.txt, arping.txt.
+
+BEGRIFF: DHCP / Lease / Adressvergabe
+Ein DHCP-Server vergibt Netzparameter für eine begrenzte Zeit (Lease).
+Eine Adresse allein beweist weder korrekte Route noch DNS: nmcli.txt, ip.txt.
+
+BEGRIFF: DNS / Namensauflösung / Resolver / Nameserver
+DNS fragt strukturierte Einträge zu Namen ab. Ein Resolver erledigt Anfragen;
+ein autoritativer Server beantwortet seine eigene Zone: dig.txt, host.txt.
+
+BEGRIFF: DNS A / AAAA / CNAME / MX / NS / PTR / TXT / TTL
+A liefert IPv4, AAAA IPv6, CNAME einen Alias, MX Mailserver, NS Nameserver,
+PTR Rückwärtszuordnung, TXT Text. TTL begrenzt Cachezeit: dig.txt, nslookup.txt.
+
+BEGRIFF: DNS-Timeout / NXDOMAIN / SERVFAIL
+Timeout heißt keine rechtzeitige Antwort. NXDOMAIN meldet unbekannten Namen;
+SERVFAIL einen Verarbeitungsfehler. Beides ist etwas anderes: dig.txt, dnsrecon.txt.
+
+BEGRIFF: TCP / UDP / Verbindung / Datagramm
+TCP ist ein zuverlässiger Bytestrom mit Verbindungsaufbau. UDP überträgt
+einzelne Datagramme ohne diesen Aufbau: ss.txt, ncat.txt, tcpdump.txt.
+
+BEGRIFF: Port / Socket / Listener / LISTEN
+Ein Port unterscheidet Dienste. Ein Listener wartet lokal auf Verbindungen;
+ein Socket verbindet Adresse, Port und Protokoll: ss.txt, lsof.txt.
+
+BEGRIFF: offen / geschlossen / gefiltert / open / closed / filtered
+Ein Scan klassifiziert Antworten. filtered heißt, dass die Prüfung keine
+eindeutige Portentscheidung erlaubt, nicht dass der Dienst sicher ist: nmap.txt.
+
+BEGRIFF: Firewall / Drop / Reject / Allow / Fail-closed
+Firewallregeln entscheiden über Verkehr. Drop verwirft still, Reject antwortet
+ablehnend. Fail-closed hält gesperrt, bis Voraussetzungen erfüllt sind: ip.txt.
+
+BEGRIFF: HTTP / HTTPS / GET / POST
+HTTP überträgt Anfragen und Antworten, HTTPS sichert den Transport mit TLS.
+GET fragt eine Ressource an, POST übermittelt Daten: curl.txt, burpsuite.txt.
+
+BEGRIFF: Statuscode / 200 / 301 / 302 / 401 / 403 / 404 / 500
+2xx steht für Erfolg, 3xx Weiterleitung, 4xx clientbezogene, 5xx serverbezogene
+Antworten. 404 heißt Ressource nicht gefunden, nicht Host unerreichbar: curl.txt.
+
+BEGRIFF: Redirect / Weiterleitung / Header / Cookie / Session
+Redirects verweisen auf ein anderes Ziel; Header tragen Metadaten. Cookies
+können eine Sitzung identifizieren und sind vertraulich: curl.txt, burpsuite.txt.
+
+BEGRIFF: TLS / Zertifikat / CA / Vertrauenskette / Ablaufdatum
+TLS schützt den Transport. Eine CA unterschreibt Zertifikate; Kette, Zeitraum
+und erwarteter Servername müssen zusammenpassen: openssl.txt, testssl.txt.
+
+BEGRIFF: SNI / Hostname / Zertifikatsname
+SNI nennt beim TLS-Aufbau den gewünschten Servernamen. Beim Test gegen eine
+feste IP den richtigen Namen erhalten, statt die Prüfung abzuschalten: openssl.txt.
+
+BEGRIFF: TLS-Handshake / EOF / Reset / Timeout
+Handshake ist der Verbindungsaufbau für TLS. EOF bedeutet Ende des Datenstroms,
+Reset einen Abbruch, Timeout eine abgelaufene Wartefrist; Ursache separat prüfen.
+Siehe openssl.txt, curl.txt, tcpdump.txt.
+
+BEGRIFF: Tor / Exit / DNS-Leak / IPv6-Leak / VPN
+Tor leitet unterstützte TCP-Verbindungen über Relays. Der Exit ist der letzte
+Knoten. DNS/IPv6 müssen zum Schutzkonzept passen; Tor ist kein UDP-Tunnel.
+Ein VPN ist ein anderes Tunnelkonzept: ip.txt, dig.txt, tcpdump.txt.
+
+BEGRIFF: Proxy / SOCKS / HTTP-Proxy
+Ein Proxy vermittelt Anwendungsverkehr. Erfasst wird nur, was Anwendung oder
+Routing tatsächlich darüber führen; Proxy einstellen heißt nicht ganze Maschine.
+Siehe curl.txt, mitmproxy.txt, socat.txt.
+
+BEGRIFF: WLAN / SSID / BSSID / Kanal / Monitor-Modus
+SSID ist der Netzname, BSSID die AP-Funkkennung, Kanal der genutzte Funkbereich.
+Monitorbetrieb nimmt Funkrahmen auf und ersetzt keine normale Verbindung: iw.txt.
+
+BEGRIFF: WPA2-Personal / WPA3-SAE / Handshake
+WLAN-Sicherheitsverfahren unterscheiden sich. Eine WPA2-Handshakedatei ist
+kein Klartextpasswort und nicht automatisch für WPA3 auswertbar: aircrack-ng.txt.
+
+BEGRIFF: PCAP / Mitschnitt / Capture / BPF / Displayfilter
+PCAP speichert Paketaufnahmen. BPF-Capturefilter begrenzen die Aufnahme;
+Wireshark-Anzeigefilter wählen aus gespeicherten Paketen: tcpdump.txt, tshark.txt.
+
+BEGRIFF: Scan / Probe / Discovery / passiv / aktiv
+Aktive Prüfung sendet Anfragen; passive Arbeit nutzt vorhandene Beobachtungen.
+Auch OSINT-Abfragen können echte externe Zugriffe erzeugen: nmap.txt, subfinder.txt.
+
+BEGRIFF: Crawler / Fuzzer / Wortliste / Dictionary / Scope
+Crawler folgen Links; Fuzzer variieren Eingaben. Eine Wortliste liefert
+Kandidaten. Scope legt zulässige Ziele fest: katana.txt, ffuf.txt, gobuster.txt.
+
+BEGRIFF: OSINT / öffentliche Quelle / Metadaten
+OSINT sammelt öffentlich verfügbare Hinweise; Metadaten beschreiben Daten.
+Ein gleicher Benutzername beweist keine Personenidentität: sherlock.txt, exiftool.txt.
+
+BEGRIFF: Authentifizierung / Authentisierung / Autorisierung
+Authentifizierung prüft die Identität, Autorisierung erlaubte Aktionen.
+Erfolgreiche Anmeldung beweist daher keine korrekten Zugriffsrechte: smbclient.txt.
+
+BEGRIFF: Hash / Prüfsumme / Passwort-Hash / Salt
+Ein Hash ist ein berechneter Fingerabdruck. Eine Dateiprüfsumme prüft Integrität;
+Passwortverfahren brauchen weitere Eigenschaften wie Salt und Aufwand.
+Das sind keine umkehrbaren Verschlüsselungen: sha256sum.txt, john.txt, hashcat.txt.
+
+BEGRIFF: Brute force / Wörterbuchprüfung / Kontosperre
+Brute force durchsucht Kandidaten, eine Wörterbuchprüfung eine Liste.
+Offline-Hashes und Online-Anmeldungen sind verschiedene Fälle: john.txt, hydra.txt.
+
+BEGRIFF: AD / Active Directory / Domäne / LDAP / Kerberos
+AD verwaltet Identitäten und Beziehungen; LDAP dient Verzeichnisabfragen,
+Kerberos ticketbasierter Anmeldung. Nur eigenes Labor: bloodhound-python.txt.
+
+BEGRIFF: SMB / RPC / SNMP
+SMB dient u.a. Dateifreigaben, RPC ruft entfernte Schnittstellen auf,
+SNMP liest/verwaltet Gerätedaten: smbclient.txt, rpcclient.txt, snmpwalk.txt.
+
+BEGRIFF: Schwachstelle / CVE / Exploit / False positive
+Eine CVE kennzeichnet einen publizierten Fall. Ein Exploit nutzt einen Fehler;
+ein False positive ist ein falscher Treffer. Versionen allein reichen nicht
+für einen Betroffenheitsnachweis: searchsploit.txt, nuclei.txt, nikto.txt.
+
+BEGRIFF: SQL-Injection / Command Injection / XSS
+SQL-Injection beeinflusst Datenbankabfragen, Command Injection Shellbefehle,
+XSS Browsercode. Unterschiedliche Prüfwege: sqlmap.txt, commix.txt, zaproxy.txt.
+
+BEGRIFF: Abbild / Image / Partition / Dateisystem / Mount
+Ein Abbild enthält kopierte Bytes, Partitionen gliedern Datenträger, ein
+Dateisystem organisiert Dateien. Mount bindet es ein: lsblk.txt, sleuthkit.txt.
+
+BEGRIFF: Sektor / Offset / Byte / Endianness
+Ein Offset ist eine Position relativ zum Anfang. Sektorwerte müssen mit der
+tatsächlichen Sektorgröße in Bytes umgerechnet werden. Endianness beschreibt
+Byte-Reihenfolge von Mehrbytewerten: hexdump.txt, xxd.txt, sleuthkit.txt.
+
+BEGRIFF: Datenrettung / Carving / gelöschte Datei / Mapdatei
+Carving erkennt Dateisignaturen ohne vollständige Dateisystemmetadaten.
+Eine ddrescue-Mapdatei hält Kopierfortschritt und Problemstellen fest:
+ddrescue.txt, photorec.txt, foremost.txt, testdisk.txt.
+
+BEGRIFF: RAM / Speicherabbild / Memory Forensics
+Ein Speicherabbild enthält flüchtigen Zustand eines bestimmten Systems.
+Passende Symbole und Architektur sind wichtig; keine laufende RAM-Aufnahme
+durch bloßes Öffnen des Blatts: volatility3.txt.
+
+BEGRIFF: ELF / PE / APK / DEX
+ELF ist ein verbreitetes Linux-Binärformat, PE ein Windows-Format. APK bündelt
+Android-Appbestandteile, darunter oft DEX-Code: file.txt, readelf.txt, apkid.txt.
+
+BEGRIFF: Disassembly / Dekompilierung / Symbol / Debugsymbol
+Disassembly zeigt Maschinenbefehle, Dekompilierung rekonstruiert eine höhere
+Darstellung. Symbole benennen u.a. Funktionen: objdump.txt, ghidra.txt, jadx.txt.
+
+BEGRIFF: Debugger / Breakpoint / Haltepunkt / Stack / Trace
+Ein Debugger kann Ausführung anhalten und Zustand lesen. Traces protokollieren
+z.B. System- oder Bibliotheksaufrufe: gdb.txt, strace.txt, ltrace.txt.
+
+BEGRIFF: ASLR / PIE / NX / Canary / RELRO
+Schutzmechanismen erschweren unterschiedliche Angriffstechniken. Ihre bloße
+Anwesenheit beweist keine sichere Anwendung: checksec.txt.
+
+BEGRIFF: YARA / Signatur / Regel / Treffer
+YARA-Regeln beschreiben Merkmale in Daten. Ein Treffer ist ein Hinweis und
+braucht Prüfung von Kontext und Regelqualität: yara.txt, capa.txt.
+
+WEITER:
+Weitere häufige Begriffe und ihre konkreten Werkzeugbezüge:
+
+BEGRIFF: Reihenfolge / Sortierung / numerisch / lexikografisch
+Textsortierung kann "10" vor "2" setzen; numerische Sortierung liest Zahlen.
+uniq fasst nur benachbarte gleiche Zeilen zusammen: sort.txt, uniq.txt.
+
+BEGRIFF: Dateiname mit Leerzeichen / NUL-Trennung / Nullbyte
+Zeilenumbrüche sind mögliche Dateinamenbestandteile. find -print0 und xargs -0
+transportieren Namen mit einem Nullbyte als Trennzeichen: find.txt, xargs.txt.
+
+BEGRIFF: Rekursion / Suchwurzel / Tiefe / maxdepth
+Rekursion besucht Unterverzeichnisse oder verknüpfte Seiten. Startpunkt und
+Tiefenbegrenzung bestimmen den Umfang, nicht nur den Bericht: find.txt, katana.txt.
+
+BEGRIFF: Streaming / Pufferung / JSON-Slurp / Speicherbedarf
+Zeilen können schrittweise verarbeitet werden; ein gesamtes Dokument oder
+eine -s-Sammlung kann viel Speicher benötigen: jq.txt, awk.txt, sort.txt.
+
+BEGRIFF: Literal / Festzeichenfolge / Regex-Escaping
+grep -F sucht feste Zeichenfolgen statt regulärer Ausdrücke. Ein Punkt ist in
+einer Regex meist ein beliebiges Zeichen, wörtlich dagegen ein Punkt: grep.txt.
+
+BEGRIFF: Hostschlüssel / SSH-Fingerprint / known_hosts
+Der Hostschlüssel identifiziert den SSH-Server. Ein geänderter Schlüssel kann
+eine legitime Neuinstallation oder einen falschen Gegenpart anzeigen. Die
+Ursache vor dem Ersetzen unabhängig prüfen: ssh.txt.
+
+BEGRIFF: Zertifikat / CA / Vertrauenskette / SAN
+Ein Zertifikat bindet einen öffentlichen Schlüssel an Namen und weitere Daten.
+Eine CA-Kette und ein passender SAN-Name sind getrennte Prüfungen. Eine rohe
+IP ersetzt den erwarteten Zertifikatsnamen nicht automatisch: openssl.txt, curl.txt.
+
+BEGRIFF: SNI / Server Name Indication / virtueller TLS-Host
+SNI nennt beim TLS-Aufbau den beabsichtigten Servernamen. Mehrere Sites können
+sich eine IP teilen; Hostheader und SNI sind verschiedene Ebenen: openssl.txt.
+
+BEGRIFF: HTTP-Redirect / Weiterleitung / Location
+Eine 3xx-Antwort kann auf einen anderen Pfad, Host oder ein anderes Protokoll
+verweisen. Automatisches Folgen kann dadurch den Zielumfang ändern: curl.txt.
+
+BEGRIFF: Soft404 / Wildcard-Antwort / Fehlerseite mit HTTP200
+Die Anwendung kann für nicht vorhandene Pfade eine normale Erfolgsantwort
+senden. Status allein trennt solche Antworten nicht von echten Seiten.
+Bekannte Negativprobe, Größe und Inhalt vergleichen: ffuf.txt, gobuster.txt.
+
+BEGRIFF: Capturefilter / Anzeigefilter / BPF
+Ein Capturefilter bestimmt vorab, welche Pakete erfasst werden. Ein
+Anzeigefilter wählt aus bereits vorhandenen Paketen aus; die Sprachen sind
+nicht austauschbar: tcpdump.txt, tshark.txt, wireshark.txt.
+
+BEGRIFF: Retransmission / Wiederholung / Duplicate ACK
+TCP kann fehlende Daten erneut senden. Eine im Mitschnitt markierte
+Wiederholung braucht Kontext: Aufnahmeverluste, Position des Messpunkts und
+Sequenznummern berücksichtigen. Nicht jede Markierung beweist Leitungsverlust:
+wireshark.txt, tcpdump.txt.
+
+BEGRIFF: PCAP / PCAPNG / Snaplen / Capture-Drops
+PCAP und PCAPNG speichern Paketaufnahmen. Snaplen kann Pakete abschneiden;
+Kernel-Drops betreffen verlorene Aufnahmedaten. Ein vollständiger Ausschnitt
+beweist keine zeitlich unbegrenzte Überwachung: tcpdump.txt, tshark.txt.
+
+BEGRIFF: Baseline / Negativkontrolle / Positivkontrolle
+Eine Baseline dokumentiert den Ausgangszustand. Eine positive Kontrolle muss
+einen bekannten Erfolg finden; eine negative soll einen bekannten Nichttreffer
+zeigen. Erst beides hilft bei der Bewertung eigener Filter: nuclei.txt, yara.txt.
+
+BEGRIFF: Passiv / aktiv / OSINT-Datenquelle
+Passiv kann je nach Tool bedeuten, das untersuchte Ziel nicht direkt
+anzufragen. Externe Dienste werden trotzdem kontaktiert und sehen Suchwerte.
+Die jeweilige Datenquelle und Betriebsart prüfen: subfinder.txt, amass.txt.
+
+BEGRIFF: API-Key / Rate limit / Quota
+Ein API-Key identifiziert einen Dienstzugang. Der Anbieter kann Anfragen
+begrenzen oder ein Kontingent verbrauchen. Ein fehlender Treffer nach einem
+Quotafehler ist kein gültiger Negativbefund: theharvester.txt, recon-ng.txt.
+
+BEGRIFF: Scope / Zielbereich / Include / Exclude
+Scope grenzt Ziele und Tätigkeiten ein. Ein vom Bericht ausgeschlossener
+Treffer ist nicht automatisch eine nie versandte Anfrage; Verhalten des
+Tools lesen: burpsuite.txt, zaproxy.txt, katana.txt.
+
+BEGRIFF: Wörterliste / Wortliste / Wordlist / Payload
+Eine Liste enthält Kandidaten, Pfade oder Testwerte. Platzhalter und
+Kombinationsmodus entscheiden, welche konkreten Anfragen entstehen. Nicht
+jede mitgelieferte Liste passt zur aktuellen Frage: seclists.txt, ffuf.txt.
+
+BEGRIFF: Maske / Hybridmodus / Regel / Passwortkandidat
+Eine Maske beschreibt Zeichenpositionen, ein Hybrid kombiniert bekannte
+Wörter und Maskenteile, eine Regel verändert Wörter. Diese Strategien sind
+keine verschiedenen Hashalgorithmen: hashcat.txt, john.txt.
+
+BEGRIFF: Authentifizierung / Autorisierung / ACL
+Authentifizierung prüft Identität. Autorisierung erlaubt einzelne Tätigkeiten;
+ACLs beschreiben entsprechende Regeln. Erfolgreiches Login beweist nicht
+Schreib- oder Administratorrechte: smbclient.txt, netexec.txt, rpcclient.txt.
+
+BEGRIFF: TGT / Service-Ticket / SPN / ccache
+Ein TGT dient der Anforderung weiterer Kerberos-Tickets. Ein Service-Ticket
+gehört zu einem Dienstprinzipal, ein ccache speichert Tickets. Name, Uhrzeit
+und Cache müssen zusammenpassen: impacket.txt, bloodhound-python.txt.
+
+BEGRIFF: Graph / Knoten / Kante / Cypher
+Ein Graph beschreibt Objekte und Beziehungen. Ein gefundener Pfad ist ein
+Beziehungsmodell und kein protokollierter erfolgreicher Zugriff. Cypher
+fragt solche Graphen ab: neo4j.txt, bloodhound-python.txt.
+
+BEGRIFF: Ingest / Indexierung / Modul / Plugin
+Analyseprogramme importieren Daten und wenden auswählbare Analyseschritte
+darauf an. Fehler eines Moduls bedeuten nicht, dass alle anderen Module
+denselben Befund geprüft haben: autopsy.txt, volatility3.txt, ghidra.txt.
+
+BEGRIFF: Symboltabelle / ISF / PDB / Kernelversion
+Symboldaten verbinden technische Adressen mit Typen und Namen. Eine falsche
+Version kann unplausible Ausgabe oder fehlende Ergebnisse erzeugen; die
+richtige Zuordnung ist Teil der Analyse: volatility3.txt, gdb.txt.
+
+BEGRIFF: DAD / IPv6 Duplicate Address Detection
+Eine IPv6-Adresse kann zunächst tentative sein, während doppelte Verwendung
+geprüft wird. Sie ist dann nicht gleich einer normal nutzbaren bevorzugten
+Adresse. Fehlerflags und Lebensdauern lesen: ip.txt.
+
+BEGRIFF: Monitorbetrieb / Managed / AP / BSSID / SSID
+Managed ist gewöhnlicher WLAN-Clientbetrieb, AP ein Zugangspunkt. Ein
+Monitorinterface erfasst Funkframes; SSID ist ein Name, BSSID eine Funkkennung.
+Weder Monitorfähigkeit noch Name garantieren passende Kanäle: iw.txt, airmon-ng.txt.
+
+BEGRIFF: Synthetisches Beispiel / Platzhalter / illustratives Ergebnis
+Ein synthetisches Beispiel wurde zur Erklärung erstellt. Eine illustrative
+Ausgabe zeigt ein mögliches Schema und wurde nicht auf deinem Gerät gemessen.
+Eigene tatsächliche Ergebnisse getrennt erfassen: 00-start.txt, 02-arbeitsablaeufe.txt.
+
+BEGRIFF: Riskware / Dual Use / Virenscanner-Erkennung
+Ein Werkzeug kann legitime Verwaltungsfunktionen und missbrauchbare Funktionen
+enthalten. Die Klassifizierung allein beweist weder Ausführung noch einen
+Angriff. Exakten Dateipfad, Herkunft und tatsächlichen Vorgang prüfen, ohne
+automatisch den Schutz auszuschalten: impacket.txt, file.txt, sha256sum.txt.
+
+Fragen und Symptome: 04-probleme.txt. Befehlsbeispiele: jeweiliges Werkzeugblatt.
+Alle Werkzeugblätter enthalten eigene Primärquellen; dort Versionsdetails nachlesen.

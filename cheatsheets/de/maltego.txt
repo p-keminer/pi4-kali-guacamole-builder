@@ -1,0 +1,189 @@
+TOOL: maltego – Eigene Recherchebeziehungen als Graph darstellen
+KATEGORIE: OSINT
+
+ZWECK:
+Entitäten und nachvollziehbare Beziehungen in einem eigenen Graphen ordnen.
+Graphanzeige und externe Transform-Abfragen sind unterschiedliche Aktionen.
+
+VORAUSSETZUNGEN:
+Installiertes Maltego, passende Java-Laufzeit und grafische Sitzung.
+Edition, Anmeldung und Datenanbieter können zusätzliche Voraussetzungen haben.
+
+GRUNDLAGEN:
+Maltego stellt Objekte als Entitäten und Beziehungen als Kanten dar.
+Eine Domain, IP-Adresse oder Person besitzt jeweils andere Eigenschaften.
+Die sichtbare Beschriftung muss nicht der einzige gespeicherte Identifikator sein.
+Zwei gleich beschriftete Knoten können verschiedene Objekte repräsentieren.
+Umgekehrt können falsch zusammengeführte Knoten unterschiedliche Personen vermischen.
+
+Ein Link beschreibt eine Behauptung oder Beobachtung über zwei Entitäten.
+Seine Richtung, Quelle und Zeitpunkt beeinflussen die Bedeutung.
+Layout ist Darstellung und erzeugt keinen zusätzlichen Beweis.
+Nähe im Diagramm bedeutet nicht automatisch technische oder persönliche Beziehung.
+
+Transforms erzeugen Daten aus einer ausgewählten Entität.
+Sie können externe Anbieter kontaktieren und Geld oder Datenkontingent verbrauchen.
+Machines können mehrere Transformschritte verbinden.
+Das Öffnen eines eigenen Graphen ist von solchen Rechercheaktionen zu unterscheiden.
+Zum Lernen zunächst einen vollständig synthetischen Graphen lokal aufbauen.
+Beispiel: Domain lab.example.test, Host docs.lab.example.test und IP 192.0.2.10.
+
+PLATZHALTER:
+lab/beziehungen.mtgx: eigener gespeicherter Graph mit synthetischen Beispieldaten.
+Keine automatischen Maschinen oder unbekannten Transform-Pakete starten.
+
+SCHNELLSTART:
+1. Neue leere Grafik erstellen und den Graphen als Laborfall benennen.
+2. Aus der Entity-Palette eine Domain auf die Zeichenfläche ziehen.
+3. Eigenschaften öffnen und lab.example.test als eigenen Beispielwert setzen.
+4. Einen DNS-Namens- und einen IPv4-Knoten mit den synthetischen Werten ergänzen.
+5. Gerichtete Links anlegen und ihre Bedeutung ausdrücklich beschriften.
+6. Jedem Link Quelle Beispiel und Beobachtungszeit als Notiz hinzufügen.
+7. Unter eigener .mtgx-Datei speichern und erneut öffnen.
+8. Prüfen, ob Namen, Eigenschaften, Richtung und Notizen erhalten blieben.
+
+BEISPIELE:
+# Oberfläche ohne Startgrafik öffnen.
+  $ maltego --nosplash
+
+# Eigenen bestehenden Graphen in der Oberfläche öffnen.
+  $ maltego --open lab/beziehungen.mtgx
+
+# Größere Basisschrift für die graphische Bedienung wählen.
+  $ maltego --fontsize 18 --nosplash
+
+# Deutsche Lokalisierung beim Öffnen eines eigenen Graphen anfordern.
+  $ maltego --locale de:DE --open lab/beziehungen.mtgx
+
+# Separaten lokalen Benutzer- und Cachebereich verwenden.
+  $ maltego --userdir lab/maltego-profil --cachedir lab/maltego-cache
+
+FORTGESCHRITTEN:
+GUI-Grundablauf:
+Entity-Palette liefert Objekttypen, nicht bestätigte reale Objekte.
+Nach Einfügen Eigenschaften prüfen statt nur die sichtbare Überschrift zu ändern.
+Für DNS-Name und Domain den passenden Typ wählen.
+Adressen nicht bloß als generischen Freitext ablegen.
+Eine Notiz kann einen Namen erklären, ersetzt aber keine strukturierte Eigenschaft.
+
+Graph lesen:
+Zum einzelnen Knoten zoomen und Eigenschaften im Detailbereich ansehen.
+Bei Mehrfachauswahl prüfen, ob eine Aktion auf alle markierten Objekte wirkt.
+Layoutwechsel nur zur Lesbarkeit verwenden.
+Knotengröße oder Zentralität zeigen Graphstruktur, keine bewiesene Wichtigkeit.
+Mit einem bekannten Dreiknotengraphen diese Effekte ausprobieren.
+
+Eigener CSV-Import:
+Eine kleine selbst erstellte Datei kann zwei Spalten besitzen:
+  domain,host
+  lab.example.test,docs.lab.example.test
+  lab.example.test,status.lab.example.test
+
+In der Oberfläche Import Graph / 3rd Party Table auswählen.
+Datei und Trennzeichen prüfen; erste Zeile ausdrücklich als Header behandeln.
+Spalte domain auf Domain-Entitäten und host auf DNS-Name-Entitäten abbilden.
+Die gewünschten Beziehungen manuell oder als nachvollziehbare Baumstruktur wählen.
+Vorschau vor Import auf Anzahl und Richtung der Links prüfen.
+Mapping unter sprechendem Namen sichern, damit ein zweiter Import vergleichbar bleibt.
+Ein falsches Meshed-Mapping würde alle Entitäten miteinander verbinden.
+Das erzeugt eine Darstellungsbehauptung ohne fachlichen Quellenbeleg.
+
+Transforms kontrolliert verwenden:
+Zuerst genau eine eigene erlaubte Domain markieren.
+Im Transformdialog angebotene Quelle und Transformbeschreibung lesen.
+Für DNS-/Indexinformationen nur den tatsächlich passenden Anbieter wählen.
+Kontingent, weitergegebene Eingabefelder und Datenherkunft prüfen.
+Erst dann eine einzelne ausdrücklich erlaubte Recherche starten.
+Die konkreten Namen verfügbarer Transforms hängen von Edition und installierten Paketen
+ab.
+Keine Maschine auf dem gesamten Graphen als ersten Versuch auslösen.
+
+Dubletten und Provenienz:
+Vor Merge Identifikator, Typ und relevante Eigenschaften vergleichen.
+Gleicher Anzeigename genügt nicht für Personengleichheit.
+Eine importierte Kante sollte von einer per Anbieter bestätigten Kante unterscheidbar
+sein.
+Widersprüchliche Angaben erhalten und mit getrennten Quellen versehen.
+Zeitabhängige Daten nicht durch stilles Überschreiben als immer gültig darstellen.
+
+Export:
+Graphdatei für editierbare Zusammenarbeit, Bild für eine feste Darstellungsansicht
+nutzen.
+Ein Bild verliert oft verborgene Eigenschaften und Metadaten.
+Vor geteiltem Export Notizen, Kommentare und persönliche Daten prüfen.
+Der lokal sichtbare Ausschnitt kann weniger Daten zeigen als die gespeicherte Datei.
+
+OPTIONEN:
+--open DATEI      Bestehenden Graphen öffnen.
+--fontsize N      Basisschriftgröße in Punkten setzen.
+--locale SPRACHE  Lokalisierung wählen, beispielsweise de:DE.
+--userdir PFAD    Benutzereinstellungen separat speichern.
+--cachedir PFAD   Separaten Cachepfad verwenden; nicht gleich userdir.
+--nosplash        Startgrafik überspringen.
+
+AUSGABEN LESEN:
+Illustratives eigenes Graphmodell:
+  lab.example.test -> docs.lab.example.test -> 192.0.2.10
+Die erste Kante könnte als Bedeutung gehört zu dieser Domain erhalten.
+Die zweite könnte einen ausdrücklich beobachteten DNS-Bezug beschreiben.
+Ohne Quellenangabe sind es nur selbst eingezeichnete Beziehungen.
+Ein Graphlayout bestätigt weder Aktualität noch Eigentum.
+Ein Transformresultat gehört mit Anbieter, Datum und tatsächlich übergebenem Eingang
+dazu.
+Ein einzelner Namensgleichheitstreffer ist kein Identitätsbeweis.
+Der hier gezeigte Graph ist vollständig synthetisch.
+
+FEHLERDIAGNOSE:
+Graph leer nach Import:
+Trennzeichen, Headerzeile und Entity-Spaltenzuordnung in der Vorschau prüfen.
+Eine CSV-Spalte ohne korrektes Mapping erzeugt keine erwarteten Knoten.
+
+Viel zu viele Links:
+Connectivity-Modus kontrollieren; Meshed verbindet sehr viele Entitäten.
+Vorherige eigene Datei verwenden und das kleine Mapping korrigieren.
+
+Doppelte Knoten:
+Typ und eigentlichen Identifikator statt nur Beschriftung vergleichen.
+Nicht pauschal alles mit gleichem sichtbarem Namen zusammenführen.
+
+Transform nicht verfügbar:
+Edition, lokales Paket und erforderlichen Anbieterzugang prüfen.
+Nicht einen ähnlich benannten Transform mit anderer Datenweitergabe wählen.
+
+Kontingent-/Providerfehler:
+Ergebnis als unvollständig behandeln.
+Keine automatischen Wiederholungsmaschinen oder Identitätswechsel einsetzen.
+
+Darstellung unlesbar:
+Kleine Auswahl isolieren, zoomen und Layout ändern.
+Layoutprobleme nicht durch Entfernen widersprechender Daten lösen.
+
+Projekt kann nicht geöffnet werden:
+Formatversion, Dateirechte und vorhandene Sicherung prüfen.
+Nicht die einzige Originaldatei experimentell reparieren.
+
+ARBEITSABLAUF:
+1. Konkrete Frage und erlaubte Datenarten definieren.
+2. Kleinen eigenen Graphen mit passenden Entitätstypen aufbauen.
+3. Jede Beziehung mit Bedeutung, Quelle und Zeitpunkt versehen.
+4. Eigene CSV mit überprüfter Vorschau importieren.
+5. Dubletten anhand von Identifikatoren fachlich bewerten.
+6. Einzelne externe Recherche nur nach Anbieter-/Scopeprüfung starten.
+7. Widersprüche und unbekannte Aktualität erhalten.
+8. Schlussfolgerungen von bloßen Layoutmerkmalen trennen.
+9. Editierbare Datei und redigierte Berichtsgrafik getrennt aufbewahren.
+
+GRENZEN:
+Lokalisierung kann unvollständig sein. Ein Graph bestätigt weder Identität
+noch Eigentum. Transforms übertragen Suchdaten an Dritte und können Kosten
+verursachen; vor jeder Ausführung Datenquelle und Auswahl prüfen.
+Grafikdateien können personenbezogene oder vertrauliche Beziehungen enthalten.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ maltego -h
+
+QUELLEN:
+https://www.kali.org/tools/maltego/
+https://docs.maltego.com/en/support/solutions/articles/15000010797-import-graph-3rd-party-table
+Geprüft: 2026-10-23

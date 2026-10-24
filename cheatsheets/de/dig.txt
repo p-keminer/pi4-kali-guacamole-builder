@@ -1,0 +1,162 @@
+TOOL: dig – DNS-Antworten, Resolver, Autorität und Transport systematisch prüfen
+KATEGORIE: Netzwerk
+
+ZWECK:
+Eine DNS-Frage ausdrücklich an einen bestimmten Server stellen und Antwortstatus,
+Datentyp, Autorität sowie Transport vergleichen. Geeignet für eigene Zonen,
+Resolverprobleme und reproduzierbare DNS-Befunde.
+
+VORAUSSETZUNGEN:
+BIND-DNS-Werkzeuge und ein eigener DNS-Server mit vorbereiteter Testzone.
+Kein sudo nötig. UDP und gegebenenfalls TCP zum Server müssen möglich sein.
+Ein lokaler .test-Name wird nicht durch öffentliche DNS-Server sinnvoll auflösbar.
+
+GRUNDLAGEN:
+Syntax: dig [@SERVER] NAME TYP [Optionen].
+A liefert IPv4, AAAA IPv6, MX Mailserver, NS Nameserver und SOA Zoneninformationen.
+PTR ist die Rückwärtszuordnung einer Adresse. Diese Daten haben verschiedene Aufgaben.
+
+Ein rekursiver Resolver fragt für Clients weitere Server und hält Daten im Cache.
+Ein autoritativer Server ist für die betreffende Zone zuständig.
+aa in den Flags kennzeichnet eine autoritative Antwort; ra angebotene Rekursion.
+rd ist der Wunsch nach Rekursion in der Anfrage, keine Garantie ihrer Durchführung.
+
+Ein DNS-Antwortcode ist etwas anderes als der Exitcode des Clientprogramms.
+NOERROR kann ohne passenden Antwortdatensatz vorkommen. NXDOMAIN sagt, dass der
+gefragte Name nicht existiert. SERVFAIL und REFUSED beschreiben andere Fehlerklassen.
+
+PLATZHALTER:
+192.0.2.10 ist der eigene Resolver beziehungsweise autoritative Lab-DNS.
+lab.example.test. ist die eigene Zone; der Punkt macht den Namen absolut.
+www.lab.example.test. ist ein vorbereiteter eigener Host, 198.51.100.10 ein PTR-Test.
+1053 ist ein optionaler eigener DNS-Testport, lab-dns.txt ein neuer Bericht.
+
+SCHNELLSTART:
+  # Eine vollständige A-Antwort bei genau dem gewählten Resolver lesen.
+  $ dig @192.0.2.10 www.lab.example.test. A +time=2 +tries=1
+  # Zonenautorität und SOA-Daten derselben Testzone lesen.
+  $ dig @192.0.2.10 lab.example.test. SOA +time=2 +tries=1
+
+BEISPIELE:
+1. Datensatztypen bewusst trennen.
+  # Nur den vorbereiteten IPv6-Datensatz abfragen.
+  $ dig @192.0.2.10 www.lab.example.test. AAAA
+  # Mailserver der eigenen Zone mit Prioritäten lesen.
+  $ dig @192.0.2.10 lab.example.test. MX
+Ein fehlender AAAA-Eintrag ist kein Ausfall des vorhandenen A-Eintrags.
+Ein MX-Ziel ist ein Name und kann zusätzliche A-/AAAA-Auflösung benötigen.
+
+2. Vollantwort vor Kurzantwort prüfen.
+  # Antwortstatus, Flags und Server zunächst sichtbar lassen.
+  $ dig @192.0.2.10 www.lab.example.test. A
+  # Erst danach reine Antwortdaten für eine eigene Sichtauswertung lesen.
+  $ dig @192.0.2.10 www.lab.example.test. A +short
+Leere +short-Ausgabe unterscheidet nicht zuverlässig zwischen NXDOMAIN,
+leerem NOERROR und anderen Situationen. Fehlerdiagnose braucht die Vollantwort.
+
+3. UDP und TCP mit identischer Frage vergleichen.
+  # Eine gewöhnliche UDP-Anfrage mit begrenzten Versuchen senden.
+  $ dig @192.0.2.10 www.lab.example.test. A +time=2 +tries=1
+  # Dieselbe Frage ausdrücklich über TCP senden.
+  $ dig @192.0.2.10 www.lab.example.test. A +tcp +time=2 +tries=1
+Eine abgeschnittene UDP-Antwort kann sonst automatischen TCP-Fallback auslösen.
+Für reine UDP-Analyse den TC-Flag und tatsächlichen Mitschnitt berücksichtigen.
+
+4. Rückwärtsauflösung und alternativen eigenen Port testen.
+  # PTR der eigenen Dokumentationsadresse bei diesem DNS abfragen.
+  $ dig @192.0.2.10 -x 198.51.100.10
+  # Den vorbereiteten DNS-Testdienst auf Port 1053 ansprechen.
+  $ dig @192.0.2.10 -p 1053 www.lab.example.test. A +time=2 +tries=1
+Ein passender PTR muss nicht exakt den vorwärts abgefragten Namen zurückliefern.
+Rückwärts- und Vorwärtszone sind getrennte Verwaltungsobjekte.
+
+FORTGESCHRITTEN:
+Autoritative Daten ohne rekursive Auflösung betrachten.
+  # Den eigenen autoritativen Server direkt ohne Rekursionswunsch fragen.
+  $ dig @192.0.2.10 lab.example.test. SOA +norecurse
+Ein Referral oder fehlendes aa kann bedeuten, dass dieser Server nicht selbst
+autoritativ für den Namen ist. +norecurse macht ihn nicht autoritativ.
+
+DNSSEC-Informationen anfordern, ohne Validierung zu behaupten.
+  # DNSSEC-bezogene Daten in der Antwort anfordern.
+  $ dig @192.0.2.10 lab.example.test. DNSKEY +dnssec
++dnssec fordert entsprechende Daten an. dig validiert damit nicht selbst die
+gesamte Vertrauenskette. Ein ad-Flag ist eine Aussage des antwortenden Resolvers
+und muss im Kontext seiner Vertrauenswürdigkeit gelesen werden.
+
+Reproduzierbare Ausgabe ohne persönliche dig-Standarddatei erstellen.
+  # ~/.digrc ignorieren und nur Frage/Antwort/Statistik für den Bericht wählen.
+  $ dig -r @192.0.2.10 www.lab.example.test. A \
+    +noall +question +answer +comments +stats > lab-dns.txt
+-r ist hier die Option zum Ignorieren der Benutzerdefaults, nicht der Resolver.
+Ein Bericht muss den gewählten Server und den Status weiterhin enthalten.
+
+Ein bewusst freigegebener Zonentransfer ist eine andere Operation.
+  # Nur am eigenen dafür eingerichteten autoritativen Labserver AXFR versuchen.
+  $ dig @192.0.2.10 lab.example.test. AXFR
+AXFR kann die komplette Zone liefern und benötigt TCP. Verweigerung ist bei
+normalen Clients oft die beabsichtigte Konfiguration, keine allgemeine DNS-Störung.
+
+OPTIONEN:
+@SERVER: expliziten Resolver wählen; Name als Server würde selbst Auflösung brauchen.
+-t TYP / -q NAME: Argumente eindeutig machen, falls Namen mit Typbegriffen kollidieren.
+-x IP: PTR-Frage bilden; -p PORT: eigenen abweichenden DNS-Port wählen.
++time=N / +tries=N: Antwortfrist und UDP-Versuchsanzahl.
++tcp: TCP erzwingen; kein Beweis, dass UDP ebenfalls funktioniert.
++short: knappe Daten; blendet wichtige Diagnoseinformationen aus.
++norecurse: RD-Bit ausschalten; keine autoritative Zuständigkeit erzwingen.
++dnssec: DNSSEC-Daten anfordern, keine selbstständige Validierungszusage.
+-r: persönliche .digrc nicht laden.
+
+AUSGABEN LESEN:
+Illustrativ, kein realer DNS-Befund:
+  status: NOERROR
+  flags: qr aa rd
+  www.lab.example.test. 300 IN A 192.0.2.10
+  SERVER: 192.0.2.10#53
+300 ist TTL in Sekunden, keine gemessene Serverlaufzeit.
+ANSWER SECTION enthält die Antwortdaten; AUTHORITY SECTION kann etwa SOA/NS liefern.
+
+Illustrativ bei fehlendem Namen:
+  status: NXDOMAIN
+  ANSWER: 0
+Bei NOERROR mit ANSWER: 0 kann der Name existieren, aber nicht der gefragte Typ.
+Nicht jede Antwort ohne A-Datensatz ist NXDOMAIN.
+
+FEHLERDIAGNOSE:
+timed out: Route und UDP/TCP-Port prüfen; falscher Resolver oder Paketfilter möglich.
+Connection refused: oft kein Listener am gewählten Transport/Port.
+
+REFUSED: Server lehnt die Anfrage ab. Rekursionsrecht, Clientnetz und Serverrolle
+prüfen.
+SERVFAIL: unter anderem Upstream-/DNSSEC-/Backendproblem; Serverlogs sind nötig.
+NXDOMAIN nur bei einem Resolver: Cache, Split DNS, Suchnamen und Zonenversion
+vergleichen.
+
+Unerwarteter Server: @SERVER, persönliche .digrc und die SERVER-Zeile kontrollieren.
+Schnelle Antwort mit altem Wert: TTL/Cache und autoritative Quelle unterscheiden.
+Ein zweiter Clientaufruf leert den Resolvercache nicht.
+
+ARBEITSABLAUF:
+1. Exakten absoluten Namen, Typ und zuständigen eigenen Server festlegen.
+2. Vollantwort mit kleiner Antwortfrist erfassen; SERVER und Status lesen.
+3. A/AAAA oder SOA gezielt vergleichen statt wahllos ANY abzufragen.
+4. Bei Transportverdacht dieselbe Frage über UDP und TCP prüfen.
+5. Bei Cacheverdacht autoritativen eigenen Server separat abfragen.
+6. Bericht mit Zeitpunkt, Frage, Transport und Status speichern; Kurzantwort nur
+ergänzen.
+
+GRENZEN:
+DNS-Erfolg belegt keinen erreichbaren Web-/Maildienst. +trace würde weitere Server
+direkt kontaktieren und ist hier kein lokaler Standardablauf.
+Antwortdaten können von Cache, Views und Clientnetz abhängen.
+
+HILFE:
+  # Lokale Optionen und Plus-Schalter überblicken.
+  $ dig -h
+  # Antwortcodes, DNSSEC und Transportdetails nachschlagen.
+  $ man dig
+
+QUELLEN:
+https://manpages.debian.org/trixie/bind9-dnsutils/dig.1.en.html
+Geprüft: 2026-10-23

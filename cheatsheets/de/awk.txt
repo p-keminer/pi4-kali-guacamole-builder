@@ -1,0 +1,203 @@
+TOOL: awk – Textfelder auswählen, filtern und zusammenrechnen
+KATEGORIE: Linux und Text
+
+ZWECK:
+Texttabellen zeilenweise lesen, Felder auswählen, Datensätze filtern und Werte
+zusammenfassen. awk eignet sich besonders für Log- und Spaltendaten.
+Das Blatt erklärt ein vollständiges kleines Laborbeispiel und führt bis zu
+Gruppensummen, Tabellenverknüpfungen und vorhersehbarer Ausgabeformatierung.
+
+VORAUSSETZUNGEN:
+Ein awk für portable Grundbeispiele; GNU gawk für ausdrücklich benannte
+GNU-Optionen. Unter Kali kann das Kommando awk eine andere Umsetzung auswählen.
+Eigene Dateien unter ~/lab/awk. Die Tabelle verwendet einfache Semikolonfelder,
+keine allgemeinen CSV-Quotierungsregeln.
+
+GRUNDLAGEN:
+Grundform:
+  awk OPTIONEN 'MUSTER { AKTION }' DATEI...
+
+awk liest Datensätze, normalerweise Zeilen. Jeder Datensatz wird in Felder geteilt.
+Standardtrenner ist eine Folge von Leerraumzeichen; führender/trailing Leerraum
+wird dabei nicht als leeres zusätzliches Feld behandelt.
+-F ';' benutzt dagegen Semikolon als Feldtrenner.
+
+  $0  die ganze Eingabezeile
+  $1  erstes Feld, $2 zweites Feld und so weiter
+  NF  Anzahl der Felder in der aktuellen Zeile
+  NR  Gesamtzahl bisher gelesener Datensätze
+  FNR Zeilenzahl in der aktuellen Datei
+
+Muster ohne Aktion drucken passende Datensätze. Aktion ohne Muster gilt für alle.
+BEGIN läuft einmal vor dem Lesen, END einmal danach.
+Eine Bedingung wie NR > 1 überspringt die erste Kopfzeile.
+Das awk-Programm einfach quotieren, sonst interpretiert die Shell seine
+Dollarzeichen. -v übergibt einen Wert, ohne Shelltext in das Programm einzubauen.
+
+PLATZHALTER:
+~/lab/awk/verbrauch.txt:
+  team;anzahl;preis
+  blau;2;4.50
+  rot;3;2.00
+  blau;1;4.50
+
+Die dritte Spalte enthält Dezimalzahlen mit Punkt. LC_ALL=C sorgt in Beispielen
+für einen dazu passenden, reproduzierbaren Zahlenkontext.
+OFS ist der Ausgabefeldtrenner für print mit mehreren Argumenten.
+
+SCHNELLSTART:
+# Eigenen Tabellenordner anlegen
+  $ mkdir -p "$HOME/lab/awk"
+
+# Kleine semikolongetrennte Tabelle erstellen
+  $ printf '%s\n' 'team;anzahl;preis' 'blau;2;4.50' 'rot;3;2.00' 'blau;1;4.50' > "$HOME/lab/awk/verbrauch.txt"
+
+# Kopf und Daten zunächst unverändert lesen
+  $ awk '{print NR, $0}' "$HOME/lab/awk/verbrauch.txt"
+
+# Nur die erste Spalte der Datenzeilen auswählen
+  $ awk -F ';' 'NR > 1 {print $1}' "$HOME/lab/awk/verbrauch.txt"
+
+BEISPIELE:
+# Erste und dritte Spalte mit eigenem Ausgabetrenner anzeigen
+  $ awk -F ';' 'BEGIN {OFS=" | "} NR > 1 {print $1, $3}' "$HOME/lab/awk/verbrauch.txt"
+
+# Nur rote Datensätze auswählen
+  $ awk -F ';' 'NR > 1 && $1 == "rot"' "$HOME/lab/awk/verbrauch.txt"
+
+# Numerischen Grenzwert sicher als Variable übergeben
+  $ awk -F ';' -v minimum=2 'NR > 1 && $2 >= minimum' "$HOME/lab/awk/verbrauch.txt"
+
+# Stückzahlen summieren
+  $ LC_ALL=C awk -F ';' 'NR > 1 {sum += $2} END {print sum}' "$HOME/lab/awk/verbrauch.txt"
+
+# Gesamtpreis aus Menge mal Preis berechnen
+  $ LC_ALL=C awk -F ';' 'NR > 1 {sum += $2*$3} END {printf "%.2f\n", sum}' "$HOME/lab/awk/verbrauch.txt"
+
+# Datensätze mit abweichender Feldanzahl anzeigen
+  $ awk -F ';' 'NF != 3 {print "Zeile", NR, "Felder", NF, $0}' "$HOME/lab/awk/verbrauch.txt"
+
+# Zeichenkettenmuster nur in einer Spalte prüfen
+  $ awk -F ';' 'NR > 1 && $1 ~ /^bl/ {print $0}' "$HOME/lab/awk/verbrauch.txt"
+
+# Ausgabe mit fester Dezimaldarstellung pro Datenzeile erzeugen
+  $ LC_ALL=C awk -F ';' 'NR > 1 {printf "%s: %d x %.2f\n", $1, $2, $3}' "$HOME/lab/awk/verbrauch.txt"
+
+FORTGESCHRITTEN:
+Assoziative Arrays benutzen Textschlüssel. Damit sind Gruppensummen ohne
+vorheriges Sortieren möglich. Die Iterationsreihenfolge ist nicht portabel;
+für eine geordnete Ausgabe danach ausdrücklich sortieren.
+
+# Stückzahlen nach Team gruppieren und die Ausgabe sortieren
+  $ awk -F ';' 'NR > 1 {s[$1]+=$2} END {for (t in s) print t, s[t]}' "$HOME/lab/awk/verbrauch.txt" | sort
+
+# Gleiche Teamnamen in Reihenfolge des ersten Auftretens ausgeben
+  $ awk -F ';' 'NR > 1 && !gesehen[$1]++ {print $1}' "$HOME/lab/awk/verbrauch.txt"
+
+# Durchschnitt nur bei vorhandenen Daten berechnen
+  $ LC_ALL=C awk -F ';' 'NR > 1 {s+=$2; n++} END {if(n) print s/n; else print "keine Daten"}' "$HOME/lab/awk/verbrauch.txt"
+
+Zwei Dateien lassen sich über einen Schlüssel zusammenführen.
+Der verbreitete Ausdruck NR==FNR erkennt die erste Datei, solange sie nicht leer
+ist. Bei möglicherweise leerer erster Datei lieber FILENAME gezielt vergleichen.
+Hier ist die erste Zuordnung ausdrücklich vorhanden.
+
+# Eine eigene Teamzuordnung erstellen
+  $ printf '%s\n' 'blau;B' 'rot;R' > "$HOME/lab/awk/teams.txt"
+
+# Teamkürzel der ersten Datei an Datenzeilen der zweiten anhängen
+  $ awk -F ';' 'BEGIN {OFS=";"} NR==FNR {code[$1]=$2; next} FNR>1 {print $0, code[$1]}' "$HOME/lab/awk/teams.txt" "$HOME/lab/awk/verbrauch.txt"
+
+next beendet die Verarbeitung des aktuellen Datensatzes und liest den nächsten.
+Ein fehlender Arrayschlüssel ergibt oft einen leeren Wert: Vollständigkeit
+nicht mit erfolgreichem Programmende verwechseln.
+
+OPTIONEN:
+Kommandozeile:
+  -F TRENNER setzt FS, den Eingabefeldtrenner. Er kann ein Regex sein.
+  -v NAME=WERT setzt eine Variable schon vor BEGIN; für externe Werte verwenden.
+  -f DATEI liest ein eigenes awk-Programm; mehrere -f sind möglich.
+  Ein einzelnes - als Eingabename liest stdin.
+
+GNU gawk:
+  --lint meldet fragwürdige Konstrukte oder Portabilitätsprobleme.
+  --posix begrenzt GNU-Erweiterungen; nicht gleichbedeutend mit Datenvalidierung.
+  --version zeigt die konkrete Umsetzung.
+
+Sprachbausteine:
+  print a,b setzt OFS zwischen die Werte und ORS ans Ende.
+  printf braucht eigene Formatzeichen und einen expliziten Zeilenumbruch.
+  BEGIN/END dienen Initialisierung und Abschluss, next überspringt den Rest
+  der aktuellen Zeile, exit beendet die Verarbeitung frühzeitig.
+  == vergleicht, = weist zu; eine Verwechslung verändert die Auswahl.
+  ~ prüft eine Regex, !~ deren Nichtpassen.
+  Numerische Umwandlung ist nicht automatisch ein Nachweis gültiger Zahlenfelder.
+
+AUSGABEN LESEN:
+Die Stückzahlsumme ist bei den Übungsdaten:
+  6
+
+Die berechnete Kostensumme ist:
+  19.50
+
+Die Teamgruppierung ergibt nach sort:
+  blau 3
+  rot 3
+
+Das Beispiel mit NF meldet bei korrekten Daten nichts.
+Eine leere Ausgabe bedeutet dann nur "kein abweichender Datensatz gefunden".
+NR zählt alle Eingabezeilen einschließlich Kopf und Leerzeilen.
+Ein fehlendes Feld kann leer wirken und in Zahlenkontexten zu 0 werden.
+Deshalb Datenform und Wertebereich prüfen, bevor Summen fachlich bewertet werden.
+
+FEHLERDIAGNOSE:
+Alle Werte stehen in $1:
+  Falscher Trenner. Bei der Übung -F ';' setzen, bei Tabs -F '\t'.
+
+Shell meldet Fehler, bevor awk startet:
+  Programm war nicht einfach quotiert oder ein Quote wurde vorzeitig geschlossen.
+  Externe Werte über -v statt Textverkettung einsetzen.
+
+Kopfzeile geht als 0 in die Rechnung ein:
+  NR>1 oder eine gezielte Feldprüfung fehlt.
+
+Falsche Summen bei Kommazahlen:
+  Format und Locale stimmen nicht. Quelldaten bewusst normalisieren; Komma kann
+  zugleich ein Feldtrenner sein und darf nicht pauschal ersetzt werden.
+
+Ausgabe hat keine Zeilenumbrüche:
+  printf fügt sie nicht von selbst hinzu. \n im Format ergänzen.
+
+Join verliert Daten:
+  Schlüssel fehlen, haben Leerzeichen oder unterschiedliche Schreibweisen.
+  Anzahl der Datensätze und nicht zugeordnete Schlüssel gesondert protokollieren.
+
+ARBEITSABLAUF:
+1. Kopfzeile, tatsächlichen Trenner und Anzahl der Felder ansehen.
+2. Mit print NR,$0 eine unveränderte Positionsansicht erzeugen.
+3. Feldanzahl und notwendige Schlüssel prüfen.
+4. Zunächst nur eine Spalte auswählen, dann Filter ergänzen.
+5. Zahlenkontext und Locale festlegen.
+6. Eine kleine von Hand nachrechenbare Teilsumme vergleichen.
+7. Erst danach Gruppierung oder Verknüpfung über mehrere Dateien durchführen.
+8. Ausgabe ausdrücklich formatieren und bei Bedarf sortieren.
+9. Nicht zugeordnete oder ungültige Datensätze sichtbar behalten, statt sie
+   still in einen leeren Text oder eine Null umwandeln zu lassen.
+
+GRENZEN:
+-F ',' oder -F ';' implementiert keinen CSV-Parser mit Quotes und Zeilenumbrüchen.
+Fließkommarechnung ist keine beliebig genaue Dezimalbuchhaltung.
+Bei großen Zuordnungstabellen belegen Arrays Arbeitsspeicher.
+GNU-Funktionen wie asorti sind nicht automatisch in jedem awk verfügbar.
+
+HILFE:
+# Hilfe der GNU-Umsetzung lesen
+  $ gawk --help
+
+# Die installierte awk-Manpage auf Umsetzung und Optionen prüfen
+  $ man awk
+
+QUELLEN:
+https://www.gnu.org/software/gawk/manual/html_node/Print.html
+https://www.gnu.org/software/gawk/manual/html_node/Options.html
+Geprüft: 2026-10-23

@@ -1,0 +1,155 @@
+TOOL: arp-scan – Eigene IPv4-Nachbarn im lokalen Ethernet inventarisieren
+KATEGORIE: Netzwerk
+
+ZWECK:
+IP-/MAC-Zuordnungen im eigenen Layer-2-Segment durch gezielte ARP-Anfragen prüfen.
+Einzelziel, kleine Liste und eigener Netzbereich sind verschiedene Umfänge und
+werden vor dem aktiven Lauf bewusst ausgewählt.
+
+VORAUSSETZUNGEN:
+arp-scan mit Raw-Paketberechtigung, meist sudo. Eigene passende Ethernet- oder
+WLAN-Clientschnittstelle und ein vollständig freigegebenes lokales Segment.
+Keine Aussage über geroutete fremde Netze oder IPv6-Nachbarschaft erwarten.
+
+GRUNDLAGEN:
+ARP fragt im lokalen IPv4-Netz nach der Linkadresse einer IP.
+Router leiten ARP-Broadcasts nicht wie normale IP-Pakete in andere Segmente weiter.
+Für ein entferntes Ziel löst der eigene Rechner meist die Gatewayadresse auf.
+
+Eine Antwort liefert die beobachtete IP-/MAC-Zuordnung.
+Sie ist kein kryptografischer Identitätsnachweis. Proxy ARP und mehrere Interfaces
+können Zuordnungen anders aussehen lassen als eine einfache Geräteliste vermuten lässt.
+
+Herstellertexte stammen aus einer lokalen MAC-Präfixdatenbank.
+Randomisierte oder lokal administrierte MACs passen nicht zuverlässig zu einem
+Hersteller.
+Kein Name aus der OUI-Liste beweist den Betreiber des Geräts.
+
+--localnet leitet den Bereich aus der gewählten eigenen Interfacekonfiguration ab.
+Eine falsche Netzmaske kann den Umfang stark vergrößern. Explizite Ziele sind für
+einen ersten Vergleich eindeutiger.
+
+PLATZHALTER:
+eth_lab ist die eigene Laborschnittstelle im isolierten Netz 192.0.2.0/24.
+192.0.2.10 ist ein eigener Nachbar, lab-targets.txt eine kontrollierte eigene IP-Liste.
+lab-arp.txt ist eine neue lokale Ergebnisdatei.
+
+SCHNELLSTART:
+  # Eigene Interfaceadresse und Präfix vor dem Scan kontrollieren.
+  $ ip -4 address show dev eth_lab
+  # Genau einen Versuch an den ausdrücklich gewählten eigenen Nachbarn senden.
+  $ sudo arp-scan --interface=eth_lab --retry=1 192.0.2.10
+
+BEISPIELE:
+1. Namen aus der Zielinterpretation herausnehmen.
+  # Nur numerische Zieladressen für den Einzeltest verlangen.
+  $ sudo arp-scan --interface=eth_lab --numeric --retry=1 192.0.2.10
+So führt ein Tippfehler nicht zunächst zu einer unerwarteten DNS-Auflösung.
+Ein korrektes numerisches Ziel muss dennoch im richtigen Segment liegen.
+
+2. Eine kleine eigene Liste statt eines ganzen Netzes verwenden.
+  # Vorbereitete eigene Zielliste ansehen.
+  $ cat lab-targets.txt
+  # Genau diese kontrollierte Liste mit einem Versuch pro Ziel abfragen.
+  $ sudo arp-scan --interface=eth_lab --retry=1 --file=lab-targets.txt
+Eine Zeile kann je nach Syntax auch Bereiche enthalten.
+Den tatsächlichen Zielumfang vorab prüfen, nicht nur die Anzahl Textzeilen.
+
+3. Ein vollständig eigenes Netz ausdrücklich untersuchen.
+  # Nur den zuvor freigegebenen isolierten /24-Bereich mit moderatem Abstand prüfen.
+  $ sudo arp-scan --interface=eth_lab --retry=1 --interval=20 192.0.2.0/24
+Ein /24 umfasst wesentlich mehr Ziele als eine einzelne Adresse.
+Antworten und fehlende Antworten nur für diesen Zeitraum interpretieren.
+
+4. Eine schlichte Textausgabe für den Vergleich erzeugen.
+  # Kopf-/Fußzeilen weglassen und Ergebnis lokal sichern.
+  $ sudo arp-scan --interface=eth_lab --retry=1 --plain \
+    192.0.2.10 > lab-arp.txt
+Einheiten und Spalten aus der lokalen Fassung prüfen, bevor daraus ein Parser entsteht.
+Eine leere Datei allein beschreibt nicht die Ursache fehlender Antworten.
+
+FORTGESCHRITTEN:
+Vom lokalen Interface abgeleiteten Umfang bewusst verwenden.
+  # Erst nach Kontrolle des eigenen Präfixes das lokale Labnetz auswählen.
+  $ sudo arp-scan --interface=eth_lab --retry=1 --localnet
+Das ersetzt keine Scopeentscheidung. Bei mehreren Interfaces nie automatisch die
+erste gefundene Schnittstelle als das richtige Labor annehmen.
+
+Wartezeit und Versuche getrennt setzen.
+  # Eine Sekunde Anfangsantwortfrist mit zwei Gesamtversuchen je Ziel wählen.
+  $ sudo arp-scan --interface=eth_lab --timeout=1000 --retry=2 192.0.2.10
+--retry bezeichnet hier Gesamtversuche pro Host. Nicht mit fping-Reihenfolgen
+oder anderen Programmen gleichsetzen, die zusätzliche Wiederholungen zählen.
+
+Antworten mit der Kernel-Nachbartabelle vergleichen.
+  # Bereits gelernte Zuordnungen derselben Schnittstelle lesen.
+  $ ip neigh show dev eth_lab
+arp-scan-Antwort und Kernelcache können zu unterschiedlichen Zeitpunkten entstanden
+sein.
+Eine Abweichung erst anhand eigener Gerätekonfiguration und Zeitbezug prüfen.
+
+Für einen konkreten Konflikt Rohpakete erfassen.
+  # Während eines eigenen Einzeltests nur passende ARP-Pakete beobachten.
+  $ sudo timeout 10s tcpdump -nn -i eth_lab 'arp and host 192.0.2.10'
+Mehrere MAC-Antworten können einen Adresskonflikt oder Proxy ARP erklären.
+Nicht unmittelbar eine fremde MAC als bösartig deklarieren.
+
+OPTIONEN:
+--interface=NAME: eigene Ausgangsschnittstelle festlegen.
+--retry=N: Gesamtzahl der Sendeversuche pro Ziel.
+--timeout=MS: anfängliche Antwortwartezeit in Millisekunden.
+--interval=MS: Abstand zwischen gesendeten ARP-Paketen.
+--numeric: Ziele nur numerisch akzeptieren.
+--file=DATEI: kontrollierte eigene Liste einlesen.
+--localnet: Bereich aus Interfaceadresse und Netzmaske ableiten.
+--plain: Kopf-/Fußzeilen weglassen, keine Anonymisierung.
+
+AUSGABEN LESEN:
+Illustrativ, keine tatsächliche ARP-Erfassung:
+  192.0.2.10 02:00:00:00:00:10 (Unknown)
+Das ist eine beobachtete Zuordnung. Unknown kann an lokaler/randomisierter MAC
+oder fehlender Datenbank liegen, nicht an einem unbekannten Angreifer.
+
+DUP-Markierungen beziehungsweise mehrere Antworten können mehrfach antwortende
+Geräte oder doppelte Beobachtungen kennzeichnen.
+Die Zahl antwortender Hosts ist nicht die Zahl sicher identifizierter physischer Geräte.
+
+FEHLERDIAGNOSE:
+Keine Antworten: richtiges Segment, Interface, VLAN und tatsächlichen Link prüfen.
+Ein geroutetes Ziel ist für ARP ungeeignet.
+
+Permission denied: Raw-Paketberechtigung fehlt.
+Nicht Hardwareadresse oder Absender manipulieren, um das Problem zu verdecken.
+
+Hersteller fehlt: lokale Datenbank oder nicht eindeutiges Präfix.
+Keine automatische Aktualisierung oder fremden Download für einen Einzelbefund nötig.
+
+Viele unerwartete Ziele: Präfix und --localnet-Auswahl kontrollieren.
+Lauf abbrechen und eigenen Umfang korrigieren.
+
+Verschiedene MACs für dieselbe IP: eigene Adressvergabe, Proxy ARP und Zeitbezug prüfen.
+Eine weitere eigene begrenzte Probe plus Mitschnitt kann den Sachverhalt klären.
+
+ARBEITSABLAUF:
+1. Eigenes Segment und Interfaceadresse/Präfix eindeutig bestimmen.
+2. Zuerst einen bekannten eigenen Nachbarn prüfen.
+3. Erst danach eine kontrollierte Liste oder eigenes vollständiges Segment wählen.
+4. IP, MAC, Beobachtungszeit und eventuelle Doppelantworten notieren.
+5. Mit eigener Geräteinventur und gegebenenfalls Kernelcache vergleichen.
+6. Fehlende Antwort nicht als universelle Abwesenheit oder ausgeschaltetes Gerät
+ausgeben.
+
+GRENZEN:
+Nur IPv4-ARP im lokalen Layer 2. IPv6 verwendet andere Nachbarschaftsmechanismen.
+Herstellertexte und MACs sind keine Identitätsgarantie.
+Kein Spoofing, Paketfluten oder fremder automatisch gewählter Netzbereich gehört dazu.
+
+HILFE:
+  # Zielsyntax, Rate und lokale Varianten der Ausgabe lesen.
+  $ arp-scan --help
+  # Einheiten und Wiederholungssemantik nachschlagen.
+  $ man arp-scan
+
+QUELLEN:
+https://www.kali.org/tools/arp-scan/
+Geprüft: 2026-10-23

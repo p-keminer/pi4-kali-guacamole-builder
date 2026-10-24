@@ -1,0 +1,148 @@
+TOOL: Volatility 3 – Ein Speicherabbild schrittweise untersuchen
+KATEGORIE: Forensik und Dateien
+
+ZWECK:
+Volatility 3 rekonstruiert Betriebssystemstrukturen aus einem vorhandenen
+Speicherabbild: z.B. Prozesse, Elternbeziehungen, Module und Netzwerkzustände.
+Es erfasst den laufenden RAM nicht selbst. Eine Analyse braucht ein geeignetes
+Abbild sowie passende Symbole und Strukturinformationen.
+
+VORAUSSETZUNGEN:
+Python-Umgebung mit Volatility 3 und erforderlichen Abhängigkeiten. Hier steht
+python3 vol.py für den Start aus einem vorhandenen offiziellen Quellcheckout.
+Ein installiertes Paket kann einen anderen Wrapper bereitstellen.
+Speicherabbild und Ausgaben enthalten möglicherweise private Daten und gehören
+in einen eigenen Analyseordner. Nicht jedes Abbildformat oder OS ist unterstützt.
+
+GRUNDLAGEN:
+Aufbau: python3 vol.py [GLOBALE OPTIONEN] PLUGIN [PLUGINOPTIONEN]
+-f vor dem Plugin wählt die Eingabe. --pid hinter einem passenden Plugin gehört
+dagegen zu diesem Plugin. Hilfe beider Ebenen getrennt lesen.
+
+Volatility baut Speicherzugriffsebenen und übersetzt virtuelle Adressen anhand
+gefundener Strukturen. Symbole beschreiben die passenden Kernel-/Typstrukturen.
+Volatility-2-Profile und alte Befehlsnamen sind kein identischer Arbeitsweg.
+
+Windows-Symbole können bei Bedarf über Symbolserver bezogen und lokal gecacht
+werden. Eine Linux-Analyse braucht passende ISF-Symbole zum konkreten Kernel.
+Ein ähnlicher Versionsname reicht nicht automatisch. Fehlt ein Requirement,
+erst den konkreten Grund klären, statt irgendein Profil zu erzwingen.
+
+PLATZHALTER:
+lab-memory.raw ist ein eigenes vollständig gesichertes Speicherabbild.
+PID ist eine tatsächliche Prozessnummer aus diesem Abbild, nicht vom Analyse-PC.
+lab-vol/ ist ein eigener Ausgabeordner. Die Beispiele werden aus dem Checkout
+mit vol.py ausgeführt; Wrappername und aktuelle Pluginliste vorher prüfen.
+
+SCHNELLSTART:
+  # Speicherabbild eindeutig identifizieren
+  $ sha256sum lab-memory.raw > lab-memory.raw.sha256
+  # Tatsächlich verfügbare globale Optionen und Plugins lesen
+  $ python3 vol.py -h
+  # Ein Windows-Abbild zunächst mit grundlegenden Systeminformationen prüfen
+  $ python3 vol.py -f lab-memory.raw windows.info
+  # Anschließend die normale Prozessliste lesen
+  $ python3 vol.py -f lab-memory.raw windows.pslist
+Erst mit dem konkreten Windowsbefund weiterarbeiten, wenn Abbild, Architektur
+und Symbol-/Layeranforderungen plausibel sind. Ein Linuxabbild benötigt Linuxplugins.
+
+BEISPIELE:
+  # Eltern-Kind-Beziehungen derselben Windows-Prozesse ansehen
+  $ python3 vol.py -f lab-memory.raw windows.pstree
+  # Prozessobjekte über eine andere Suchmethode finden
+  $ python3 vol.py -f lab-memory.raw windows.psscan
+  # Eine tatsächliche Abbild-PID auf geladene Bibliotheken untersuchen
+  $ python3 vol.py -f lab-memory.raw windows.dlllist --pid "$PID"
+  # Die rekonstruierte Kommandozeile dieses Prozesses lesen
+  $ python3 vol.py -f lab-memory.raw windows.cmdline --pid "$PID"
+  # Unterstützte Windows-Netzwerkobjekte auswerten
+  $ python3 vol.py -f lab-memory.raw windows.netscan
+  # Hilfe zu einem Plugin und dessen Parametern getrennt öffnen
+  $ python3 vol.py -f lab-memory.raw windows.dlllist -h
+pslist folgt regulären Strukturen; psscan sucht nach Prozessobjekten im Speicher.
+Unterschiede können auf beendete/alte Objekte, Inkonsistenz oder Manipulation
+hindeuten. Sie allein beweisen noch keinen versteckten Schadprozess.
+
+FORTGESCHRITTEN:
+  # Prozessliste strukturiert als JSON sichern
+  $ python3 vol.py -r json -f lab-memory.raw windows.pslist > lab-pslist.json
+  # JSON-Struktur zunächst ansehen, bevor ein Filter fest eingebaut wird
+  $ jq '.[0]' lab-pslist.json
+  # Die Elternbaumdarstellung für spätere Gegenprüfung als Text sichern
+  $ python3 vol.py -f lab-memory.raw windows.pstree > lab-pstree.txt
+  # Bei tatsächlich passendem Linuxabbild und vorhandenen Symbolen Prozesse lesen
+  $ python3 vol.py -f lab-linux-memory.raw linux.pslist
+  # Nach der gesamten Untersuchung Eingabedigest erneut kontrollieren
+  $ sha256sum -c lab-memory.raw.sha256
+Renderer, Spaltennamen und Objektstruktur können sich ändern. Nicht die Ausgabe
+eines anderen Releases als feste universelle JSON-Spezifikation annehmen.
+Für tiefergehende Module/Artefakte zuerst die eigene Pluginliste prüfen; manche
+Plugins werden in neueren Versionen umbenannt oder in Unterpakete verschoben.
+
+OPTIONEN:
+  -f DATEI: Speicherabbild als Eingabe auswählen.
+  -r RENDERER: Darstellung, z.B. json; vor dem Plugin setzen.
+  -o ORDNER: Ausgabeordner für vom Plugin erzeugte Dateien; nicht automatisch
+    Ersatz für eine Shellumleitung des Tabellenberichts.
+  -s ORDNER: zusätzliche Symbolverzeichnisse, soweit in der Fassung angeboten.
+  -p ORDNER: zusätzliche Pluginverzeichnisse; nur eigene vertrauenswürdige Plugins.
+  -v: mehr Frameworkdiagnose, wiederholbar je nach CLI.
+  -h: globale oder nach dem Plugin dessen spezifische Hilfe.
+  --pid N: Prozessauswahl nur bei Plugins, die diese Option anbieten.
+  --dump: nur bei ausdrücklich unterstützenden Plugins; kann vertrauliche Daten schreiben.
+Ein Flag ist nicht bei jedem Plugin gültig. Auch ein erfolgreicher Tabellenlauf
+erzeugt nicht automatisch eine extrahierte Programmkopie oder einen vollständigen Dump.
+
+AUSGABEN LESEN:
+Illustratives Prozessschema:
+  PID   PPID   ImageFileName   CreateTime   ExitTime
+  420   100    lab.exe        ...          ...
+PID/PPID gelten für den erfassten Systemzustand. Zeitangaben sind rekonstruierte
+Felder und brauchen Zeitzonen-/Aufnahmekontext. Eine leere ExitTime kann zu einem
+laufenden Prozess passen, ist aber bei beschädigten Daten nicht allein beweiskräftig.
+
+Ein Objekt aus psscan kann bereits beendet sein. Eine Verbindung aus netscan ist
+ein rekonstruierter Netzwerkzustand, kein Beweis einer jetzt noch bestehenden
+Verbindung. Abgleich mit Prozess, Adresse, Zeit und anderen Quellen ist nötig.
+
+FEHLERDIAGNOSE:
+Unsatisfied requirement / fehlender Layer:
+  Dateipfad, Abbildart, unterstütztes OS und Vollständigkeit prüfen.
+Unsatisfied symbol_table_name:
+  Passende Symbole, Cache und zulässigen Symbolbezug prüfen; nicht falsches Profil erzwingen.
+Plugin unbekannt:
+  Lokale -h-Liste lesen; Volatility-2-Namen oder neue Pluginpfade nicht vermischen.
+Keine Ausgabe bei --pid:
+  PID aus genau diesem Abbild übernehmen und passende Pluginunterstützung prüfen.
+JSON lässt sich nicht lesen:
+  Normale Ausgabe und Fehlerkanal unterscheiden; Inhalt auf Fehlermeldung prüfen.
+Einzelnes Plugin scheitert, andere laufen:
+  Pluginanforderungen und OS-Unterstützung konkret lesen; kein globales Analyseversagen ableiten.
+Analyse dauert lange:
+  Abbildgröße, Symbolbezug, Cache und Pluginzugriffe betrachten. Eine feste kurze
+  globale Abbruchfrist würde gerade die eigentliche Analyse verhindern.
+
+ARBEITSABLAUF:
+1. Herkunft, Aufnahmemethode, Zeit, Größe und Hash des Abbilds dokumentieren.
+2. Frameworkversion und OS-/Symbolanforderungen klären.
+3. Systeminfos, pslist und pstree als Grundbild sichern.
+4. Mit psscan unabhängige Objektfunde ergänzen.
+5. Relevante reale PID wählen und Bibliotheken/Kommandozeile/Netzwerk gezielt korrelieren.
+6. Verdacht mit weiteren Artefakten bestätigen, keinen Namen allein bewerten.
+7. Berichte, Fehlversuche, Symboleinstellung und Eingabehash nachvollziehbar sichern.
+
+GRENZEN:
+Eine Speicheraufnahme ist ein zeitlicher Ausschnitt und kann inkonsistent sein.
+Fehlende Artefakte beweisen keine Abwesenheit einer Funktion oder Handlung.
+Volatility liefert Untersuchungsergebnisse, keinen automatischen vollständigen Vorfallsbericht.
+
+HILFE:
+  # Framework- und Pluginangebot der eigenen Installation lesen
+  $ python3 vol.py --help
+  # Konkrete Prozesslistenparameter nachschlagen
+  $ python3 vol.py windows.pslist -h
+QUELLEN:
+https://volatility3.readthedocs.io/en/latest/getting-started-windows-tutorial.html
+https://volatility3.readthedocs.io/en/latest/getting-started-linux-tutorial.html
+https://github.com/volatilityfoundation/volatility3
+Geprüft: 2026-10-23

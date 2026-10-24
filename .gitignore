@@ -9,6 +9,41 @@
 *.pfx
 *.crt
 
+# Interne Referenzen bleiben lokal.
+/docs/
+AGENTS*
+/DESIGN.md
+/deployment/remote/README.md
+/deployment/guacamole-ui/README.md
+
+# Alte Helferquelle nur für den bereits laufenden, eingefrorenen Baulauf.
+# Neue Prozesse verwenden pi4-desktop-help; die alte Datei bleibt unverändert lokal.
+/deployment/components/pi4-component-docs
+
+# Frühere Komponentenstände bleiben als lokale Test-/Rückfallbelege erhalten.
+# Die aktiven Quellarchive stehen in components.lock.json und gehören ins Git.
+# Separate Exportbelege sind redundant zu Archivmanifest und Lock.
+/components/*.json
+/components/*.sha256
+/components/anonymity-runtime-0.1.5.*
+/components/anonymity-runtime-0.1.6.*
+/components/auto-cli-0.1.3.*
+/components/hotspot-control-0.1.1.*
+/components/hotspot-control-0.1.2.*
+/components/hotspot-control-0.1.3.*
+/components/hotspot-control-0.1.4.*
+/components/share-control-0.1.8.*
+/components/share-control-0.1.9.*
+/components/share-control-0.1.10.*
+/components/share-control-0.1.11.*
+/components/share-control-0.1.12.*
+/components/ssh-control-0.1.4.*
+/components/tor-control-0.1.10.*
+/components/tor-control-0.1.11.*
+/components/wifi-control-0.1.3.*
+/components/wifi-control-0.1.4.*
+/components/wifi-control-0.1.5.*
+
 # Images werden nur lokal bezogen und gebaut, niemals verteilt.
 /images/
 /build/

@@ -1,0 +1,168 @@
+TOOL: gitleaks – Versehentlich gespeicherte Geheimnisse in eigenen Quellen finden
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+Eigene Dateien und lokale Git-Historie auf verdächtige Geheimnismuster prüfen.
+Die Beispiele kontaktieren keine Anbieter, um gefundene Werte auszuprobieren.
+
+VORAUSSETZUNGEN:
+Installiertes Gitleaks mit dir/git-Unterbefehlen; eigene Quellkopien.
+ausgabe/ besteht. Keine unbekannten Projektregeln ungeprüft übernehmen.
+
+GRUNDLAGEN:
+Gitleaks sucht Muster für versehentlich gespeicherte Geheimnisse.
+Es prüft eigene Dateien oder lokale Git-Patches.
+dir untersucht aktuellen Dateibestand; git untersucht ausgewählte Historie.
+Eine Datei kann heute sauber sein und trotzdem früher einen geheimen Wert enthalten.
+
+Ein Treffer besitzt Regelkennung, Ort und gegebenenfalls Commitbezug.
+Das ist ein Hinweis, kein Beweis gültiger Zugangsdaten.
+Das Werkzeug muss gefundene Werte nicht bei einem Anbieter ausprobieren.
+Ein allgemeiner Passwortparametername kann harmlosen Testcode markieren.
+
+--redact verdeckt Werte in bestimmten Ausgaben; Berichte trotzdem privat behandeln.
+Custom-Konfiguration kann die Standardregeln ersetzen oder gezielt erweitern.
+Eine eigene Regel ohne Default-Erweiterung prüft nur den eigenen Regelbestand.
+Exitcode und Befundinhalt müssen gemeinsam gelesen werden.
+Upstream bezeichnet das Projekt als feature-complete mit weiterer Sicherheitspflege.
+Verfügbare Paketversion und CLI-Unterbefehle vor Einsatz prüfen.
+
+PLATZHALTER:
+lab/code/: eigener Quellbaum; lab/repo/: eigenes lokales Git-Repository.
+lab/demo.env: ausschließlich synthetische Beispieldaten, keine echten Schlüssel.
+
+SCHNELLSTART:
+1. Eigenen kleinen Quellbaum mit synthetischen Daten verwenden.
+2. Dateiprüfung mit Redigierung starten.
+3. Fundorte fachlich lesen, ohne Werte extern zu testen.
+4. Lokale Git-Historie als eigenen zweiten Umfang prüfen.
+5. Fehlalarme und echte versehentliche Daten getrennt behandeln.
+6. Bericht privat sichern und tatsächliche Geheimnisse an ihrer Quelle widerrufen.
+
+BEISPIELE:
+# Aktuelle Dateien mit verdeckten Fundwerten prüfen.
+  $ gitleaks dir --redact lab/code
+
+# Lokale Git-Historie ohne Netzwerkzugriff durchsuchen.
+  $ gitleaks git --redact lab/repo
+
+# Eine eigene synthetische Beispieldatei über Standardeingabe prüfen.
+  $ gitleaks stdin --redact < lab/demo.env
+
+# Bericht der Dateiprüfung als JSON sichern.
+  $ gitleaks dir --redact -f json -r ausgabe/leaks.json lab/code
+
+# Version des Werkzeugs feststellen.
+  $ gitleaks version
+
+FORTGESCHRITTEN:
+Eigene ungefährliche Übungsregel:
+lab/gitleaks-lab.toml kann einen erfundenen Tokenmarker beschreiben.
+Diese Regel prüft absichtlich keine echten Anbieterformate.
+
+  title = "Eigene Laborregel"
+  [[rules]]
+  id = "labor-marker"
+  description = "Synthetischer Testwert"
+  regex = '''LABKEY_[A-Z0-9]{8}'''
+
+Eine Positivdatei enthält LABKEY_ABCDEFGH.
+Eine Negativdatei enthält nur normalen Beispieltext.
+Ohne Default-Erweiterung darf dieser Labortest nicht als Gesamtaudit gelten.
+
+# Synthetische Beispieldatei nur mit der eigenen Laborregel prüfen.
+  $ gitleaks dir -c lab/gitleaks-lab.toml --redact lab/code
+
+Historienumfang:
+git liest lokale Patches statt automatisch Remotes abzufragen.
+--log-opts kann einen ausdrücklich gewählten lokalen Commitbereich begrenzen.
+Ein enger Bereich deckt keine übrige Historie ab.
+Der vollständige eigene Historienbestand und ein Diffcheck sind verschiedene Prüfungen.
+
+Baseline:
+--baseline-path kann bekannte Fundstellen beim Vergleich ausnehmen.
+Das bedeutet nicht, dass diese behoben sind.
+Baseline nur mit erklärter Begründung und kontrolliertem alten Bericht verwenden.
+
+# Nur gegenüber einer eigenen erklärten Baseline neue Hinweise berichten.
+  $ gitleaks git --redact --baseline-path lab/baseline.json \
+    -f json -r ausgabe/neue-hinweise.json lab/repo
+
+Abhilfe:
+Ein real versehentlich versionierter Schlüssel muss zuerst widerrufen/ersetzt werden.
+Löschen in der aktuellen Datei macht alte Commits oder bereits geteilte Kopien nicht
+leer.
+Keine Historienumschreibung als beiläufige Folge dieses Blatts ausführen.
+Ausnahmen eng am konkreten synthetischen Testfall halten, nicht ganze Verzeichnisse
+ohne Prüfung dauerhaft von jedem Audit ausschließen.
+
+OPTIONEN:
+--redact           Fundwerte in Logs und Ausgabe verdecken.
+-f FORMAT          Berichtformat auswählen, beispielsweise json oder sarif.
+-r DATEI           Bericht an den gewählten Pfad schreiben.
+-c DATEI           Eigene überprüfte Konfiguration laden.
+--timeout N        Laufzeit in Sekunden begrenzen.
+--no-color         Ausgabe ohne Farbcodes erzeugen.
+--max-target-megabytes N  Große Dateien gezielt überspringen.
+
+AUSGABEN LESEN:
+Illustrative eigene Zuordnung:
+  RuleID: labor-marker
+  File: lab/code/demo.txt
+  Line: 1
+Das zeigt den synthetischen Marker am angegebenen Ort.
+Ein Git-Fund kann zusätzlich Commit und Autor enthalten.
+Diese personenbezogenen Metadaten gehören nicht automatisch in öffentliche Berichte.
+Exit 1 kann Fund oder Fehler bedeuten; Fehlermeldungen mitlesen.
+Ein Größenlimit kann Dateien überspringen und Abdeckung verkürzen.
+Ein redigierter Wert ist nicht automatisch auch in jeder Exportform entfernt.
+
+FEHLERDIAGNOSE:
+Unknown command detect:
+Neuere Bedienung nutzt dir/git/stdin.
+Lokale Version und zugehörige Hilfe vergleichen.
+
+Eigenes Muster wird nicht gefunden:
+Custom-Konfiguration, Dateipfad und Regex prüfen.
+Positiv- und Negativdatei getrennt testen.
+
+Zu viele Fehlalarme:
+Fachlichen Kontext und Regelkennung prüfen.
+Nicht sämtliche Entropie-/Providerregeln pauschal ausschalten.
+
+Historischer Fund trotz bereinigter Datei:
+git prüft alte Patches; das ist erwartbar.
+Aktuellen Zustand und historischen Zustand getrennt dokumentieren.
+
+Exit 1 ohne verständlichen Treffer:
+Fehlerkanal und Zugriffs-/Parseprobleme lesen.
+Nicht jeden Exit 1 als bestätigten Leak klassifizieren.
+
+Keine neuen Baselinefunde:
+Das sagt nichts über ungelöste alte Baselinewerte.
+Ausgenommene Funde gesondert nachhalten.
+
+ARBEITSABLAUF:
+1. Dateibestand, Historie oder Diffumfang ausdrücklich wählen.
+2. Tool- und Regelversion dokumentieren.
+3. Kleine synthetische Kontrollen für eigene Regeln verwenden.
+4. Funde redigiert und privat erfassen.
+5. Jeden Kontext fachlich beurteilen.
+6. Tatsächlich gültige versehentliche Zugänge an der Quelle ersetzen.
+7. Alte Historien-/Kopienbezüge gesondert behandeln.
+8. Korrektur mit demselben Umfang erneut prüfen.
+9. Ausnahmen und übersprungene Bereiche im Bericht benennen.
+
+GRENZEN:
+Treffer können falsch positiv sein; ein leerer Bericht beweist keine
+Geheimnisfreiheit. Exit 1 kann Treffer oder Fehler bedeuten: Meldungen mitlesen.
+Berichte trotz Redigierung privat behandeln. Upstream kündigt nur noch
+Sicherheitspflege an; Funktions- und Paketstand vor Verwendung prüfen.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ gitleaks dir --help
+
+QUELLEN:
+https://raw.githubusercontent.com/gitleaks/gitleaks/master/README.md
+Geprüft: 2026-10-23

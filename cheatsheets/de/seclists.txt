@@ -1,0 +1,163 @@
+TOOL: seclists – Lokale Testlisten gezielt ansehen und eingrenzen
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+Die vorhandene Sammlung als Datenquelle für eigene Labortests kennenlernen.
+SecLists ist eine Dateisammlung, kein eigenständiger Netzwerkscanner.
+
+VORAUSSETZUNGEN:
+Bereits vorhandenes SecLists-Paket und normale Unix-Dateiwerkzeuge.
+Nicht voraussetzen, dass die Sammlung in jedem Kali-Image installiert ist.
+
+GRUNDLAGEN:
+SecLists ist ein Datenbestand für unterschiedliche Testarten.
+Discovery enthält unter anderem Namen für Ressourceninventur.
+Andere Bereiche sind für Passwörter, Muster oder weitergehende Testfälle gedacht.
+Ein installiertes Verzeichnis ist keine Freigabe, jede enthaltene Liste zu verwenden.
+
+Eine Wortliste ist eine Zeile pro Kandidat, soweit das konsumierende Tool dies erwartet.
+Kommentare, Leerzeilen, Endungen und Sonderzeichen sind werkzeugabhängig.
+Ein Programm kann # als Kommentar ignorieren, ein anderes als echten Pfad testen.
+Ein kurzer Dateiname common.txt sagt nichts über eine kleine Anzahl Requests aus.
+Auch vermeintlich kleine Standardlisten können mehrere tausend Zeilen besitzen.
+
+Die Gesamtlast hängt nicht nur von Listenlänge ab.
+Rekursion, mehrere Endungen, zusätzliche Kalibrierung und mehrere Ziele multiplizieren.
+Die Liste muss zur konkreten Frage und zum eigenen Labor passen.
+Für erste Übungen eine winzige selbst erstellte Auswahl statt des Gesamtbestands nutzen.
+Quelle und unveränderte Originalfassung für Reproduzierbarkeit erhalten.
+
+PLATZHALTER:
+/usr/share/seclists: üblicher Datenpfad des Kali-Pakets.
+Discovery/Web-Content/common.txt: vorhandene Pfadliste, sofern im Paket vorhanden.
+
+SCHNELLSTART:
+1. Tatsächlich vorhandenen Paketpfad und Version feststellen.
+2. Nur die für die Aufgabe passende Discovery-Untergruppe ansehen.
+3. Größe und erste Zeilen vor einer Verwendung lesen.
+4. Eigene kleine Auswahl mit klar erwarteten Laborpfaden anlegen.
+5. Wortliste lokal auf Leerzeilen, Dubletten und besondere Zeichen prüfen.
+6. Den eigentlichen Zieltest erst mit getrenntem Werkzeug bewusst auswählen.
+
+BEISPIELE:
+# Datenpfad und Sammlungskategorien über den Paketstarter anzeigen.
+  $ seclists -h
+
+# Vorhandene Dateien im Web-Content-Bereich lesend auflisten.
+  $ find /usr/share/seclists/Discovery/Web-Content -maxdepth 1 -type f
+
+# Anzahl der Zeilen einer vorhandenen Pfadliste bestimmen.
+  $ wc -l /usr/share/seclists/Discovery/Web-Content/common.txt
+
+# Die ersten zwanzig Einträge vor einer Laborverwendung ansehen.
+  $ head -n 20 /usr/share/seclists/Discovery/Web-Content/common.txt
+
+# Paketbeschreibung und lokale Lizenzhinweise lesen.
+  $ less /usr/share/doc/seclists/copyright
+
+FORTGESCHRITTEN:
+Bestand sichten:
+find listet vorhandene Dateien, ohne ihren Inhalt als Befehle auszuführen.
+Bei Unterverzeichnissen die Suchgrenze ausdrücklich wählen.
+Namensähnlichkeit zwischen Dateien bedeutet nicht denselben Datenbestand.
+
+# Vorhandene Discovery-Dateien innerhalb einer übersichtlichen Tiefe auflisten.
+  $ find /usr/share/seclists/Discovery -maxdepth 2 -type f
+
+Eigene Auswahl:
+Eine Arbeitskopie statt der systemweiten Paketdatei verändern.
+Nur gewünschte harmlose Pfadnamen übernehmen und fachlich ansehen.
+head ist eine technische Begrenzung, keine Garantie geeigneter Inhalte.
+
+# Kleine Arbeitskopie für die anschließende manuelle Sichtung erstellen.
+  $ head -n 20 /usr/share/seclists/Discovery/Web-Content/common.txt \
+    > lab/auswahl-roh.txt
+
+# Eigene kleine Liste lokal deduplizieren.
+  $ sort -u lab/auswahl-roh.txt > lab/auswahl.txt
+
+# Zeilenanzahl des tatsächlich eingesetzten Bestands prüfen.
+  $ wc -l lab/auswahl.txt
+
+Ein sortierter Bestand ist nicht mehr dieselbe Reihenfolge wie die Originalquelle.
+Für orderabhängige Tests muss diese Änderung dokumentiert sein.
+Ein leerer Eintrag kann eine Anfrage an die Grund-URL verursachen.
+Zeilen mit Schrägstrichen können schon Unterpfade enthalten.
+Endungen nicht zusätzlich anhängen, wenn die Liste vollständige Dateinamen besitzt.
+
+Verwendung:
+Die genaue Flagsyntax gehört zum jeweiligen Konsumenten, etwa ffuf oder dirsearch.
+Keine pauschale Annahme, dass alle Tools Platzhalter und Kommentare gleich behandeln.
+Listenhash und ausgewählte Datei zum Laborbericht schreiben.
+Rekursion und Zielmenge zusätzlich dokumentieren.
+Lizenzen und eventuell besondere Hinweise einzelner Datenquellen vor Weitergabe lesen.
+
+OPTIONEN:
+seclists -h     Paketstarter zeigt Pfad und Kategorien; keine Scanflags.
+find -maxdepth  Suchverzeichnistiefe der Dateiauflistung begrenzen.
+find -type f    Nur reguläre Dateien anzeigen.
+wc -l          Zeilen zählen; ein leeres Ende ist kein zusätzlicher Eintrag.
+head -n N      Nur die ersten N Zeilen lesen.
+
+AUSGABEN LESEN:
+Illustrative eigene Sichtung:
+  hilfe
+  kontakt
+  docs
+Das sind bloße Kandidaten, noch keine existierenden Ressourcen.
+wc -l beschreibt Zeilenenden, nicht zwingend semantisch eindeutige Namen.
+sort -u entfernt identische Zeilen, aber keine ähnlichen URL-Varianten.
+Ein großer Bestand kann aus vielen für die eigene Aufgabe unpassenden Namen bestehen.
+Paketversion und Pfad erklären Herkunft, nicht automatisch Eignung.
+Die drei Beispielzeilen sind selbst erstellt.
+
+FEHLERDIAGNOSE:
+Pfad fehlt:
+Paket ist möglicherweise nicht installiert oder der Bestand liegt anders.
+Nicht voraussetzen, dass jedes Kali-Image die Sammlung enthält.
+
+Datei geändert zwischen Läufen:
+Paketupdate oder eigene Arbeitskopie kann den Inhalt verändert haben.
+Originalhash und eingesetzte Kopie unterscheiden.
+
+Mehr Requests als Zeilen:
+Konsument kann Endungen, Kalibrierung, Rekursion oder mehrere Ziele ergänzen.
+Den vollständigen Testaufruf statt nur die Liste bewerten.
+
+Seltsame #-/Leerpfade:
+Kommentar- und Leerzeilenregeln des Konsumenten prüfen.
+Keine universelle Listenparserlogik annehmen.
+
+Arbeitsdatei leer:
+Nicht dieselbe Datei als Eingabe und Ausgabe mit Shellumleitung verwenden.
+Eigenes Unterverzeichnis und getrennte Zieldatei wählen.
+
+Sicherheitssoftware meldet Bestand:
+Einige Kategorien enthalten typische Testzeichenfolgen.
+Keine globale Schutzdeaktivierung als Standardmaßnahme ableiten.
+
+ARBEITSABLAUF:
+1. Konkrete eigene Testfrage und erlaubte Datenkategorie festlegen.
+2. Lokalen Paketbestand und Herkunft ansehen.
+3. Kleine eigene Arbeitsauswahl erstellen.
+4. Inhalt, Dubletten, Leerzeilen und Endungen fachlich prüfen.
+5. Liste mit dem vorgesehenen Konsumentenmodell abgleichen.
+6. Zielzahl, Rekursion und Varianten zusätzlich begrenzen.
+7. Hash und tatsächlich verwendete Auswahl sichern.
+8. Ergebnis des späteren Tests von bloßen Kandidaten unterscheiden.
+9. Quellen-/Lizenzhinweise bei Weitergabe erhalten.
+
+GRENZEN:
+Pfade und Dateibestand sind paketversionsabhängig. Viele Listen sind groß
+oder für weitergehende Testarten gedacht. Für einfache Pfadtests besser
+eine kleine eigene Liste anlegen. Inhalte und Lizenzen vor Weiterverteilung
+prüfen; die bloße Paketinstallation ist keine Freigabe beliebiger Tests.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ seclists -h
+
+QUELLEN:
+https://www.kali.org/tools/seclists/
+https://github.com/danielmiessler/SecLists
+Geprüft: 2026-10-23

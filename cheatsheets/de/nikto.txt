@@ -1,0 +1,149 @@
+TOOL: nikto – Webserverinventar und Prüfmodule nachvollziehen
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+Bekannte Servermerkmale und auffällige Webkonfigurationen untersuchen.
+Ein Treffer ist ein Prüfhinweis und kein bestätigter Exploit.
+
+VORAUSSETZUNGEN:
+Installiertes Nikto mit vorhandenen Datenbanken. Webbeispiel nur im eigenen,
+isolierten Labor ausführen; ausgabe/ muss bereits existieren.
+
+GRUNDLAGEN:
+Nikto vergleicht Serverantworten mit einem lokalen Bestand bekannter Prüfideen.
+Es ist kein vollständiger Browser und führt die Geschäftslogik einer App nicht nach.
+Ein Test kann nach Datei, Header, Serverfunktion oder Konfigurationsmerkmal suchen.
+Plugins stellen Prüfgruppen bereit; Tuning wählt Arten der Prüfung.
+Die Datenbank enthält Signaturen und kann unabhängig vom Programmstand altern.
+
+Ein Banner ist eine Selbstauskunft der Gegenstelle und kann falsch oder verkürzt sein.
+Ein gefundener Pfad ist zunächst nur erreichbar; sein Inhalt muss geprüft werden.
+Soft-404 bedeutet, dass der Server auch für unbekannte Pfade Status 200 liefert.
+Dann können zahlreiche vermeintliche Treffer denselben Fehlerinhalt beschreiben.
+
+Grundsyntax: nikto -host URL plus ausdrücklich gewählte Prüf-/Ausgabeoptionen.
+Groß-/Kleinschreibung der dokumentierten Optionen beibehalten.
+Eine URL besteht aus Schema, Host, optionalem Port und gegebenenfalls Grundpfad.
+Der Laborserver sollte bekannte harmlose Endpunkte und eine klare Fehlerseite haben.
+
+PLATZHALTER:
+127.0.0.1:8080: eigener lokaler Labor-Webserver.
+ausgabe/nikto.txt: neuer Befundbericht.
+
+SCHNELLSTART:
+1. Programmversion und lokalen Datenbankzustand feststellen.
+2. -list-plugins lesen und für die erste Übung die Identifikationsklasse wählen.
+3. Einen bekannten gültigen und einen unbekannten Laborpfad im Browser vergleichen.
+4. Mit nur einem Laborziel und kurzer Höchstdauer beginnen.
+5. Jeden interessanten Befund anhand seiner URL und Antwort nachvollziehen.
+6. Ausgabe samt Programm-/Datenstand sichern.
+
+BEISPIELE:
+# Lokale Datenbanken auf formale Fehler prüfen, ohne Zielserver.
+  $ nikto -dbcheck -nocheck -ask no
+
+# Verfügbare Prüfmodule auflisten, ohne sie auszuführen.
+  $ nikto -list-plugins -nocheck -ask no
+
+# Version der installierten Fassung anzeigen.
+  $ nikto -Version -nocheck -ask no
+
+# Im eigenen Labor ausschließlich Softwareidentifikation auswählen.
+  $ nikto -host http://127.0.0.1:8080 -Tuning b -maxtime 30s -nocheck -ask no
+
+# Dieselbe begrenzte Laborauswertung als Textbericht sichern.
+  $ nikto -host http://127.0.0.1:8080 -Tuning b -o ausgabe/nikto.txt -nocheck -ask no
+
+FORTGESCHRITTEN:
+Prüfumfang bewusst verändern:
+Mit -Tuning b zunächst Softwareidentifikation üben.
+Für einen umfassenderen autorisierten Laborcheck die Auswahl bewusst weglassen.
+Dadurch werden weitere Datenbankprüfungen gesendet; kein identischer Aufwand.
+Besser erst ein rücksetzbares Weblabor statt eine produktive Anwendung verwenden.
+
+# Autorisierten Laborserver mit zeitlicher Obergrenze untersuchen.
+  $ nikto -host http://127.0.0.1:8080 -maxtime 60s -o ausgabe/nikto-lab.json -nocheck -ask no
+
+Vor dem Lauf im Testprotokoll notieren, dass die Prüfklassen erweitert wurden.
+Eine kurze Höchstdauer bedeutet möglicherweise nur einen Teil der Prüfungen.
+Ein früh gestoppter Lauf darf nicht als vollständiger Scan gelten.
+
+Berichtformat:
+Dateiendung und -Format müssen zusammenpassen, falls das Format explizit gesetzt ist.
+JSON eignet sich zum späteren Vergleichen; Text für die direkte Terminallektüre.
+Nicht aus der Zeilenreihenfolge allein Änderungen zwischen zwei Läufen ableiten.
+Serverzustand, Datenbankstand und erlaubte Pfade müssen dabei gleich sein.
+
+# JSON-Format für den bekannten Identifikationsfall explizit wählen.
+  $ nikto -host http://127.0.0.1:8080 -Tuning b -Format json -o ausgabe/id.json -nocheck -ask no
+
+Zeit und Redirects:
+Follow-Redirects erweitert den tatsächlich kontaktierten Zielpfad oder Host.
+Weiterleitung zum externen Loginanbieter nicht ohne zusätzliche Freigabe verfolgen.
+Timeouts von einer inhaltlichen 500-Antwort unterscheiden.
+Langsame Appfunktionen können Prüfungen unvollständig machen, ohne Niktofehler.
+
+OPTIONEN:
+-host          Ziel-URL festlegen.
+-Tuning b      Prüfklasse Softwareidentifikation auswählen.
+-maxtime       Höchstdauer pro Host setzen.
+-o             Bericht schreiben.
+-nocheck       Automatische Updateprüfung beim Start auslassen.
+-ask no        Keine Einsendung von Befunden anbieten oder vornehmen.
+-dbcheck       Lokale Datenbankdateien prüfen.
+-list-plugins  Module lediglich auflisten.
+
+AUSGABEN LESEN:
+Illustrative, verkürzte Befundbeschreibung:
+  Target: 127.0.0.1
+  Port: 8080
+  Server: LabHTTP/1.0
+  Hinweis: Header oder Ressource entspricht einer bekannten Prüfbedingung
+Der Servername ist keine unabhängig verifizierte Versionsmessung.
+Bei einem Headerhinweis die vollständige Antwort auf dieselbe URL ansehen.
+Bei einer Ressource Status, MIME-Typ und Inhalt mit einer erfundenen URL vergleichen.
+Eine Gesamtzahl von Tests ist keine Zahl unterschiedlicher bestätigter Lücken.
+
+FEHLERDIAGNOSE:
+Database syntax error:
+Zuerst nikto -dbcheck ausführen und die genannte Datei/Zeile prüfen.
+Ein Datenbankfehler ist kein Befund gegen den Zielserver.
+
+Connection refused:
+Schema, Port und Erreichbarkeit der eigenen Laborinstanz kontrollieren.
+Keinen breit angelegten Portscan als automatischen Ersatz starten.
+
+Alle unbekannten Pfade erscheinen als Treffer:
+Soft-404 oder Catch-all-Routing mit einem eigenen Zufallspfad nachweisen.
+Antwortinhalte vergleichen, bevor Befunde gezählt werden.
+
+Scan endet wegen maxtime:
+Bericht als unvollständig kennzeichnen.
+Zahl bereits bearbeiteter Prüfungen und verbleibenden Umfang dokumentieren.
+
+Berichtsdatei fehlt:
+Ausgabepfad, Schreibrechte und Fehlermeldungen prüfen.
+Ein vorhandener Prozess oder ein begonnener Lauf beweist keine vollständige Ausgabe.
+
+ARBEITSABLAUF:
+1. Version, Datenbankprüfung und eindeutiges Laborziel dokumentieren.
+2. Erwartete Serverantworten für vorhandene und unbekannte Pfade bestimmen.
+3. Engen Identifikationslauf ausführen.
+4. Gewünschten erweiterten Umfang gesondert auswählen und begrenzen.
+5. Konkrete Fundstellen manuell nachprüfen.
+6. Ursache, Auswirkung und fehlende Belege getrennt beschreiben.
+7. Nach Konfigurationskorrektur denselben Prüfstand wiederholen.
+8. Vollständige, abgebrochene und nicht getestete Bereiche getrennt ausweisen.
+
+GRENZEN:
+Auch Identifikation sendet HTTP-Anfragen. Andere Prüfklassen können deutlich
+weiter gehen. Redirects, vorgeschaltete Proxys und alte Datenbanken können
+Befunde verfälschen; Ergebnisse mit Konfiguration und Serverlogs abgleichen.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ nikto -Help -nocheck -ask no
+
+QUELLEN:
+https://www.kali.org/tools/nikto/
+Geprüft: 2026-10-23

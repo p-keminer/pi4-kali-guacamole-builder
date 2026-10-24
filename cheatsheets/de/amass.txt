@@ -1,0 +1,164 @@
+TOOL: amass – Eigene Domainhinweise sammeln und gespeicherte Namen ansehen
+KATEGORIE: OSINT
+
+ZWECK:
+Passive Domainrecherche mit der lokalen Asset-Datenbank verbinden.
+Die Beispiele beziehen sich auf die Unterbefehle der v5-Reihe.
+
+VORAUSSETZUNGEN:
+Installiertes Amass v5 mit eingerichteter passiver Engine und Datenbank.
+Anbieterzugänge müssen separat bestehen; ausgabe/ ist bereits vorhanden.
+
+GRUNDLAGEN:
+Amass v5 trennt Recherche-Engine und Abfrage gespeicherter Asset-Daten.
+enum übergibt einen Auftrag an die konfigurierte Engine.
+subs liest bekannte Namen und Zuordnungen aus der Datenbank.
+Deshalb liefert enum nicht zwingend sofort eine fertige flache Namensliste.
+
+Die Engine hat eigene Konfiguration und kann länger leben als der CLI-Prozess.
+Eine Clientinstallation allein ist noch keine funktionierende Engine.
+Engineadresse, Scope und Datenbank vor dem Auftrag zuordnen.
+Passive Recherche ist in v5 Standard; -passive ist veraltet.
+Eine vorhandene Konfiguration muss trotzdem auf aktiven Zusatzumfang geprüft werden.
+
+-rigid verhindert automatische Scopeerweiterung.
+-timeout meint Minuten ohne Fortschritt, keine feste Gesamtlaufzeit.
+Solange Arbeit fortschreitet, kann der Auftrag länger laufen.
+Alte v3/v4-Anleitungen mit intel/db oder flachen Pipelines passen nicht vollständig.
+Gespeicherte Namen und Adressen sind kein Echtzeitinventar.
+Ein Clientfehler bedeutet unbekannte Abdeckung und nicht null Assets.
+
+PLATZHALTER:
+lab.example.test: reservierte eigene Beispieldomain ohne erwartete Treffer.
+Gespeicherte Abfragen beziehen sich auf Daten der konfigurierten Datenbank.
+
+SCHNELLSTART:
+1. Version und tatsächlich vorhandene v5-Unterbefehle lesen.
+2. Eigene Engine und Datenbank eindeutig auswählen.
+3. Passive Konfiguration und enge eigene Domainliste prüfen.
+4. Kleinen enum-Auftrag mit -rigid starten.
+5. Danach mit subs gespeicherte Namen abfragen.
+6. Vorbestand, neue Recherche und aktuelle Bestätigung getrennt halten.
+
+BEISPIELE:
+# Die installierte Programmversion feststellen.
+  $ amass -version
+
+# Recherche ohne Scopeerweiterung; nach einer Minute ohne Fortschritt beenden.
+  $ amass enum -d lab.example.test -rigid -timeout 1
+
+# Bereits gespeicherte Namen anzeigen.
+  $ amass subs -d lab.example.test -names
+
+# Gespeicherte Namen samt zugeordneten IP-Hinweisen lesen.
+  $ amass subs -d lab.example.test -names -ip
+
+# Namen aus dem bestehenden Datenbestand in eine Datei ausgeben.
+  $ amass subs -d lab.example.test -names > ausgabe/amass-namen.txt
+
+FORTGESCHRITTEN:
+Konfiguration:
+-config lädt ausdrücklich die eigene YAML-Datei.
+Sie kann Engine-/Datenbankbezug und Rechercheeigenschaften bestimmen.
+Keine alte aktive Konfiguration nur wegen eines bekannten Namens übernehmen.
+-dir ist ein Daten-/Ausgabeort, kein universeller Nur-Lese-Schalter.
+
+# Vorhandene passive eigene Konfiguration für einen engen Auftrag wählen.
+  $ amass enum -config lab/amass.yaml -d lab.example.test -rigid -timeout 1
+
+Datenbankausgabe:
+subs -names zeigt gespeicherte Namen.
+-ip ergänzt gespeicherte Adresszuordnungen.
+Ihre Aktualität bleibt abhängig vom Zeitpunkt der Datenquelle.
+
+# Gespeicherte Namen samt Adresshinweisen aus eigener Konfiguration lesen.
+  $ amass subs -config lab/amass.yaml -d lab.example.test -names -ip
+
+# Adressausgabe auf IPv4 begrenzen.
+  $ amass subs -d lab.example.test -names -ipv4
+
+Zusammenfassung:
+-summary beschreibt gespeicherte ASN-/Netzbezüge.
+Das ist keine aktive Messung sämtlicher Systeme eines Netzbetreibers.
+Unterschiedliche Quellenzeiten können veraltete Beziehungen kombinieren.
+
+# Vorhandene eigene Domainzuordnungen zusammenfassen.
+  $ amass subs -d lab.example.test -summary
+
+Abdeckung:
+Fehlende Providerzugänge, tote Engine und leere Datenbank sind verschiedene Zustände.
+Ein gescheiterter CLI-Aufruf darf nicht als erfolgreiche Nullrecherche gelten.
+Enginefortschritt und abschließende Datenbankabfrage zusammen betrachten.
+Keine alte v4-Textpipeline ungeprüft an einen aktiven Scanner anschließen.
+Bei Vergleichsläufen Datenstand, Domainliste und Konfiguration erhalten.
+
+OPTIONEN:
+-rigid      Automatische Scopeerweiterung im enum-Kontext verhindern.
+-d DOMAIN   Gewünschte Domain im jeweiligen Unterbefehl setzen.
+-timeout N  Minuten ohne Fortschritt bis zum Abbruch festlegen.
+-names      Im subs-Kontext gespeicherte Namen ausgeben.
+-ip         Gespeicherte zugeordnete IP-Adressen zusätzlich anzeigen.
+-version    Version auf oberster Ebene ausgeben.
+-h          Hilfe des jeweiligen Unterbefehls anzeigen.
+
+AUSGABEN LESEN:
+Illustrative eigene subs-Zeile:
+  docs.lab.example.test 192.0.2.10
+Das ist eine gespeicherte Namens-/Adressbeziehung.
+Aktuelle Web-Erreichbarkeit folgt daraus nicht.
+No names were discovered kann einen leeren Bestand für den Scope bedeuten.
+Failed to connect with the database ist dagegen ein Auswertungsfehler.
+enum ohne fertige Textliste ist noch kein negativer Fachbefund.
+Ein wiederverwendeter Datenbankbestand kann alte Hinweise enthalten.
+Die Beispielzuordnung wurde nicht aktiv geprüft.
+
+FEHLERDIAGNOSE:
+Engine antwortet nicht:
+Konfigurierte Adresse und eigene Engineverfügbarkeit prüfen.
+Nicht mehrere weitere große Aufträge starten.
+
+Datenbank nicht erreichbar:
+YAML, Datenpfad und Zugriffsrechte kontrollieren.
+Abdeckung als unbekannt kennzeichnen.
+
+Alte intel/db-Befehle:
+amass -h zur Versionszuordnung verwenden.
+Die aktuelle subs-/engine-Trennung beachten.
+
+Lauf dauert länger als eine Minute:
+-timeout 1 misst fehlenden Fortschritt.
+Tatsächlichen Auftrag und Enginefortschritt beobachten.
+
+Namen ohne IP:
+Möglicherweise liegen nur passive Namenshinweise vor.
+Keine aktuelle Auflösung daraus behaupten.
+
+Zu großer Ergebnisumfang:
+Konfiguration, Domainliste und -rigid kontrollieren.
+Neue Eigentumsbereiche separat behandeln.
+
+ARBEITSABLAUF:
+1. Version, Engine und Datenbank dokumentieren.
+2. Passive Konfiguration und enge Domains bestätigen.
+3. Kleinen Auftrag ohne Scopeerweiterung ausführen.
+4. Enginefortschritt und Fehler getrennt lesen.
+5. Gespeicherte Namen mit subs ausgeben.
+6. Historische Adress-/Netzbezüge ergänzen.
+7. Aktuelle eigene Zuständigkeit separat prüfen.
+8. Clientfehler, leere Daten und unbestätigte Erreichbarkeit trennen.
+
+GRENZEN:
+Alte v3/v4-Anleitungen und Ausgabepipelines passen nicht durchgehend zu v5.
+In v5 ist -passive veraltet; die vorhandene Enginekonfiguration vorher prüfen.
+Ein enum-Aufruf kann Daten speichern, ohne eine erwartete Textliste auszugeben.
+Eine fehlende Engine ist kein Beleg für fehlende Domainwerte. Passive Recherche
+kontaktiert Datenanbieter; gespeicherte Namen und IPs können veraltet sein.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ amass enum -h
+
+QUELLEN:
+https://raw.githubusercontent.com/owasp-amass/amass/v5.1.1/internal/enum/cli.go
+https://raw.githubusercontent.com/owasp-amass/amass/v5.1.1/internal/subs/cli.go
+Geprüft: 2026-10-23

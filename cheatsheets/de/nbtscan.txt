@@ -1,0 +1,151 @@
+TOOL: nbtscan – NetBIOS-Statusnamen eigener Hosts abfragen und einordnen
+KATEGORIE: Netzwerk
+
+ZWECK:
+NetBIOS-Namensinformationen eines bekannten eigenen Hosts über UDP 137 lesen.
+Servername, Gruppenname und Dienstsuffixe auseinanderhalten, ohne daraus
+eine erfolgreiche SMB-Anmeldung oder verifizierte Identität zu behaupten.
+
+VORAUSSETZUNGEN:
+Kalis nbtscan und eigener Host mit aktivem NetBIOS-Statusdienst.
+Normale Anfragen brauchen meist kein sudo.
+Moderne SMB-Server können TCP 445 anbieten, während NetBIOS vollständig aus ist.
+
+GRUNDLAGEN:
+NBTscan sendet NetBIOS-Statusfragen an eine Adresse oder einen Bereich.
+Die Antwort kann mehrere Namen enthalten, etwa Maschinen- und Arbeitsgruppennamen.
+Ein Suffix kennzeichnet die Rolle eines Namens, nicht seinen TCP-Port.
+
+Unique und Group sind unterschiedliche Namensarten.
+Eine Gruppenbezeichnung kann von vielen eigenen Rechnern geteilt werden.
+Sie ist keine vollständige Active-Directory-Domänenauskunft.
+
+UDP kann schweigen, obwohl ein Host aktiv ist.
+Firewall, deaktiviertes NetBIOS oder fehlender Rückweg sind mögliche Gründe.
+Keine NetBIOS-Antwort ist deshalb kein Beweis für fehlendes SMB.
+
+PLATZHALTER:
+192.0.2.10 ist ein eigener NetBIOS-Testhost.
+192.0.2.0/24 ist nur bei ausdrücklicher Freigabe das vollständig eigene Labsegment.
+lab-targets.txt enthält eine kontrollierte kleine eigene IP-Liste.
+lab-nbt.txt ist eine neue lokale Berichtsdatei.
+
+SCHNELLSTART:
+  # Einen eigenen Host mit einer Sekunde Frist ohne zusätzliche Wiederholung fragen.
+  $ nbtscan -t 1000 -m 0 192.0.2.10
+  # Alle gelieferten Namensinformationen dieses Hosts lesen.
+  $ nbtscan -v -t 1000 -m 0 192.0.2.10
+
+BEISPIELE:
+1. Dienstsuffixe verständlicher anzeigen.
+  # Ausführliche Namen um lesbare Dienstbezeichnungen ergänzen.
+  $ nbtscan -v -h -t 1000 -m 0 192.0.2.10
+-h bedeutet hier Dienstbezeichnungen, nicht die allgemeine Hilfe.
+Nur mit -v verwenden; Optionen anderer Scanner nicht übertragen.
+
+2. Eine eigene feste IP-Liste verwenden.
+  # Liste vor einer aktiven Anfrage lesen.
+  $ cat lab-targets.txt
+  # Nur diese kontrollierten eigenen IPs abfragen.
+  $ nbtscan -t 1000 -m 0 -f lab-targets.txt
+Ein Zielbereich in der Datei kann einen größeren Umfang bedeuten.
+Nicht die reine Zeilenzahl als Zahl angesprochener Hosts behandeln.
+
+3. Einen strukturierten eigenen Vergleich vorbereiten.
+  # Ausführliche Namenseinträge mit Semikolon statt Tabellenköpfen ausgeben.
+  $ nbtscan -v -s ';' -t 1000 -m 0 192.0.2.10
+Das ist eine programmspezifische Textdarstellung, kein vollständiges CSV-Format
+mit universeller Quotierungslogik. Ausgabe zunächst manuell ansehen.
+
+4. Ergebnis für spätere Sichtung sichern.
+  # Kleine eigene Statusabfrage ohne zusätzliche Netzziele lokal speichern.
+  $ nbtscan -v -t 1000 -m 0 192.0.2.10 > lab-nbt.txt
+Rechner- und Gruppenkennungen können sensible interne Daten sein.
+Die Datei nicht allein wegen fehlender Passwörter als unkritisch einstufen.
+
+FORTGESCHRITTEN:
+Eigenen Bereich ausdrücklich und mit begrenzter Rate untersuchen.
+  # Nur das vollständig eigene freigegebene Labsegment ansprechen.
+  $ nbtscan -t 1000 -m 0 -b 10000 192.0.2.0/24
+-b setzt eine Bandbreitengrenze in Bit pro Sekunde für die gesendeten Anfragen.
+Das ist kein Durchsatztest des Netzes. Einzelziel-/Listenmodus zuerst bevorzugen.
+
+Namensausgabe für eine lokale Sichtdatei wählen.
+  # Ergebnisse im hosts-ähnlichen Format anzeigen, ohne Systemdatei zu ändern.
+  $ nbtscan -e -t 1000 -m 0 192.0.2.10
+Keine direkte Umleitung nach /etc/hosts.
+NetBIOS-Namen sind nicht automatisch die richtigen DNS-Namen.
+
+Rohdaten nur für ein konkretes eigenes Parserproblem ansehen.
+  # Eine einzelne eigene Antwort mit Paketdetails untersuchen.
+  $ nbtscan -d -t 1000 -m 0 192.0.2.10
+Mehr Diagnose kann sensible Geräteinformationen zeigen.
+Für Transportprobleme kann ein enger eigener tcpdump-Mitschnitt klarer sein.
+
+Aktuellen SMB-Dienst unabhängig prüfen.
+  # Nur den bekannten eigenen TCP-Port auf Erreichbarkeit prüfen.
+  $ nmap -sT -n -p 445 192.0.2.10
+Das ist eine gesonderte aktive Probe, keine Folgegarantie aus NetBIOS.
+Berechtigte SMB-Anmeldung mit smbclient getrennt behandeln.
+
+OPTIONEN:
+-v: alle gelieferten NetBIOS-Namen anzeigen.
+-h: Namen der Dienste lesbar ergänzen, nur zusammen mit -v.
+-t MS: Antwortfrist in Millisekunden.
+-m N: zusätzliche Wiederholungen; 0 ist ohne Wiederholung.
+-s TEXT: Trennzeichen für kopflose skriptfreundliche Ausgabe.
+-f DATEI: kontrollierte eigene Zieladressen lesen; -f - liest stdin.
+-e / -l: hosts- beziehungsweise lmhosts-ähnliche Ausgabe; Konflikte beachten.
+-b BPS: Sende-/Abfrageumfang über Bandbreitengrenze drosseln.
+-r: lokalen Port 137 verwenden, benötigt oft root und ist für normale moderne Tests
+unnötig.
+
+AUSGABEN LESEN:
+Illustrative Namenseinträge, keine echte Antwort:
+  192.0.2.10;LABSERVER;00U
+  192.0.2.10;LABGROUP;00G
+U markiert einen Unique-Namen, G einen Gruppennamen.
+Die Suffixkennungen sind keine vollständige Liste tatsächlich angebotener TCP-Dienste.
+
+Eine angezeigte MAC kann bei gerouteten Antworten oder bestimmten Systemen fehlen
+oder wenig aussagekräftig sein. Sie ist keine kryptografisch verifizierte
+Geräteidentität.
+
+FEHLERDIAGNOSE:
+Keine Antwort: UDP 137, Zielkonfiguration und Rückweg prüfen.
+Danach einen bekannten echten Dienst separat testen.
+
+Nur Gruppen-/Maschinennamen statt Benutzer: nicht jeder Host liefert Benutzerangaben.
+Keinen leeren Wert mit niemand angemeldet gleichsetzen.
+
+-h gibt keine Hilfe: bei diesem Werkzeug fachliche Option, nur mit -v sinnvoll.
+Allgemeine Usage über --help beziehungsweise man nbtscan lesen.
+
+Andere Ausgabe als erwartet: nbtscan und nbtscan-unixwiz sind verschiedene Pakete.
+Exakten Programmnamen und lokale Hilfe kontrollieren.
+
+Breiter Lauf dauert: Zielumfang, -m, -t und Bandbreitengrenze zusammen betrachten.
+Nicht blind höhere Rate oder mehr Wiederholungen wählen.
+
+ARBEITSABLAUF:
+1. Bekannten eigenen Testhost wählen und NetBIOS-Unterstützung klären.
+2. Einzelziel mit kurzer Frist und ohne Wiederholung abfragen.
+3. Mit -v/-h Namensrollen lesen, nicht als Anmeldung interpretieren.
+4. Erst bei Bedarf kleine kontrollierte Liste oder eigenes Segment ergänzen.
+5. Tatsächliches SMB-Angebot und berechtigten Dateizugriff separat prüfen.
+6. Befund mit Zeitpunkt, Toolvariante und sensiblen Namensgrenzen dokumentieren.
+
+GRENZEN:
+NetBIOS ist nicht DNS und nicht die gesamte SMB-/AD-Infrastruktur.
+Keine Passwortversuche, Benutzer-RID-Zyklen oder Remoteausführung gehören dazu.
+Leere Antworten beweisen keine Abwesenheit eines aktiven Hosts.
+
+HILFE:
+  # Allgemeine lokale Aufrufübersicht lesen.
+  $ nbtscan --help
+  # Bedeutung von Dienstsuffixen und Ausgabemodi nachschlagen.
+  $ man nbtscan
+
+QUELLEN:
+https://www.kali.org/tools/nbtscan/
+Geprüft: 2026-10-23

@@ -1,0 +1,170 @@
+TOOL: sherlock – Benutzernamenindikatoren anhand eigener Labordefinition prüfen
+KATEGORIE: OSINT
+
+ZWECK:
+URL- und Antwortmerkmale eines Profilnamens vergleichen.
+Die Profilabfragen verwenden eine eigene Site-Definition statt fremder Profile.
+
+VORAUSSETZUNGEN:
+Installiertes Sherlock und eigener Laborserver auf 127.0.0.1:8080.
+Die Site-JSON enthält ausschließlich lokale URLs und passende Erkennungsmerkmale.
+
+GRUNDLAGEN:
+Sherlock prüft vordefinierte Profil-URLs zu einem Benutzernamen.
+Ein Anbieter kann Existenz über Statuscode, Seitentext oder Redirect erkennen lassen.
+Diese Kriterien können durch neue Designs, Captchas oder Fehlerseiten ungültig werden.
+Namensgleichheit über mehrere Seiten beweist keine Personengleichheit.
+
+--json lädt die Site-Definition; es aktiviert keinen JSON-Ergebnisexport.
+Die eigene Definition kann ausschließlich auf den Laborserver zeigen.
+Dort muss ein existierendes Profil Status 200 und ein fehlendes Profil 404 liefern.
+Ein künstliches Catch-all mit immer 200 würde alle Namen fälschlich positiv machen.
+
+--ignore-exclusions verhindert die zusätzliche externe Ausschlusslistenabfrage.
+In Version 0.16 kann trotzdem eine Releaseprüfung beim Programmstart erfolgen.
+Dafür ist kein dokumentierter universeller Abschaltschalter vorhanden.
+Eine lokale Site-Datei ist daher keine Zusage eines vollständig offline laufenden Tools.
+Laufzeitnetzgrenzen müssen gegebenenfalls außerhalb dieses Werkzeugs bewusst bestehen.
+Keine realen fremden Profilnamen als unbemerkte Ersatzübung verwenden.
+
+PLATZHALTER:
+lab/sites.json: eigene Sherlock-Site-Definition, kein Ergebnisbericht.
+labprofil: synthetischer Benutzername auf dem eigenen Laborserver.
+ausgabe/ besteht bereits.
+
+SCHNELLSTART:
+1. Eigene App mit /profil/labprofil und eindeutigem fehlenden Profil vorbereiten.
+2. Beide Antworten ohne Sherlock gegen den erwarteten Status prüfen.
+3. Eine minimale eigene Site-Definition erstellen.
+4. Nur labprofil mit dieser Datei und -ignore-exclusions vergleichen.
+5. Danach einen sicher fehlenden synthetischen Namen als Negativfall prüfen.
+6. Meldung, HTTP-Verhalten und tatsächlichen Laborbestand abgleichen.
+
+BEISPIELE:
+# Nur die eigene lokale Site-Definition zur Namensprüfung verwenden.
+  $ sherlock --json lab/sites.json --no-color --timeout 3 labprofil --ignore-exclusions
+
+# Sowohl positive als auch negative Entscheidungen anzeigen.
+  $ sherlock --json lab/sites.json --print-all --no-color labprofil --ignore-exclusions
+
+# Ergebnis des einzelnen Labornamens als Text sichern.
+  $ sherlock --json lab/sites.json --output ausgabe/profil.txt labprofil --ignore-exclusions
+
+# CSV-Ausgabe des eigenen Laborvergleichs anfordern.
+  $ sherlock --json lab/sites.json --csv --no-color labprofil --ignore-exclusions
+
+# Version und Laufzeitabhängigkeiten anzeigen.
+  $ sherlock --version
+
+FORTGESCHRITTEN:
+Eigene Site-Definition:
+lab/sites.json kann folgende selbst erstellte Struktur für die Statuscodeprüfung haben.
+Der Laborserver muss die genannten Pfade wirklich passend ausliefern.
+
+  {
+    "Labor": {
+      "errorType": "status_code",
+      "url": "http://127.0.0.1:8080/profil/{}",
+      "urlMain": "http://127.0.0.1:8080/",
+      "username_claimed": "labprofil"
+    }
+  }
+
+{} ist der Platzhalter des Profilnamens, nicht eine Shellvariable.
+Der JSON-Objektschlüssel Labor ist der Name für --site.
+Keine fremden Domains oder unerwarteten Redirectziele in die Definition aufnehmen.
+
+# Den eigenen negativen Kontrollnamen gegen ausschließlich die Laborseite prüfen.
+  $ sherlock --json lab/sites.json --site Labor --print-all \
+    --no-color --ignore-exclusions labprofil-fehlt
+
+# Den positiven Kontrollfall mit kurzer Anfragefrist wiederholen.
+  $ sherlock --json lab/sites.json --site Labor --timeout 3 \
+    --no-color --ignore-exclusions labprofil
+
+Kriterien vergleichen:
+status_code passt nur, wenn fehlende Profile tatsächlich entsprechende Fehlercodes
+liefern.
+Eine Fehlernachricht mit Status 200 braucht eine andere fachlich passende Definition.
+Die Prüfmethode nicht so ändern, dass der bekannte Positivfall immer gewinnt.
+Positiv- und Negativkontrolle gemeinsam erhalten.
+
+Berichte:
+--output bestimmt Textausgabe für einen Namen.
+--csv erzeugt zusätzliche strukturierte Datei; tatsächlichen Dateipfad kontrollieren.
+Ein gefunden-Label kann ein Fehler der Definition sein.
+HTTP-Response, Redirectziel und eigenes Profilinventar liefern die Gegenprobe.
+Bei echten eigenen Identitätsprüfungen nur ausdrücklich zugeordnete Namen verwenden.
+Keine automatischen Loginversuche aus einem Profilhinweis ableiten.
+
+OPTIONEN:
+--json DATEI    Eigene Site-Definition laden; kein JSON-Ausgabeformat.
+--timeout N     Maximale Anfragewartezeit in Sekunden setzen.
+--print-all     Gefundene und nicht gefundene Ergebnisse anzeigen.
+--output DATEI  Textausgabe bei einem Benutzernamen speichern.
+--csv           CSV-Datei zusätzlich erzeugen.
+--no-color      Farbcodes aus der Terminalausgabe entfernen.
+--ignore-exclusions  Zusätzliche externe Ausschlussliste nicht laden.
+
+AUSGABEN LESEN:
+Illustrative eigene Ergebnisse:
+  Labor: gefunden für labprofil
+  Labor: nicht gefunden für labprofil-fehlt
+Das wäre das erwartete Verhalten der kontrollierten Statuscodeübung.
+Wenn beide gefunden werden, spricht das eher für ein ungeeignetes Kriterium.
+Timeout oder Captcha darf nicht als nicht vorhanden klassifiziert werden.
+Das Label beschreibt eine Profil-URL, keine bestätigte menschliche Identität.
+Die Beispiele sind keine tatsächlich vorgenommenen Profilabfragen.
+
+FEHLERDIAGNOSE:
+Invalid JSON:
+Kommas, Anführungszeichen und oberstes Objekt prüfen.
+Eine Site-Definition ist keine zuvor erzeugte Ergebnisdatei.
+
+Unknown site:
+--site muss zum Schlüssel der eigenen JSON-Datei passen.
+Groß-/Kleinschreibung kontrollieren.
+
+Alle Namen gefunden:
+404-Verhalten des eigenen Servers und errorType vergleichen.
+Catch-all- oder Anmeldeseite kann die Definition unbrauchbar machen.
+
+Keine erwarteten lokalen Requests:
+URL-Template und {}-Platzhalter kontrollieren.
+Auch Redirect und Proxykonfiguration ansehen.
+
+Externe Anfrage trotz eigener Datei:
+Releaseprüfung und Ausschlussliste sind getrennte Hintergrundfunktionen.
+--ignore-exclusions betrifft nur die Ausschlussliste.
+
+CSV am falschen Ort:
+Tatsächlichen Arbeitsordner und die Dateioptionen der lokalen Fassung prüfen.
+Berichte können personenbezogene Angaben enthalten.
+
+ARBEITSABLAUF:
+1. Eigene Positiv- und Negativprofile eindeutig festlegen.
+2. HTTP-Verhalten beider Fälle kennen.
+3. Minimale lokale Site-Definition erstellen.
+4. Gewählte Site und Hintergrundgrenzen ausdrücklich angeben.
+5. Beide Kontrollnamen mit derselben Definition prüfen.
+6. Labels gegen tatsächliche Antworten bewerten.
+7. Bei geänderter Erkennung beide Kontrollen erneut verwenden.
+8. Profilhinweis und Personenzuordnung getrennt dokumentieren.
+9. Nur redigierte, fachlich bestätigte Ergebnisse weitergeben.
+
+GRENZEN:
+Gleicher Benutzername bedeutet nicht gleiche Person. Statusseiten, Sperren
+und geänderte URL-Muster verursachen Fehlentscheidungen. Auch mit eigener JSON
+kann Sherlock beim Start extern nach neuen Releases fragen; die Version 0.16
+hat keinen dokumentierten Abschaltschalter dafür. Das ist kein Offline-Modus.
+--ignore-exclusions verhindert nur den zusätzlichen Bezug der Ausschlussliste.
+CSV-Dateinamen und Zielverzeichnis vor Weitergabe kontrollieren.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ sherlock --help
+
+QUELLEN:
+https://www.kali.org/tools/sherlock/
+https://github.com/sherlock-project/sherlock/blob/v0.16.0/sherlock_project/sherlock.py
+Geprüft: 2026-10-23

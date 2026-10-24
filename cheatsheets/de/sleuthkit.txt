@@ -1,0 +1,164 @@
+TOOL: Sleuth Kit – Vom Datenträgerlayout zur gezielten Dateiextraktion
+KATEGORIE: Forensik und Dateien
+
+ZWECK:
+Sleuth Kit (TSK) ist eine Werkzeugfamilie, kein einzelner universeller Befehl.
+mmls untersucht Partitionen, fsstat Dateisysteme, fls Namen und icat Dateiinhalte.
+Der geordnete Übergang zwischen diesen Ebenen verhindert falsche Offsetannahmen.
+
+VORAUSSETZUNGEN:
+Paket sleuthkit, eigene lesbare Kopie und Kenntnis der Geräte-/Sektorgröße.
+Die Beispiele lesen ein Image und schreiben nur bewusst benannte Ergebnisdateien.
+Nicht pauschal root verwenden; reguläre lesbare Images brauchen normalerweise kein sudo.
+
+GRUNDLAGEN:
+Drei Ebenen unterscheiden:
+  1. Imageformat: z.B. Rohimage oder unterstützte segmentierte Abbildung.
+  2. Volumesystem: z.B. Partitionstabelle mit Startsektoren.
+  3. Dateisystem: Verzeichnisse, Metadatenadressen und Datenblöcke.
+
+mmls gibt Partitionen in Sektoren aus. -o bei Dateisystemwerkzeugen bezeichnet
+den Startoffset des Dateisystems in Sektoren, nicht in Bytes.
+-b legt die Sektorgröße zugrunde. Eine andere Sektorgröße ändert die Zuordnung.
+
+Eine Metadatenadresse wie eine Inode-Nummer identifiziert ein Dateisystemobjekt.
+Bei NTFS können zusätzliche Typ-/Attributkennungen auftreten. Den von fls
+ausgegebenen vollständigen Bezeichner verwenden, nicht eine beliebige Zahl raten.
+
+PLATZHALTER:
+lab-disk.img ist eine ganze eigene Diskkopie. OFFSET ist der tatsächlich mit
+mmls ermittelte Startsektor; SEKTOR_BYTES die bekannte Sektorgröße.
+INODE wird aus der konkreten fls-Ausgabe übernommen.
+lab-datei.bin und lab-dateiliste.txt sind neue Ergebnisdateien.
+
+SCHNELLSTART:
+  # Imageeigenschaften unabhängig von einer Partitionstabelle ansehen
+  $ img_stat lab-disk.img
+Ein Rohimage beschreibt die ursprüngliche logische Sektorgröße nicht zwingend
+selbst. Diesen Wert aus belegten Aufnahme-/Gerätedaten übernehmen; nicht aus
+einem plausibel klingenden Partitionsoffset erraten.
+  # Die tatsächlich bekannte logische Sektorgröße als Zahl eingeben
+  $ read -r -p 'Belegte logische Sektorgröße in Bytes: ' SEKTOR_BYTES
+  # Partitionstabelle mit genau dieser Sektorgröße lesen
+  $ mmls -b "$SEKTOR_BYTES" lab-disk.img
+  # Optional zusätzlich Größen in Bytes im Layoutbericht anzeigen
+  $ mmls -b "$SEKTOR_BYTES" -B lab-disk.img
+Jetzt den gewünschten tatsächlich gefundenen Startsektor und die Sektorgröße
+notieren. Die folgenden Variablen bewusst mit diesen Werten setzen; es gibt
+keinen für jedes Image gültigen Beispieloffset.
+  # Den tatsächlich abgelesenen Partitionsstart in diesen Sektoreinheiten eingeben
+  $ read -r -p 'Tatsächlicher Partitionsstart in Sektoren: ' OFFSET
+
+BEISPIELE:
+  # Dateisystem genau am bekannten Startsektor beschreiben
+  $ fsstat -b "$SEKTOR_BYTES" -o "$OFFSET" lab-disk.img
+  # Oberste Dateisystemnamen und zugehörige Metadatenadressen auflisten
+  $ fls -b "$SEKTOR_BYTES" -o "$OFFSET" lab-disk.img
+  # Namen rekursiv mit Pfaden anzeigen und in einen Bericht sichern
+  $ fls -b "$SEKTOR_BYTES" -r -p -o "$OFFSET" lab-disk.img > lab-dateiliste.txt
+  # Im Bericht nur einen bekannten eigenen Dateinamen suchen
+  $ grep -nF -- 'Laborbericht' lab-dateiliste.txt
+  # Die vollständige Adresse des ausgewählten tatsächlichen Eintrags übernehmen
+  $ read -r -p 'Vollständige Metadatenadresse aus fls: ' INODE
+  # Metadaten des tatsächlich ausgewählten Objekts lesen
+  $ istat -b "$SEKTOR_BYTES" -o "$OFFSET" lab-disk.img "$INODE"
+  # Dessen Daten in eine neue reguläre Datei kopieren
+  $ icat -b "$SEKTOR_BYTES" -o "$OFFSET" lab-disk.img "$INODE" > lab-datei.bin
+-b und -o müssen bei jedem anschließenden Dateisystemwerkzeug wieder passen.
+Sie werden nicht durch einen vorherigen mmls-Aufruf automatisch global gesetzt.
+
+FORTGESCHRITTEN:
+  # Dieselbe belegte logische Sektorgröße auch bei vertiefter Analyse beibehalten
+  $ fsstat -b "$SEKTOR_BYTES" -o "$OFFSET" lab-disk.img
+  # Gelöschte Namenseinträge auswählen, soweit die Struktur sie noch enthält
+  $ fls -b "$SEKTOR_BYTES" -d -r -p -o "$OFFSET" lab-disk.img
+  # Daten eines gelöschten Objekts mit dafür vorgesehenem Recovery-Modus lesen
+  $ icat -b "$SEKTOR_BYTES" -r -o "$OFFSET" lab-disk.img "$INODE" > lab-geloescht.bin
+  # Dateisystemmetadaten als Bodyfile für eine Zeitlinienauswertung ausgeben
+  $ fls -b "$SEKTOR_BYTES" -r -m /LAB -o "$OFFSET" lab-disk.img > lab-bodyfile.txt
+  # Bodyfile unter ausdrücklich gewählter Zeitzone als CSV-Zeitlinie aufbereiten
+  $ mactime -b lab-bodyfile.txt -z UTC -d > lab-timeline.csv
+  # Das konkrete extrahierte Ergebnis identifizieren und hashen
+  $ file -- lab-datei.bin
+  # Eine stabile Vergleichskennung des Ergebnisinhalts bilden
+  $ sha256sum lab-datei.bin
+Gelöschter Name heißt nicht, dass seine früheren Datenblöcke unverändert sind.
+Bodyfile-Zeiten haben Dateisystemsemantik und Auflösungsgrenzen; UTC ausdrücklich
+wählen und Quellsystem-Zeitannahmen dokumentieren.
+Bei einem 4Kn-Rohimage müssen mmls und alle Dateisystemwerkzeuge denselben
+belegten Wert 4096 verwenden. Ein späterer Aufruf ohne -b kann wieder den
+Standard512 annehmen. 512e bezeichnet dagegen eine andere logische Darstellung;
+physische und logische Sektorgröße nicht unbesehen gleichsetzen.
+mactime liest bereits erzeugte Metadaten; sein -b wählt die Bodyfile-Datei und
+hat hier ausdrücklich nicht die Bedeutung der Sektorgrößenoption.
+
+OPTIONEN:
+  mmls -B: Partitionsgrößen zusätzlich in Bytes darstellen.
+  mmls -t list: unterstützte Volumesystemtypen anzeigen.
+  -i TYPE: Imageformat, falls automatische Erkennung nicht genügt.
+  -b N: tatsächliche Sektorgröße bei unterstützenden Werkzeugen.
+  -o N: Startsektor des Dateisystems bzw. der betreffenden Ebene.
+  fsstat -f TYPE: Dateisystemtyp ausdrücklich vorgeben, wenn korrekt bekannt.
+  fls -r: rekursiv auflisten.
+  fls -p: vollständige Pfade innerhalb der aufgelisteten Struktur.
+  fls -d: nur gelöschte Namenseinträge.
+  fls -u: nur nicht gelöschte Namenseinträge.
+  fls -m PREFIX: Bodyfile-Metadaten für Zeitlinien ausgeben.
+  istat: Metadaten zu einer konkreten Objektadresse ansehen.
+  icat -r: Recovery-Techniken für gelöschte Objekte verwenden.
+  mactime -z ZONE / -d: Zeitzone bzw. CSV-Ausgabe der Zeitlinie wählen.
+Optionen gehören zum jeweiligen Einzelprogramm. Ein -r kann bei einem anderen
+TSK-Werkzeug etwas anderes bedeuten; nicht eine gemeinsame Universal-CLI annehmen.
+
+AUSGABEN LESEN:
+Illustratives fls-Schema:
+  r/r 42: Laborbericht.txt
+  r/r * 55: alter-bericht.txt
+Die Kennungen beschreiben Namens-/Metadatenarten; * markiert hier einen
+gelöschten Eintrag. 42/55 sind lediglich illustrative Metadatenadressen.
+Für icat muss die tatsächliche vollständige Adresse aus deinem Bericht verwendet werden.
+
+mmls zeigt auch Metadaten- und unzugeordnete Bereiche. Manche überlappen
+definitionsgemäß, weil eine Tabellenstruktur selbst Bereiche beschreibt.
+Nicht jede angezeigte Zeile ist eine mountbare Datenpartition.
+
+FEHLERDIAGNOSE:
+Cannot determine filesystem type:
+  Offset, Sektorgröße, Imageebene und tatsächliche Unterstützung prüfen.
+fls zeigt plausible, aber falsche Inhalte:
+  Möglicherweise falsche Partition ausgewählt; Layout und bekannten Inhalt abgleichen.
+icat-Datei ist leer oder beschädigt:
+  Objektadresse, NTFS-Attribut und Datenblockzustand prüfen; Original nicht ändern.
+Gelöschte Namen fehlen:
+  Das Dateisystem kann Einträge überschrieben haben; Carving als andere Methode betrachten.
+Zeitlinie wirkt zeitversetzt:
+  Zeitzone und Dateisystemzeitsemantik prüfen, nicht pauschal alle Zeiten verschieben.
+Image beginnt bereits mit einem Dateisystem:
+  Dann kann ein zusätzlicher Partitionsoffset falsch sein; Abbildart zuerst klären.
+
+ARBEITSABLAUF:
+1. Imageformat, Hash und tatsächliche Sektorgröße erfassen.
+2. Mit mmls Layout lesen und gewünschte Partition begründet wählen.
+3. Mit fsstat den Dateisystemtyp bestätigen.
+4. Mit fls Namen suchen und vollständige Metadatenadresse übernehmen.
+5. istat-Metadaten lesen und mit icat in separates Ziel extrahieren.
+6. Ergebnisformat, Größe und bekannte Sollwerte prüfen.
+7. Erst danach Zeitlinien oder gelöschte Bereiche gezielt ergänzen.
+
+GRENZEN:
+TSK rekonstruiert nur vorhandene und unterstützte Strukturen. Ein einziger
+Werkzeuglauf beweist keine vollständige Wiederherstellung oder eindeutige
+Benutzeraktion. Inhalts- und Zeitinterpretationen brauchen zusätzlichen Kontext.
+
+HILFE:
+  # Lokale Referenz des Namenslistenwerkzeugs lesen
+  $ man fls
+  # Extraktion und Objektadressen nachschlagen
+  $ man icat
+QUELLEN:
+https://www.sleuthkit.org/sleuthkit/man/mmls.html
+https://www.sleuthkit.org/sleuthkit/man/fls.html
+https://www.sleuthkit.org/sleuthkit/man/icat.html
+https://www.sleuthkit.org/sleuthkit/man/mactime.html
+https://www.kali.org/tools/sleuthkit/
+Geprüft: 2026-10-23

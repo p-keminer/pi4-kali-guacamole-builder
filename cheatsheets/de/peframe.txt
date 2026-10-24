@@ -1,0 +1,220 @@
+TOOL: peframe – Eigene PE-Dateien statisch einordnen
+KATEGORIE: Reverse Engineering
+
+ZWECK:
+Statische Eigenschaften eigener PEdateien zusammenführen:
+Header-/Sektionshinweise, Importe, Strings und Heuristiken.
+PEframe hilft bei Triage und Fragestellungen, liefert keine endgültige
+Schadsoftwareklassifikation.
+
+VORAUSSETZUNGEN:
+PEframe mit passenden Python-/Analyseabhängigkeiten.
+Keine Kali-Vorinstallation oder ARM64-Unterstützung zugesagt.
+Eigene freigegebene PEkopie und geklärte Konfiguration externer Integrationen.
+Upstream beschreibt eine optionale VirusTotal-APIkonfiguration.
+Kein APIkey und keine Dateiabfrage/-übertragung an externe Dienste ist
+für diesen lokalen Lehrablauf vorgesehen. Vor Nutzung lokale Konfiguration
+prüfen; ein Toolname garantiert nicht automatisch Offlinebetrieb.
+
+# Eigenes Labor anlegen
+  $ mkdir -p ~/lab/peframe/berichte
+# Eigenes Programm kopieren
+  $ cp ~/lab/eigenes-programm.exe ~/lab/peframe/eingabe.exe
+# Labor öffnen
+  $ cd ~/lab/peframe
+# Originalhash speichern
+  $ sha256sum eingabe.exe > eingabe.sha256
+# Lokale Hilfe einschließlich Konfigurationspfad lesen
+  $ peframe -h
+
+GRUNDLAGEN:
+PE ist Windows' Portable-Executable-Format.
+Header beschreibt unter anderem Architektur und Dateiorganisation.
+Sektionen enthalten Code, Daten und weitere Bereiche.
+Importe benennen externe Funktionen/Bibliotheken.
+Exports stellen eigene Symbole nach außen bereit.
+Ressourcen enthalten beispielsweise Icons, Versionsinfos oder weitere Daten.
+
+RVA ist eine relative virtuelle Adresse zum Image-Start.
+Dateioffset bezeichnet die Byteposition in der Datei.
+Sektionstabelle verbindet beide Koordinaten.
+ASLR kann die tatsächliche Laufzeitbasis verschieben.
+
+Heuristiken wie Packer-, Anti-debug- oder verdächtige Importmerkmale
+sind Hypothesen. Viele legitime Werkzeuge besitzen dieselben Fähigkeiten.
+Hohe Entropie kann Kompression, Verschlüsselung oder eingebettete Daten sein.
+Ein Signaturdatensatz ist kein vollständiger Beweis vertrauenswürdiger Herkunft;
+Gültigkeit, Kette, Zeitpunkt und Inhaltsschutz sind gesonderte Fragen.
+
+PEframe vereint mehrere Analysearten; unterstützte Felder hängen von Version,
+Format und Abhängigkeiten ab. Eine leere Kategorie ist kein Vollständigkeitsbeweis.
+
+PLATZHALTER:
+eingabe.exe: eigene unveränderte PEkopie.
+berichte: eigene neue Ergebnisdateien.
+STRING: selbst bekannte harmlose Zeichenfolge im eigenen Programm.
+RVA/OFFSET: tatsächliche Fundkoordinate samt eindeutiger Art.
+APIkonfiguration: vorhandene lokale Einstellungen, keine Geheimnisse ausgeben.
+Interaktiver Modus: Menüpunkte nach lokaler Hilfe, keine festen Zahlen erfinden.
+
+SCHNELLSTART:
+# Eigene Datei unabhängig identifizieren
+  $ file eingabe.exe
+# Kurzen statischen Befund lesen
+  $ peframe eingabe.exe
+# Vollständigen JSONbericht in eigene Datei schreiben
+  $ peframe -j eingabe.exe > berichte/peframe.json
+# Tatsächliche Berichtsschlüssel ohne Schemaannahmen lesen
+  $ jq keys berichte/peframe.json
+# Originalhash anschließend prüfen
+  $ sha256sum -c eingabe.sha256
+
+BEISPIELE:
+1. Kurzen Bericht aufheben.
+# Eigene Standardanalyse in neue Datei schreiben
+  $ peframe eingabe.exe > berichte/kurz.txt
+
+2. Strings separat betrachten.
+# Eigene Stringliste als eigenen Textbestand ausgeben
+  $ peframe -s eingabe.exe > berichte/strings.txt
+Ein Pfad oder URLtext ist kein tatsächlicher Dateizugriff/Netzverkehr.
+
+3. Eigene bekannte Zeichenkette unter XORansicht suchen.
+-x ist ein statischer Suchhelfer, keine generelle Laufzeitentschlüsselung.
+# Nur einen selbst bekannten Laborstring gezielt suchen
+  $ peframe -x 'Labor' eingabe.exe
+
+4. Interaktive Befundnavigation.
+# Eigenen statischen Analysefall interaktiv öffnen
+  $ peframe -i eingabe.exe
+Die angezeigte Hilfe/Menünamen lesen, Kategorie gezielt auswählen,
+mit dem dokumentierten lokalen Quit-/Exitweg beenden.
+Keine automatisch vorgeschlagenen externen Abfragen ohne Freigabe bestätigen.
+
+5. Einen Stringbefund unabhängig eingrenzen.
+# Eigene gespeicherte Textstrings wörtlich durchsuchen
+  $ grep -nF 'Labor' berichte/strings.txt
+
+6. Bericht als Daten statt als ausführbaren Inhalt lesen.
+# JSON parsebar formatieren
+  $ jq . berichte/peframe.json > berichte/lesbar.json
+Keine extrahierten Skripte, Befehle oder Dateipfade als Shellcode übernehmen.
+
+FORTGESCHRITTEN:
+Importbefund verfolgen:
+1. Bibliothek/APIname lesen.
+2. Mögliche Funktion in offizieller APIreferenz verstehen.
+3. Importstelle im passenden Disassembler der eigenen Datei suchen.
+4. Querverweise und tatsächlich vorbereitete Argumente lesen.
+5. Nur dann eine eng formulierte Fähigkeitshypothese erstellen.
+Ein Import kann unbenutzt sein oder über einen allgemeinen Runtimebestand kommen.
+
+Sektionsbefund:
+Namen, Rohgröße, virtuelle Größe, Rechte und Entropie zusammen betrachten.
+Eine ausführbare/schreibbare Sektion kann Grund für weitere Prüfung sein,
+ist aber allein kein erfolgreicher Exploitnachweis.
+Ungewöhnliche Namen können aus einem legitimen Buildsystem stammen.
+
+Packing:
+Ein Packerhinweis erklärt möglicherweise geringe Import-/Stringabdeckung.
+Die verpackte Nutzlogik ist damit noch nicht analysiert.
+Kein unbekanntes Sample ausführen, um einen besseren Bericht zu erhalten.
+Eine eigene separat autorisierte entpackte Kopie erhält neuen Hash/Befundkontext.
+
+Signaturen:
+Vorhandene Signaturinformationen als Metadaten lesen.
+"Signed" nicht pauschal mit gültig, vertrauenswürdig oder ungefährlich übersetzen.
+Signaturprüfung braucht passende Vertrauenskette und Kontext.
+
+XOR:
+Ein gefundener XORstring kann zufällige Übereinstimmung sein.
+Schlüssel-/Fundort und tatsächliche Verwendung gegenprüfen.
+Aus einer passenden Zeichenfolge nicht automatisch vollständige Dekodierung
+der Datei behaupten.
+
+Vergleich zweier eigener Builds:
+Gleiche Tool-/Konfigurationsversion und getrennte Originalhashes.
+Headerzeitstempel können vom Build beeinflusst/manipuliert sein.
+Neue Heuristiktreffer nicht allein als neuen schädlichen Code bezeichnen.
+
+OPTIONEN:
+DATEI               Kurze Standardanalyse.
+-j DATEI            Vollständiger JSONbericht.
+-s DATEI            Stringausgabe.
+-x STRING DATEI     XORbezogene Suche nach bekannter Zeichenfolge.
+-i DATEI            Interaktiver Modus.
+-h                  Lokale Hilfe, Version/Konfigurationspfad beachten.
+
+Upstream garantiert nicht dieselbe Optionsfülle wie ein anderes PEwerkzeug.
+Keine erfundenen -r/-t-Flags zur Rekursion/Timeoutsteuerung hinzufügen.
+Für bessere Reproduzierbarkeit einzelne eigene Dateien und eindeutige
+Berichtsnamen verwenden.
+
+Dateiname steht je Option an konkreter Position; lokale Hilfe lesen.
+Konfigurationsdatei kann APIkeys enthalten: nicht cat in öffentliche Berichte.
+Die Beispiele setzen bewusst keine externen APIoptionen.
+
+AUSGABEN LESEN:
+Hash: Identität der analysierten Datei.
+Architektur: etwa PE32 oder PE32+, zusätzlich tatsächliche Machine beachten.
+Timestamp: Headerwert, keine vertrauenswürdige Entstehungszeit.
+Imports: deklarierte externe Funktionen.
+Sections: Layout-/Rechte-/Entropieinformationen.
+Strings: eingebettete oder vom Tool erkannte Texte.
+Packer/Anti-debug: heuristische Hinweise.
+
+Eine Hashanzeige ist keine Überprüfung gegen vertrauenswürdige Quelle.
+Ein APIname ist kein ausgeführter Aufruf.
+Ein Kandidat für Mutex-/URL-/Pfadtext ist noch kein Laufzeitobjekt.
+Feldbezeichnungen können je Version anders aussehen; JSONschlüssel zuerst lesen.
+
+Teilweise fehlende Kategorien können Format- oder Abhängigkeitsgrenzen bedeuten.
+Warnungen und Toolfehler zusammen mit dem Bericht aufbewahren.
+
+FEHLERDIAGNOSE:
+Import-/Dependencyfehler:
+Lokale Python-/Paketversion prüfen. Keine Installationszusage aus diesem Blatt.
+
+Nicht unterstütztes Format:
+file und lokalen Funktionsumfang lesen; EXE-Endung nicht als Beweis behandeln.
+
+JSON ungültig:
+Diagnose-/Statusausgabe kann sich eingemischt haben.
+Gewählten -j-Modus, stdout/stderr und tatsächlichen Fehler lesen.
+
+Überraschender externer Bezug:
+Optionale APIkonfiguration prüfen und lokale Analysebedingungen klären.
+Keinen APIkey in den Bericht übernehmen.
+
+Viele "verdächtige" APIs:
+Funktionalität und Aufrufkontext beurteilen, keine Trefferzahl als Risikoscore.
+
+Leere Stringliste:
+Packing, Kodierung, Größen-/Parsergrenzen oder formatbedingte Inhalte bedenken.
+
+ARBEITSABLAUF:
+1. Eigene Eingabe kopieren und Hash sichern.
+2. Lokale Version/Abhängigkeiten und externe Integrationen prüfen.
+3. Kurzen und strukturierten Bericht erzeugen.
+4. Format/Architektur/Sektionen zuerst lesen.
+5. Einen konkreten Import-/String-/Packerhinweis gegenprüfen.
+6. Fundkoordinaten mit richtiger RVA-/Offsetart notieren.
+7. Bericht als Triage mit offenen Fragen formulieren.
+8. Originalhash kontrollieren; keine Datei/Extrakte ausführen.
+
+# Eigene Eingabeintegrität erneut prüfen
+  $ sha256sum -c eingabe.sha256
+
+GRENZEN:
+Heuristische statische Triage, keine sichere Herkunfts-/Malwareentscheidung.
+Externe Integrationen und Plattformabhängigkeiten müssen lokal geklärt sein.
+Keine Dateianalyse, APIabfrage oder Ausführung wurde hier tatsächlich gestartet.
+
+HILFE:
+# Tatsächliche lokale Optionen und Konfigurationshinweise lesen
+  $ peframe -h
+Die offizielle README erläutert die vier Analyse-/Ausgabewege und optionale API.
+
+QUELLEN:
+https://github.com/guelfoweb/peframe
+Geprüft: 2026-10-23

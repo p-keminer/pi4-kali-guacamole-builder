@@ -1,0 +1,187 @@
+TOOL: dnsrecon – Eigene DNS-Zonen strukturiert inventarisieren
+KATEGORIE: Netzwerk
+ZWECK:
+  Ein eigenes DNS-Labor mit ausgewählten Standard-, Dienst- und Namensabfragen
+  erfassen und Ergebnisse samt Resolver, Umfang und Fehlern dokumentieren.
+
+VORAUSSETZUNGEN:
+  dnsrecon, ein erreichbarer eigener DNS-Server und eine eigene Laborzone.
+  Kein sudo nötig. UDP/TCP 53 müssen für die jeweilige Prüfung erreichbar sein.
+  Alle NS-/MX-/SRV-Ziele der Testzone gehören zum vereinbarten Laborumfang.
+
+GRUNDLAGEN:
+  DNS verknüpft Namen mit verschiedenen Datensatztypen, nicht nur IP-Adressen.
+  A/AAAA liefern Adressen, NS nennt Nameserver, MX Mailserver, SOA Zonenmetadaten.
+  SRV nennt Dienst, Ziel, Port, Priorität und Gewicht.
+  Ein rekursiver Resolver und ein autoritativer Zonenserver haben verschiedene
+  Rollen. Antworten eines Caches sind nicht automatisch der neueste Zonenstand.
+  Grundform: dnsrecon -d ZONE -n SERVER -t TYP [OPTIONEN]
+  -t bestimmt die Abfragegruppe. std umfasst mehrere Standard-/SRV-Abfragen,
+  srv eine Menge gebräuchlicher Dienstnamen; das ist keine einzelne DNS-Frage.
+  Mit -D und -t brt werden Kandidatennamen aus einer eigenen Datei abgefragt.
+  Hier ist das eine kurze bekannte Laborliste, keine große fremde Wörterliste.
+  -a ergänzt Zonentransfer bei std. -t axfr ist die ausdrückliche Transferprüfung.
+  Ein verweigerter Transfer ist nicht gleichbedeutend mit einer kaputten Zone.
+  Einige Zusatzmodi nutzen Suchmaschinen oder Drittanbieter. Die Beispiele
+  verwenden diese nicht und benötigen keine API-Schlüssel.
+  -n bestimmt den verwendeten Server, ist aber keine Netzwerk-Sandbox:
+  Gefundene autoritative Server und Dienstnamen müssen ebenfalls im Umfang liegen.
+
+PLATZHALTER:
+  lab.example.test ist die eigene Laborzone.
+  192.0.2.10 ist ihr eigener DNS-Server/Resolver; nicht durch öffentliche
+  Resolver ersetzen, weil .test-Namen dort nicht zur eigenen Zone auflösen.
+  www, mail und intranet sind drei vereinbarte eigene Kandidaten.
+  lab-dns-names.txt ist ihre neue Datei; lab-dns.json/.xml/.csv sind Berichte.
+
+SCHNELLSTART:
+  # Standardinformationen der eigenen Zone mit begrenzter Parallelität lesen.
+  $ dnsrecon -d lab.example.test -n 192.0.2.10 -t std \
+      --threads 1 --lifetime 3
+  # Nur die gebräuchlichen SRV-Abfragen für diese Zone ausführen.
+  $ dnsrecon -d lab.example.test -n 192.0.2.10 -t srv \
+      --threads 1 --lifetime 3
+  --threads 1 reduziert Parallelität; es ist weder eine feste Anfragenrate
+  noch die Zusage, dass genau eine Anfrage pro Sekunde entsteht.
+
+BEISPIELE:
+  1. Befunde strukturiert speichern
+  # Eine neue JSON-Datei für den Standardlauf schreiben.
+  $ dnsrecon -d lab.example.test -n 192.0.2.10 -t std \
+      --threads 1 --lifetime 3 -j lab-dns.json
+  # Für einen anderen vereinbarten Lauf eine separate XML-Datei verwenden.
+  $ dnsrecon -d lab.example.test -n 192.0.2.10 -t srv \
+      --threads 1 --lifetime 3 -x lab-dns-srv.xml
+  Das sind verschiedene Läufe, kein atomarer gemeinsamer Snapshot.
+  Vorhandene Dateinamen sichern oder neue Namen verwenden.
+
+  2. UDP/TCP-Verhalten vergleichen
+  # Dieselbe Standardabfrage ausdrücklich über TCP durchführen.
+  $ dnsrecon -d lab.example.test -n 192.0.2.10 -t std \
+      --tcp --threads 1 --lifetime 3
+  DNS über TCP ist ein regulärer Betriebsweg. TCP-Erfolg bei UDP-Timeout
+  lenkt den Blick auf UDP-Pfad, Fragmentierung oder Antwortgröße.
+
+  3. Eine kurze eigene Namensliste prüfen
+  # Nur drei tatsächlich vereinbarte Labornamen als Präfixe ablegen.
+  $ printf '%s\n' 'www' 'mail' 'intranet' > lab-dns-names.txt
+  # Den gesamten Kandidatenumfang kontrollieren.
+  $ cat lab-dns-names.txt
+  # Die Kandidaten als Namen unterhalb der eigenen Zone auflösen.
+  $ dnsrecon -d lab.example.test -n 192.0.2.10 -t brt \
+      -D lab-dns-names.txt --threads 1 --lifetime 3 -j lab-dns-names.json
+  Der Modusname brt ändert nichts daran, dass hier nur die drei benannten
+  eigenen Kandidaten vorgesehen sind. Wildcard-Antworten separat beurteilen.
+
+  4. Einzelnen eigenen Reverse-Bereich prüfen
+  # Genau eine eigene IPv4-Adresse per PTR prüfen.
+  $ dnsrecon -n 192.0.2.10 -t rvl -r 192.0.2.10/32 \
+      --threads 1 --lifetime 3
+  PTR-Daten liegen in einer Reverse-Zone und können unabhängig von A-Daten
+  fehlen oder abweichen. Reverse-Lookup ist keine Eigentumsprüfung.
+
+  5. Einen CSV-Bericht für Sichtprüfung erzeugen
+  # Eine neue CSV-Datei des begrenzten Standardlaufs schreiben.
+  $ dnsrecon -d lab.example.test -n 192.0.2.10 -t std \
+      --threads 1 --lifetime 3 -c lab-dns.csv
+  Bei Tabellenprogrammen sind importierte DNS-Texte untrusted Input.
+  CSV-Feldformat und Typen zuerst lesen; keine feste Spaltenfolge erfinden.
+
+FORTGESCHRITTEN:
+  Zonentransfer ausdrücklich prüfen
+  # Nur für die eigene Zone und alle darin eigenen NS eine AXFR-Prüfung ausführen.
+  $ dnsrecon -d lab.example.test -n 192.0.2.10 -t axfr \
+      --threads 1 --lifetime 3 -j lab-dns-axfr.json
+  AXFR kann einen großen Teil des Zoneninhalts liefern und unterliegt eigenen
+  Zugriffsregeln. Ein erlaubter Transfer an einen berechtigten Sekundärserver
+  ist nicht pauschal ein Fehler; Quelle und Transferpolicy zählen.
+
+  Rekursion bewusst unterscheiden
+  # Autoritative Sicht ohne gesetztes Recursion-Desired-Bit vergleichen.
+  $ dnsrecon -d lab.example.test -n 192.0.2.10 -t std \
+      --disable_recurs --threads 1 --lifetime 3
+  Das ist nicht dasselbe wie --disable_check_recursion: Letzteres schaltet
+  nur die zusätzliche Prüfung des Rekursionsverhaltens ab.
+
+  Wildcards sauber auswerten
+  Eine Zone kann unbekannte Namen auf eine Standardadresse abbilden.
+  Ein Treffer auf www ist dann noch kein Beleg für einen expliziten www-Eintrag.
+  -f filtert beim Speichern Ergebnisse, die zur erkannten Wildcard-IP passen.
+  Das kann auch legitime gleich adressierte Namen entfernen.
+  --iw setzt trotz Wildcard fort; nicht blind als "Reparatur" ergänzen.
+  Erwartete Zone und eine gezielte dig-Abfrage helfen bei der Einordnung.
+
+OPTIONEN:
+  -d ZONE         Eigene DNS-Zone auswählen.
+  -n SERVER       Verwendeten Nameserver ausdrücklich festlegen.
+  -t std|srv|brt|rvl|axfr  Fachlichen Abfrageumfang bestimmen.
+  -D DATEI        Namenskandidaten für brt; kein Ersatz für -t brt.
+  -r BEREICH      Zielmenge der Reverse-Abfragen, hier genau /32.
+  --threads N     Parallelität; keine feste Anfragenrate.
+  --lifetime SEK  Wartezeit für eine DNS-Anfrage, kein Gesamtzeitlimit.
+  --tcp           DNS-Abfragen über TCP.
+  -j / -x / -c    JSON-, XML- bzw. CSV-Ergebnisdatei.
+  -a              AXFR zusätzlich zum Standardlauf.
+  --disable_recurs  Recursion-Desired-Bit der Abfragen nicht setzen.
+  -f              Erkannte Wildcard-IP beim Speichern von brt-Treffern filtern.
+  -b/-y/-k        Externe Bing-/Yandex-/crt.sh-Suche; nicht Teil dieser Beispiele.
+  -w/-s           Können weitere Whois-/SPF-abgeleitete Reverse-Bereiche öffnen;
+                  ohne eigenen zusätzlichen Umfang nicht beiläufig einschalten.
+
+AUSGABEN LESEN:
+  Illustrative Einträge, keine realen Messergebnisse:
+    A     www.lab.example.test       192.0.2.10
+    MX    lab.example.test           mail.lab.example.test
+    SRV   ...                       lab.example.test:443
+  Der Typ bestimmt die Bedeutung; ein SRV-Port ist nicht der DNS-Serverport.
+  Eine IP bestätigt Namensdaten, keine erreichbare Anwendung.
+  TTL ist eine Cache-Lebensdauer und kein Änderungszeitpunkt.
+  NXDOMAIN bedeutet "Name nicht vorhanden" in dieser Antwortsicht.
+  NOERROR ohne gewünschten Typ kann "Name vorhanden, Typ fehlt" bedeuten.
+  REFUSED und SERVFAIL sind Fehler/Richtlinienbefunde, keine negativen Namen.
+  JSON allein beweist nicht, dass jede Unterabfrage erfolgreich war.
+
+FEHLERDIAGNOSE:
+  .test-Zone liefert nichts:
+    Expliziten eigenen Server -n und die dortige Zone prüfen. Öffentliche
+    Resolver kennen die private Laborzone normalerweise nicht.
+  Timeouts trotz kleiner Liste:
+    UDP/TCP 53 und direkte dig-Einzelabfrage vergleichen. Erst dann die
+    Anfragefrist ändern, nicht die Parallelität erhöhen.
+  Alle Kandidaten zeigen dieselbe IP:
+    Wildcard bzw. umschreibenden Resolver prüfen; den Treffer nicht automatisch
+    als explizit angelegten Host zählen.
+  AXFR verweigert:
+    Vorgesehene Quell-IP, Transferberechtigung und Zonenrolle klären.
+    Nicht DNS insgesamt als defekt bewerten.
+  SRV verweist auf unbekannte Ziele:
+    Vor weiteren Abfragen die Eigentums-/Scopegrenze prüfen. DNS ist eine
+    Namensreferenz, keine Erlaubnis für beliebige gefundene Systeme.
+  Bericht unvollständig:
+    Konsole, Abbruch, Fristen und gewählte Typen festhalten; Teilbefund markieren.
+
+ARBEITSABLAUF:
+  1. Eigene Zone, Server und erwartete Standardrecords notieren.
+  2. std mit einem Thread ausführen und SOA/NS/MX-Ziele auf eigenen Umfang prüfen.
+  3. Bei Problemen eine passende Einzelabfrage mit dig gegen denselben Server lesen.
+  4. srv bzw. die genau drei eigenen Namen als gesonderten Schritt erfassen.
+  5. Wildcard-, NXDOMAIN- und Fehlerfälle auseinanderhalten.
+  6. AXFR nur bei einer ausdrücklich vorgesehenen Transferprüfung hinzufügen.
+  7. Berichte mit Version, Zeit, Resolver, Typen und unvollständigen Abschnitten
+  sichern.
+
+GRENZEN:
+  Kein vollständiger Nachweis aller Namen, Dienste oder DNS-Sicherheitsmerkmale.
+  Resolvercache, Split-DNS und Views können legitime Unterschiede erzeugen.
+  Die Drittanbieter-/API-Modi haben eigene Datenweitergabe- und Umfangsgrenzen.
+  Dieses Dokument führt keine Abfragen aus und behauptet keine Toolinstallation.
+
+HILFE:
+  # Auswahl, Dateiformate und lokale Versionsvarianten prüfen.
+  $ dnsrecon -h
+  # Installierte Version ohne Domainabfrage anzeigen.
+  $ dnsrecon -V
+
+QUELLEN:
+  https://www.kali.org/tools/dnsrecon/
+Geprüft: 2026-10-23

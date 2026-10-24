@@ -1,0 +1,161 @@
+TOOL: subfinder – Subdomainhinweise aus passiven Quellen sammeln
+KATEGORIE: OSINT
+
+ZWECK:
+Öffentliche Datenquellen nach Namen unter einer eigenen Domain befragen.
+Ohne aktive Auflösung bleiben Ergebnisse zunächst unbestätigte Namenshinweise.
+
+VORAUSSETZUNGEN:
+Installiertes Subfinder und Zugriff auf verwendete Anbieter.
+Manche Quellen benötigen separat eingerichtete Zugangsdaten; ausgabe/ besteht.
+
+GRUNDLAGEN:
+Subfinder befragt passive Anbieter nach Namen unter einer Domain.
+Ein gefundener Name ist zunächst ein Indiz.
+Er muss weder heute im DNS stehen noch einen erreichbaren Webdienst besitzen.
+Ein alter Zertifikatsname kann längst außer Betrieb sein.
+
+Eine Domainliste enthält eine eigene Wurzeldomain je Zeile.
+Quellenauswahl begrenzt die Herkunft, nicht jede Eigentumsfrage.
+Manche Anbieter benötigen getrennt konfigurierte Zugänge.
+-all nimmt mehr Quellen hinzu und vergrößert Abdeckung und Aufwand.
+-recursive wählt Quellen für tiefer liegende Namen.
+Das ist keine vollständige rekursive DNS-Bruteforce.
+
+-rl begrenzt die Anbieteranfragen.
+-duc schaltet automatische Versionsabfragen ab.
+Eine zusätzliche aktive Namensauflösung ist ein anderer Umfang.
+Für die Übung eine selbst bekannte kleine eigene Domainstruktur nutzen.
+Passive Quellenrecherche verlässt trotzdem den eigenen Rechner.
+
+PLATZHALTER:
+lab.example.test: reservierte Domain, gewöhnlich ohne reale Fundstellen.
+lab/domains.txt: eigene ausdrücklich erlaubte Domains.
+
+SCHNELLSTART:
+1. Mit -ls vorhandene Quellen und benötigte Zugänge ansehen.
+2. Nur eine eigene erlaubte Wurzeldomain einsetzen.
+3. Mit einer Quelle und niedriger Rate beginnen.
+4. Jeden Namen als Hinweis mit Quelle und Zeitbezug dokumentieren.
+5. Vor aktiver Auflösung Scope erneut bestätigen.
+6. Nicht verfügbare Quellen oder fehlende Schlüssel offen nennen.
+
+BEISPIELE:
+# Verfügbare Quellen ohne Domainrecherche auflisten.
+  $ subfinder -ls -duc
+
+# Nur eine passive Zertifikatsquelle zur Beispieldomain befragen.
+  $ subfinder -d lab.example.test -s crtsh -rl 1 -duc
+
+# Ergebnisse einer eigenen kleinen Domainliste als JSONL ausgeben.
+  $ subfinder -dL lab/domains.txt -oJ -rl 1 -duc
+
+# Gefundene Namen als einfache Textdatei sichern.
+  $ subfinder -d lab.example.test -o ausgabe/subs.txt -rl 1 -duc
+
+# Lokale Version bestimmen.
+  $ subfinder -version
+
+FORTGESCHRITTEN:
+Quellenvergleich:
+Zertifikatsquellen und historische URL-Indizes sehen unterschiedliche Bestände.
+Treffermengen müssen daher nicht gleich sein.
+-s wählt Quellen; -es kann eine benannte Quelle ausschließen.
+Zugänge nicht als kopierbare persönliche Schlüssel in Berichte schreiben.
+
+# Eigene Beispieldomain nur mit gewählter Zertifikatsquelle untersuchen.
+  $ subfinder -d lab.example.test -s crtsh -rl 1 -duc -oJ \
+    -o ausgabe/subfinder-quellen.jsonl
+
+JSONL:
+-oJ erhält strukturierte Ergebnisse.
+Je Version stehen zusätzliche Herkunftsangaben zur Verfügung.
+Ein Name aus mehreren abhängigen Quellen ist nicht automatisch mehrfach unabhängig
+belegt.
+Vor Folgeverwendung Eigentums-/Domain-Grenzen kontrollieren.
+
+Tiefere Namen:
+Elternnamen können weitere passive Hinweise besitzen.
+-recursive beschränkt Provider auf dafür geeignete Quellen.
+Es beweist keine vollständige Erfassung des gesamten DNS-Baums.
+
+# Geeignete passive Quellen für das eigene Domainbeispiel auswählen.
+  $ subfinder -d lab.example.test -recursive -rl 1 -duc
+
+Listen:
+-dL liest mehrere eigene Wurzeldomains.
+Die Liste multipliziert Provideraufwand und erschwert die Auswertung.
+Bei Vergleichen dieselben Eingaben und Provider verwenden.
+
+# Eine kleine eigene Domainliste kontrolliert abfragen.
+  $ subfinder -dL lab/domains.txt -oJ -rl 1 -duc \
+    -o ausgabe/subfinder-liste.jsonl
+
+Originalnamen erhalten, auch wenn eine Arbeitsansicht normalisiert wird.
+Aktive Auflösung und HTTP-Probing getrennt von dieser Recherche dokumentieren.
+
+OPTIONEN:
+-d DOMAIN   Eine Domain auswählen.
+-dL DATEI   Eigene Domainliste lesen.
+-s QUELLE   Einzelne passive Datenquelle auswählen.
+-ls         Verfügbare Quellen auflisten.
+-rl N       Globale Anfragerate pro Sekunde begrenzen.
+-oJ         JSONL-Ausgabe verwenden.
+-o DATEI    Ergebnisdatei bestimmen.
+-duc        Automatische Updateprüfung abschalten.
+
+AUSGABEN LESEN:
+Illustrativer eigener Hinweis:
+  docs.lab.example.test
+Eine Quelle hat diesen Namen geliefert.
+Das ist weder aktuelle DNS-Auflösung noch HTTP-Erreichbarkeit.
+JSONL kann Herkunftsfelder besitzen; lokales Schema ansehen.
+Leere Quelle und wegen fehlendem Schlüssel ungenutzte Quelle unterscheiden.
+Ein alter Name kann inzwischen einen anderen Bezug besitzen.
+Passive Namenrecherche ist kein Portinventar.
+Die Beispielzeile ist keine reale Beobachtung.
+
+FEHLERDIAGNOSE:
+Fehlender API-Schlüssel:
+Betroffene Quelle ist nicht vollständig genutzt worden.
+Vorhandene Ergebnisse behalten, Abdeckung begrenzen.
+
+Keine Namen:
+Bei .test normal; bei eigener echter Domain Providerverfügbarkeit vergleichen.
+Leerer Providerbestand ist kein Existenzbeweis.
+
+Unerwartete fremde Namen:
+Wurzeldomain, Quelle und exakte Domain-Grenzen prüfen.
+Neue Eigentumsbereiche nicht automatisch übernehmen.
+
+429/Quota:
+Anbieterraten beachten.
+Nicht durch wechselnde Identitäten ausweichen.
+
+JSONL enthält Zusatztext:
+Dateiausgabe und Terminalmeldungen trennen.
+Fehlerkanal zusammen mit Originaldatei kontrollieren.
+
+ARBEITSABLAUF:
+1. Eigene Zuständigkeit und Domainumfang aufschreiben.
+2. Verfügbare Quellen und fehlende Zugänge dokumentieren.
+3. Einzelquelle bei niedriger Rate nutzen.
+4. Namen mit Provenienz aufbewahren.
+5. Zweite Quelle als separate Ergänzung vergleichen.
+6. Eigentumsbezug und Aktualität überprüfen.
+7. Aktive Bestätigung ausdrücklich separat durchführen.
+8. Fehlende Quellen nicht als Negativbefund ausgeben.
+
+GRENZEN:
+Quellenabfragen gehen an Dritte. Fehlende API-Schlüssel, Limits und veraltete
+Indexdaten können Ergebnisse verkürzen. Keine aktive Auflösung einschalten,
+wenn ausschließlich passive Recherche vereinbart ist. Namen können inzwischen
+anderen Betreibern gehören; aktuelle Zuständigkeit separat prüfen.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ subfinder -h
+
+QUELLEN:
+https://www.kali.org/tools/subfinder/
+Geprüft: 2026-10-23

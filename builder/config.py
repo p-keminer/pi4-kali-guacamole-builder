@@ -1,10 +1,24 @@
 """Small shared input contract; no secrets in validation errors."""
 from dataclasses import dataclass, field
 import re
+from .components import Selection, validate_selections
 
 
 class ConfigError(ValueError):
     pass
+
+
+DEFAULT_HOSTNAME = "kali-pi4"
+HOSTNAME_ERROR = "Gerätename: 1 bis 63 Buchstaben (a–z), Ziffern oder Bindestriche verwenden; Anfang und Ende müssen Buchstabe oder Ziffer sein."
+
+
+def validate_hostname(value):
+    if not isinstance(value, str):
+        raise ConfigError(HOSTNAME_ERROR)
+    value = value.strip()
+    if not value.isascii() or not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", value.lower()):
+        raise ConfigError(HOSTNAME_ERROR)
+    return value.lower()
 
 
 @dataclass(frozen=True)
@@ -22,17 +36,39 @@ class RemoteAccess:
 
 
 @dataclass(frozen=True)
+class FanConfiguration:
+    enabled: bool = False
+    on_celsius: int = 60
+    off_celsius: int = 50
+
+
+def validate_fan(data):
+    if not isinstance(data, dict) or set(data) != {"enabled", "on_celsius", "off_celsius"}:
+        raise ConfigError("Lüfter: Automatik und beide Temperaturen angeben.")
+    if type(data["enabled"]) is not bool:
+        raise ConfigError("Lüfterautomatik aktivieren oder deaktivieren.")
+    if (type(data["on_celsius"]) is not int or type(data["off_celsius"]) is not int
+            or not 20 <= data["off_celsius"] < data["on_celsius"] <= 80):
+        raise ConfigError("Lüfter: ganze Temperaturen mit 20 ≤ Aus < Ein ≤ 80 °C verwenden.")
+    return FanConfiguration(**data)
+
+
+@dataclass(frozen=True)
 class Configuration:
     ssid: str
     devices: tuple[Device, ...]
     remote: RemoteAccess | None = None
     keyboard_layout: str = "de"
+    components: tuple[Selection, ...] = ()
+    fan: FanConfiguration | None = None
+    hostname: str = DEFAULT_HOSTNAME
 
 
 def validate(data: dict) -> Configuration:
     if (not isinstance(data, dict) or not {"ssid", "devices"} <= set(data)
-            or set(data) - {"ssid", "devices", "remote", "keyboard_layout"}):
+            or set(data) - {"ssid", "devices", "remote", "keyboard_layout", "components", "fan", "hostname"}):
         raise ConfigError("WLAN-Name und Steuergeräte angeben.")
+    hostname = validate_hostname(data.get("hostname", DEFAULT_HOSTNAME))
     keyboard_layout = data.get("keyboard_layout", "de")
     if keyboard_layout not in ("de", "us"):
         raise ConfigError("Tastaturlayout muss de oder us sein.")
@@ -84,4 +120,13 @@ def validate(data: dict) -> Configuration:
         if not isinstance(direct_ssh, bool):
             raise ConfigError("SSH im Steuernetz: aktivieren oder deaktivieren.")
         remote = RemoteAccess(username, password, direct_ssh)
-    return Configuration(ssid, tuple(devices), remote, keyboard_layout)
+    try:
+        components = validate_selections(data.get("components", []))
+    except ValueError as error:
+        raise ConfigError(str(error)) from error
+    fan = None
+    if any(item.id == "fan-control" for item in components):
+        fan = validate_fan(data["fan"]) if "fan" in data else FanConfiguration()
+    elif "fan" in data:
+        raise ConfigError("Lüfterkonfiguration benötigt die ausgewählte Komponente fan-control.")
+    return Configuration(ssid, tuple(devices), remote, keyboard_layout, components, fan, hostname)

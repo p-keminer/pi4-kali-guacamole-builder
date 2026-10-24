@@ -1,0 +1,332 @@
+PROBLEMREGISTER: Von der Frage zur Erklärung und zum passenden Werkzeug
+VERSION: 2026-10-23
+
+SUCHEN:
+  $ grep -nHi -- 'Zertifikat' *.txt
+  $ less -p 'Internet' 04-probleme.txt
+ERKLÄRUNG beschreibt den Prüfgedanken; BLÄTTER nennt Dateien im selben Ordner.
+In 03-begriffe.txt stehen kurze Definitionen zu den verwendeten Fachwörtern.
+
+FRAGE: Welcher Befehl hilft mir, wenn ich den Toolnamen nicht kenne?
+ERKLÄRUNG: Hier nach der Aufgabe suchen, danach das genannte Blatt öffnen.
+Für installierte Handbücher ist zusätzlich apropos SUCHWORT nützlich.
+BLÄTTER: 00-start.txt, 01-index.txt, 03-begriffe.txt
+
+FRAGE: Wie suche ich Dateien nach Name, Datum, Größe oder Inhalt?
+ERKLÄRUNG: Dateisuche und Inhaltssuche trennen; für Namen find, für Text grep.
+BLÄTTER: find.txt, grep.txt, xargs.txt
+
+FRAGE: Wie bearbeite ich Textspalten, CSV, JSON oder YAML?
+ERKLÄRUNG: Einfache Trennzeichen mit cut/awk; strukturierte Daten mit jq/yq.
+BLÄTTER: cut.txt, awk.txt, sed.txt, sort.txt, uniq.txt, jq.txt, yq.txt
+
+FRAGE: Wie lese ich lange Ausgaben seitenweise und finde eine bestimmte Stelle?
+ERKLÄRUNG: less kann vor/zurück und suchen; head/tail zeigen Anfang/Ende.
+BLÄTTER: less.txt, 00-start.txt
+
+FRAGE: Kein Internet, obwohl WLAN verbunden ist?
+ERKLÄRUNG: Verbindung, IP-Adresse, Route, Namensauflösung und HTTPS einzeln prüfen.
+Ein WLAN-Symbol belegt nur einen Teil dieses Weges.
+BLÄTTER: nmcli.txt, ip.txt, ping.txt, dig.txt, curl.txt
+
+FRAGE: Welche Schnittstelle, MAC-Adresse, IP oder Standardroute verwende ich?
+ERKLÄRUNG: Schnittstellenzustand und Route zum konkreten Ziel lesen.
+Eine fe80-Adresse ist IPv6 und keine MAC-Adresse.
+BLÄTTER: ip.txt, nmcli.txt, iw.txt, 03-begriffe.txt
+
+FRAGE: DNS funktioniert nicht, Timeout, NXDOMAIN oder SERVFAIL?
+ERKLÄRUNG: Einen bestimmten Resolver und Eintragstyp gezielt abfragen.
+Antwortfehler und fehlende Antwort unterscheiden; anschließend HTTPS separat testen.
+BLÄTTER: dig.txt, host.txt, nslookup.txt, dnsrecon.txt
+
+FRAGE: Erreicht ein Abruf das Ziel auch ohne funktionierende DNS-Auflösung?
+ERKLÄRUNG: curl kann einen Namen gezielt einer bekannten eigenen Ziel-IP zuordnen.
+So bleiben Hostname und TLS-Prüfung erhalten, während DNS getrennt geprüft wird.
+BLÄTTER: curl.txt, openssl.txt
+
+FRAGE: Wo wird die Verbindung langsam oder unterbrochen?
+ERKLÄRUNG: Route und mehrere Messpunkte ansehen. Einzelner Pingverlust kann
+Antwortbegrenzung bedeuten und beweist noch keinen Paketverlust der Anwendung.
+BLÄTTER: mtr.txt, traceroute.txt, tracepath.txt, ping.txt, tcpdump.txt
+
+FRAGE: Welcher Prozess belegt einen Port, und hört der Dienst wirklich zu?
+ERKLÄRUNG: Lokale Listener und Prozesszuordnung mit ss/lsof lesen.
+Erreichbarkeit von einem anderen Rechner ist eine zusätzliche Prüfung.
+BLÄTTER: ss.txt, lsof.txt, ps.txt, ncat.txt, nmap.txt
+
+FRAGE: Port offen, geschlossen oder durch Firewall gefiltert?
+ERKLÄRUNG: Einen ausdrücklich erwarteten Zielport prüfen und das Ergebnis mit
+Listener und Firewallkonfiguration vergleichen; eine Portklasse ist kein Sicherheitsaudit.
+BLÄTTER: nmap.txt, nping.txt, ss.txt, 03-begriffe.txt
+
+FRAGE: Wie zeichne ich genau eine Verbindung oder nur DNS-Verkehr auf?
+ERKLÄRUNG: Erst Schnittstelle und Capturefilter auswählen, dann Aufnahme starten.
+Gespeicherte PCAPs lassen sich später mit Anzeigefiltern untersuchen.
+BLÄTTER: tcpdump.txt, tshark.txt, wireshark.txt, bettercap.txt
+
+FRAGE: HTTPS meldet Zertifikatsfehler, falschen Namen oder abgelaufenes Zertifikat?
+ERKLÄRUNG: Erwarteten Servernamen, Uhrzeit, Gültigkeitszeitraum und CA-Kette prüfen.
+Prüfung nicht einfach abschalten; eine feste IP ersetzt den Zertifikatsnamen nicht.
+BLÄTTER: openssl.txt, curl.txt, testssl.txt, sslscan.txt
+
+FRAGE: TLS-Handshake scheitert mit EOF, Reset oder Timeout?
+ERKLÄRUNG: Fehlercode, Zeitpunkt, Ziel und gewählten Netzweg festhalten.
+Ein später erfolgreicher Abruf belegt Rückkehr, erklärt aber nicht den Erstfehler.
+BLÄTTER: curl.txt, openssl.txt, tcpdump.txt, 02-arbeitsablaeufe.txt
+
+FRAGE: Warum zeigt der Browser eine andere öffentliche IP als ein Testbefehl?
+ERKLÄRUNG: Verschiedene Schnittstellen, Proxys, IPv4/IPv6 oder gespeicherte Antworten
+können verschiedene Wege ergeben. Den tatsächlichen Anwendungsweg prüfen.
+BLÄTTER: ip.txt, curl.txt, ss.txt, tcpdump.txt
+
+FRAGE: Läuft mein Verkehr über Tor, und was ist ein DNS- oder IPv6-Leak?
+ERKLÄRUNG: Öffentlichen Ausgang, DNS-Weg und IPv6 getrennt prüfen. Bei diesem Pi
+zusätzlich die Komponentenhilfe unter help/docs/de für Share und Tor verwenden.
+BLÄTTER: dig.txt, ip.txt, tcpdump.txt, 03-begriffe.txt
+
+FRAGE: ARP-Warnung oder wechselnde MAC-Adresse: ist das ein Angriff?
+ERKLÄRUNG: Betroffene IP, Schnittstelle und Zeit mit eigenen VM-/Adapterereignissen
+vergleichen. Ein einzelner MAC-Wechsel beweist weder Angriff noch Entwarnung.
+BLÄTTER: ip.txt, arping.txt, arp-scan.txt, tcpdump.txt
+
+FRAGE: Welche Geräte und Dienste gehören zu meinem eigenen Labornetz?
+ERKLÄRUNG: Eigene Zielbereiche vorher festlegen; lokale Nachbarn und anschließend
+ausgewählte Dienste inventarisieren. Passives Beobachten und aktive Proben unterscheiden.
+BLÄTTER: netdiscover.txt, arp-scan.txt, fping.txt, nmap.txt, nbtscan.txt
+
+FRAGE: SMB-Freigabe, Windows-RPC oder SNMP-Daten lesen?
+ERKLÄRUNG: Passenden Protokollclient und eigene Berechtigungen verwenden.
+Eine sichtbare Freigabe bedeutet noch keine Erlaubnis, alle Inhalte zu lesen.
+BLÄTTER: smbclient.txt, rpcclient.txt, enum4linux-ng.txt, snmpwalk.txt, impacket.txt
+
+FRAGE: Eigene Domain, Subdomains, DNS-Zone oder öffentliche Metadaten untersuchen?
+ERKLÄRUNG: Autoritative DNS-Abfragen und externe OSINT-Quellen unterscheiden.
+Quellenzugriffe und deren API-Voraussetzungen im jeweiligen Blatt nachlesen.
+BLÄTTER: dnsenum.txt, dnsrecon.txt, subfinder.txt, amass.txt, theharvester.txt
+
+FRAGE: Eigene Webanwendung verstehen, Anfragen ansehen oder nachbauen?
+ERKLÄRUNG: Normale Anfrage und Antwort zuerst nachvollziehen; dann gezielte Varianten.
+BLÄTTER: curl.txt, burpsuite.txt, zaproxy.txt, mitmproxy.txt, whatweb.txt
+
+FRAGE: Verborgene Pfade oder Parameter meiner Web-Laboranwendung finden?
+ERKLÄRUNG: Eigene kleine Wortliste und ausdrücklich erlaubten Scope festlegen.
+Gleiche Statuscodes, Soft404 und dynamische Antwortgrößen können Fehlfunde erzeugen.
+BLÄTTER: ffuf.txt, feroxbuster.txt, gobuster.txt, dirsearch.txt, seclists.txt
+
+FRAGE: Links crawlen oder frühere öffentliche URLs auswerten?
+ERKLÄRUNG: Ein Crawler fragt die Anwendung an; Archive/OSINT sind andere Quellen.
+Weiterleitungen und Scope können zusätzliche Ziele ins Spiel bringen.
+BLÄTTER: katana.txt, hakrawler.txt, gau.txt, waybackurls.txt, httpx.txt
+
+FRAGE: Eigene Website auf SQL-Injection oder Command Injection prüfen?
+ERKLÄRUNG: Nur die vorbereitete eigene Testapp und den ausgewählten Parameter nutzen.
+Solche Prüfungen können bereits Datenbankabfragen oder Shellbefehle ausführen.
+BLÄTTER: sqlmap.txt, commix.txt, burpsuite.txt
+
+FRAGE: Quellcode, Secrets oder eine konkrete Schwachstellenregel prüfen?
+ERKLÄRUNG: Lokale Regeln und Suchumfang lesen. Ein Treffer braucht Kontext;
+keine geheimen Befunde in öffentliche Berichte übernehmen.
+BLÄTTER: semgrep.txt, gitleaks.txt, nuclei.txt, searchsploit.txt
+
+FRAGE: WLAN-Adapter fehlt, ist gesperrt oder unterstützt keinen Monitorbetrieb?
+ERKLÄRUNG: Funkblock, Geräteerkennung und Treiberfähigkeiten zuerst prüfen.
+Einen separaten Adapter verwenden, damit das Steuer-WLAN erhalten bleibt.
+BLÄTTER: rfkill.txt, iw.txt, airmon-ng.txt, nmcli.txt
+
+FRAGE: Wie starte und beende ich Monitorbetrieb am eigenen separaten WLAN-Adapter?
+ERKLÄRUNG: Tatsächlichen Schnittstellennamen nach dem Umschalten ablesen und
+beim Stoppen genau diesen verwenden. Globale Netzwerkdienste nicht blind beenden.
+BLÄTTER: airmon-ng.txt, iw.txt, airodump-ng.txt
+
+FRAGE: Wie werte ich einen eigenen WLAN-Mitschnitt oder WPA2-Test aus?
+ERKLÄRUNG: Aufnahmequalität und Verfahren prüfen. Ein fehlender Schlüssel kann
+an Mitschnitt oder Wortliste liegen und beweist keine allgemeine Passwortstärke.
+BLÄTTER: airodump-ng.txt, aircrack-ng.txt, wireshark.txt, kismet.txt
+
+FRAGE: Was ist eine unbekannte Datei, und welche Metadaten enthält sie?
+ERKLÄRUNG: Format, Prüfsumme, erste Bytes und lesbare Zeichen getrennt untersuchen.
+Dateiendungen können falsch sein; Metadaten können persönliche Angaben enthalten.
+BLÄTTER: file.txt, sha256sum.txt, xxd.txt, strings.txt, exiftool.txt, binwalk.txt
+
+FRAGE: Datenträger hat Lesefehler: zuerst retten oder sofort reparieren?
+ERKLÄRUNG: Zuerst eine Kopie mit dokumentiertem Fortschritt erzeugen, dann die
+Kopie untersuchen. Ein Reparaturschritt kann den ursprünglichen Befund ändern.
+BLÄTTER: ddrescue.txt, lsblk.txt, testdisk.txt, sleuthkit.txt
+
+FRAGE: Gelöschte Dateien oder verlorene Partitionen wiederfinden?
+ERKLÄRUNG: Dateisystemanalyse und signaturbasierte Rettung sind verschiedene Wege.
+Ausgaben auf einen anderen Datenträger schreiben; am Original nichts überschreiben.
+BLÄTTER: sleuthkit.txt, autopsy.txt, photorec.txt, foremost.txt, testdisk.txt
+
+FRAGE: PDF, Office-Dokument oder Makros statisch untersuchen?
+ERKLÄRUNG: Struktur und eingebettete Inhalte lesen, statt unbekannte Makros auszuführen.
+Ein auffälliger Begriff allein beweist keinen Schadcode.
+BLÄTTER: pdfid.txt, pdf-parser.txt, oletools.txt, yara.txt
+
+FRAGE: Speicherabbild auf Prozesse oder verdächtige Merkmale untersuchen?
+ERKLÄRUNG: Architektur, Betriebssystem und passende Symbole bestimmen.
+Eine Abbildanalyse ist keine neue Aufnahme des laufenden RAM.
+BLÄTTER: volatility3.txt, strings.txt, yara.txt
+
+FRAGE: ELF, Windows-PE oder Android-APK analysieren?
+ERKLÄRUNG: Format und Architektur vor dem Werkzeug wählen. Statische Analyse,
+Dekompilierung und tatsächliche Programmausführung unterscheiden.
+BLÄTTER: readelf.txt, objdump.txt, ghidra.txt, peframe.txt, apkid.txt, jadx.txt
+
+FRAGE: Eigenes Programm debuggen, Haltepunkt setzen oder Aufrufe verfolgen?
+ERKLÄRUNG: Debugsymbole helfen bei Quellzeilen. run startet das Programm;
+strace und ltrace verfolgen unterschiedliche Aufrufebenen.
+BLÄTTER: gdb.txt, strace.txt, ltrace.txt, radare2.txt, rizin.txt
+
+FRAGE: Eigene Passwort-Hashes testen oder Hashformat feststellen?
+ERKLÄRUNG: Format und Modus müssen passen. Eigene kleine Testliste verwenden;
+Offline-Prüfung und Online-Anmeldung sind nicht dasselbe.
+BLÄTTER: john.txt, hashcat.txt, hydra.txt, 03-begriffe.txt
+
+FRAGE: Dienst ist ausgefallen, CPU hoch oder Datei noch von einem Prozess geöffnet?
+ERKLÄRUNG: Status, Journal, Prozess und offene Dateien zusammen betrachten.
+Eine kurze CPU-Stichprobe allein erklärt keine historische Störung.
+BLÄTTER: systemctl.txt, journalctl.txt, ps.txt, lsof.txt
+
+FRAGE: Dateien sichern oder sicher per SSH übertragen?
+ERKLÄRUNG: Erst Zielpfad und geplante Änderungen ansehen; SSH-Hostschlüssel prüfen.
+Keine Hostschlüsselprüfung abschalten und keine unbemerkten Löschoptionen verwenden.
+BLÄTTER: rsync.txt, ssh.txt, tar.txt, sha256sum.txt
+
+FRAGE: Warum stimmen Zeilenzahlen oder Texttreffer nicht mit erwarteten Datensätzen überein?
+ERKLÄRUNG: Zeilen, Wörter, Felder und strukturierte Datensätze sind unterschiedliche
+Einheiten. Trennzeichen und Kodierung prüfen; vor der Statistik einen kleinen
+bekannten Ausschnitt ansehen. Bei JSON nicht mit bloßem Spaltenschnitt arbeiten.
+BLÄTTER: awk.txt, cut.txt, jq.txt, grep.txt, sort.txt, uniq.txt
+
+FRAGE: Warum zerlegt mein Befehl Dateinamen an Leerzeichen oder Zeilenumbrüchen?
+ERKLÄRUNG: Shell-Wortzerlegung und zeilenweise Verarbeitung sind für beliebige
+Dateinamen ungeeignet. Zitierte Argumente sowie find -print0 und xargs -0
+zusammen verwenden; die Dateien nicht erst als formatierten ls-Text weiterreichen.
+BLÄTTER: find.txt, xargs.txt, 03-begriffe.txt
+
+FRAGE: Ich möchte erst sehen, was ein Kopier- oder Synchronisationslauf ändern würde?
+ERKLÄRUNG: Vorschau und tatsächliche Ausführung unterscheiden. Quellpfad mit oder
+ohne abschließenden Slash, Zielordner und Löschoptionen einzeln verstehen.
+Eine erfolgreiche Vorschau garantiert nicht unveränderte Daten beim späteren Lauf.
+BLÄTTER: rsync.txt, tar.txt, sha256sum.txt
+
+FRAGE: Welche Version oder welches Programm steckt hinter einem bekannten Toolnamen?
+ERKLÄRUNG: CLI-Wrapper und gleichnamige Programme können unterschiedliche Produkte
+sein. command -v, Paketkontext und lokale Hilfe prüfen. Das betrifft z.B. yq,
+httpx, Autopsy, Checksec, Binwalk sowie Legacy-/CE-Varianten von BloodHound.
+BLÄTTER: yq.txt, httpx.txt, autopsy.txt, checksec.txt, binwalk.txt, bloodhound-python.txt
+
+FRAGE: Der Dienst läuft laut Status, beantwortet aber keine Anfrage?
+ERKLÄRUNG: Prozesszustand, Listener, Bindeadresse, Protokollantwort und tatsächlichen
+Clientweg getrennt prüfen. Ein lokales LISTEN auf Loopback ist kein Listener
+auf allen Netzadaptern und noch kein erfolgreicher Zugriff von einem Gastgerät.
+BLÄTTER: systemctl.txt, journalctl.txt, ss.txt, lsof.txt, curl.txt
+
+FRAGE: Welche Prozesse verursachen hohe CPU- oder Speicherlast?
+ERKLÄRUNG: Zwischen Momentaufnahme und Durchschnitt seit Prozessstart unterscheiden.
+PID, Laufzeit, Elternprozess und konkrete Zeitfenster gemeinsam lesen. Eine
+einzelne aktuelle Probe erklärt keinen längst vergangenen Aussetzer.
+BLÄTTER: ps.txt, journalctl.txt, lsof.txt
+
+FRAGE: Ist eine vermutete offene Datei noch gelöscht, obwohl Plattenplatz fehlt?
+ERKLÄRUNG: Ein Prozess kann eine bereits aus dem Verzeichnis entfernte Datei offen
+halten. Erst PID und tatsächlichen offenen Deskriptor zuordnen, bevor ein
+Dienst kontrolliert beendet wird. Nicht wahllos Prozesse abschießen.
+BLÄTTER: lsof.txt, ps.txt, lsblk.txt
+
+FRAGE: Wie unterscheide ich Paketaufnahmelücken von echtem Netzwerkverlust?
+ERKLÄRUNG: Aufnahmestatistik, Snaplen, Messposition und Sequenznummern berücksichtigen.
+Verworfene Capturepakete, abgeschnittene Pakete und TCP-Wiederholungen sind
+verschiedene Befunde. Filter können zudem den beobachteten Ausschnitt begrenzen.
+BLÄTTER: tcpdump.txt, tshark.txt, wireshark.txt
+
+FRAGE: Nmap findet keinen Host, obwohl ein bekannter Dienst erreichbar ist?
+ERKLÄRUNG: Host-Discovery und Portprüfung sind getrennte Stufen. Eine fehlende
+Discovery-Antwort kann die weitere Prüfung verhindern. Das Verhalten für ein
+einzelnes bekanntes eigenes Ziel anhand der Nmap-Discoveryoptionen verstehen.
+BLÄTTER: nmap.txt, nping.txt, fping.txt, ping.txt
+
+FRAGE: Die TLS-Version oder Zertifikatskette wirkt je nach Aufruf verschieden?
+ERKLÄRUNG: Ziel-IP, SNI-Name, IPv4/IPv6, Serverzustand und die tatsächlich getesteten
+Protokollangebote abgleichen. Ein Testwerkzeug kann eine andere Auswahl als
+der Browser anbieten. Fehler der Prüfverbindung getrennt protokollieren.
+BLÄTTER: openssl.txt, curl.txt, testssl.txt, sslscan.txt
+
+FRAGE: Websuche findet tausende vermeintliche Seiten oder überall Status 200?
+ERKLÄRUNG: Mit einem bekannten nicht vorhandenen Pfad die Negativantwort bestimmen.
+Danach Größen, Wortzahlen, wiederkehrende Inhalte und Weiterleitungen prüfen.
+Ergebnisfilter können Fehlfunde reduzieren, ändern aber nicht die bereits gesendeten Anfragen.
+BLÄTTER: ffuf.txt, feroxbuster.txt, dirb.txt, dirsearch.txt, gobuster.txt
+
+FRAGE: Wie sehe ich eine konkrete Browseranfrage samt Cookie und Antwort?
+ERKLÄRUNG: Im eigenen Browser einen ausdrücklich konfigurierten Analyseproxy
+verwenden oder die Browserwerkzeuge lesen. Cookie, CSRF-Token, Scope und
+Zertifikatskontext verstehen; eine neue Anfrage kann echten Zustand verändern.
+BLÄTTER: burpsuite.txt, zaproxy.txt, mitmproxy.txt, curl.txt
+
+FRAGE: Wie verhindere ich, dass Crawler und Scanner den erlaubten Zielbereich verlassen?
+ERKLÄRUNG: Include-/Exclude-Regeln, Redirects, Subdomains und externe Ressourcen
+vor dem Lauf prüfen. Eine Liste gefundener URLs zunächst lesen, bevor sie
+automatisch an ein weiteres aktives Werkzeug übergeben wird.
+BLÄTTER: katana.txt, hakrawler.txt, httpx.txt, zaproxy.txt, nuclei.txt
+
+FRAGE: Wie teste ich eine eigene Nuclei-, YARA- oder Semgrep-Regel verständlich?
+ERKLÄRUNG: Kleine bekannte positive und negative Eingaben verwenden, Syntax
+prüfen und die tatsächliche Trefferstelle lesen. Regeln und Vorlagen können
+unterschiedliche Wirkungen haben; diese vor einem Scan untersuchen.
+BLÄTTER: nuclei.txt, yara.txt, semgrep.txt
+
+FRAGE: Externe OSINT-Quelle liefert keine Daten oder meldet Rate limit?
+ERKLÄRUNG: API-Voraussetzungen, Anbieterfehler, Abfragezeit und tatsächlich
+erfolgreich geprüfte Datenquelle getrennt dokumentieren. Fehlende Berechtigung
+oder verbrauchtes Kontingent ist kein gültiger Beweis eines fehlenden Objekts.
+BLÄTTER: theharvester.txt, subfinder.txt, recon-ng.txt, amass.txt, sherlock.txt
+
+FRAGE: Warum zeigt ein Android-Dekompilierer keinen gut lesbaren Java-Quelltext?
+ERKLÄRUNG: DEX, Ressourcen und native Bibliotheken unterscheiden. Optimierung,
+Obfuskation und unvollständige Rekonstruktion können die Darstellung begrenzen.
+Dekompilierte Ausgabe ist nicht automatisch der ursprüngliche Quelltext.
+BLÄTTER: jadx.txt, apktool.txt, dex2jar.txt, apkid.txt, ghidra.txt
+
+FRAGE: Viele Strings oder eine Capability-Regel klingen verdächtig: reicht das als Beweis?
+ERKLÄRUNG: Zeichenfolgen und Regelmerkmale sind Hinweise. Ort im Format, erreichbarer
+Code, Kontext und Fehlklassifikationen müssen gemeinsam betrachtet werden.
+Eine Capability-Kategorie belegt keine tatsächlich beobachtete Ausführung.
+BLÄTTER: strings.txt, floss.txt, capa.txt, yara.txt, peframe.txt
+
+FRAGE: Speicheranalyse zeigt keine Prozesse oder meldet fehlende Symbole?
+ERKLÄRUNG: Abbildtyp, Betriebssystemgeneration, Architektur, Symbolzuordnung und
+exakten Pluginpfad prüfen. Ein gescheitertes Plugin ist kein erfolgreich
+geprüftes leeres System. Volatility 2 und 3 haben unterschiedliche Aufrufe.
+BLÄTTER: volatility3.txt, file.txt, strings.txt
+
+FRAGE: Ein Debugger kann mein Programm nicht starten oder zeigt falsche Quellzeilen?
+ERKLÄRUNG: Zielarchitektur, eigene Binärfassung, Debugsymbole, Optimierung und
+Quellpfade abgleichen. Ein Disassembler liest Code; run im Debugger führt ihn
+tatsächlich aus. Dafür nur das eigene bekannte Übungsprogramm verwenden.
+BLÄTTER: gdb.txt, readelf.txt, objdump.txt, checksec.txt
+
+FRAGE: Welches Laufwerk ist die Quelle, und warum sind Offsetwerte nicht austauschbar?
+ERKLÄRUNG: Größe, stabile Gerätekennung und Partitionslayout unabhängig prüfen.
+Dateisystemanfang in Sektoren ist nicht bereits ein Byteoffset. Eine Verwechslung
+von Rettungsquelle und Ausgabe kann Daten zerstören; zuerst kleine eigene Dateien üben.
+BLÄTTER: lsblk.txt, ddrescue.txt, sleuthkit.txt, hexdump.txt
+
+FRAGE: Warum unterscheiden sich Hashwerte trotz gleicher sichtbarer Textdarstellung?
+ERKLÄRUNG: Hashes berücksichtigen jedes Byte, etwa Zeilenende, BOM, Kodierung und
+abschließenden Zeilenumbruch. file und xxd helfen, solche Unterschiede sichtbar
+zu machen. Ein Hashwert umfasst keine allgemeinen Dateimetadaten.
+BLÄTTER: sha256sum.txt, file.txt, xxd.txt, hexdump.txt
+
+FRAGE: Virenscanner erkennt ein Kali-Werkzeug als Riskware: wurde es ausgeführt?
+ERKLÄRUNG: Eine Erkennung kann bereits beim Lesen oder Herunterladen einer
+Datei erfolgen. Exakten Fundpfad, Herkunft, Zeitpunkt und tatsächlich gestarteten
+Prozess prüfen. Ein Bibliotheks- oder Beispielquelltext ist nicht sein Ausführungsprotokoll.
+BLÄTTER: impacket.txt, file.txt, sha256sum.txt, ps.txt
+
+FRAGE: Ein Schalter ist hier nicht erklärt oder mein Tool zeigt andere Optionen?
+ERKLÄRUNG: Im HILFE-Abschnitt steht der Aufruf für die installierte Fassung,
+unter QUELLEN die offizielle Dokumentation. Dort die exakte Option suchen.
+Wrapper und Hauptversion unterscheiden; Suchmuster mit Minus nach grep -- setzen.
+BLÄTTER: 00-start.txt, 03-begriffe.txt

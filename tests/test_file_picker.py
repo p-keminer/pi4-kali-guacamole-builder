@@ -21,7 +21,7 @@ class PickerLanguageTests(unittest.TestCase):
                 ("de", "Kali-Image auswählen", "Paketordner auswählen"),
                 ("en", "Select Kali image", "Select package folder"),
             ):
-                for kind in ("image", "packages"):
+                for kind in ("image", "packages", "components"):
                     with self.subTest(language=language, kind=kind):
                         initial = image if kind == "image" else image.parent
                         options = {"language": language, "kind": kind, "initial": str(initial)}
@@ -39,7 +39,8 @@ class PickerLanguageTests(unittest.TestCase):
                                 self.assertEqual(pick_image.call_args.kwargs["filetypes"][0][1], "*.img.xz")
                                 pick_folder.assert_not_called()
                             else:
-                                self.assertEqual(pick_folder.call_args.kwargs["title"], folder_title)
+                                expected_title = ("Select component folder" if language == "en" else "Komponentenordner auswählen") if kind == "components" else folder_title
+                                self.assertEqual(pick_folder.call_args.kwargs["title"], expected_title)
                                 self.assertTrue(pick_folder.call_args.kwargs["mustexist"])
                                 pick_image.assert_not_called()
 

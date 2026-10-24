@@ -1,0 +1,202 @@
+TOOL: yq – YAML mit dem Python-jq-Wrapper auswerten
+KATEGORIE: Linux und Text
+
+ZWECK:
+YAML strukturiert lesen und verändern. Dieses Blatt beschreibt primär
+Python-yq von kislyuk: einen YAML-zu-JSON-Wrapper um jq.
+Das gleichnamige Go-yq von Mike Farah hat eine andere Befehlssprache.
+
+VORAUSSETZUNGEN:
+Python-yq und jq; lokal zunächst die Variante feststellen.
+Kali kann einen Python-Wrapper liefern. Ein gleichnamiges nachinstalliertes
+Programm im PATH kann aber eine andere Implementierung sein.
+# Aufgelösten Befehlspfad ermitteln
+  $ command -v yq
+# Tatsächliche Syntax lesen
+  $ yq --help
+# Python-Wrapper ausdrücklich über sein Modul ansprechen
+  $ python3 -m yq --help
+# Eigenes Labor anlegen
+  $ mkdir -p ~/lab/yq
+# Labor öffnen
+  $ cd ~/lab/yq
+# Kleine eigene YAML-Konfiguration erzeugen
+  $ printf 'standort: Labor\ndienste:\n  - name: web\n    port: 443\n    aktiv: true\n  - name: test\n    port: 8080\n    aktiv: false\n' > dienste.yaml
+
+GRUNDLAGEN:
+YAML ordnet Strukturen durch Einrückung. Tabs sind dafür ungeeignet.
+Schlüssel: Wert erzeugt einen Mappingeintrag.
+Ein Bindestrich beginnt ein Element einer Sequenz.
+Strings bei zweideutigen Werten ausdrücklich quotieren.
+
+Python-yq konvertiert YAML nach JSON, lässt jq den Filter ausführen und
+gibt standardmäßig JSON aus. -y wandelt das Ergebnis wieder in YAML um.
+Filter wie .dienste[] und select(...) sind deshalb jq-Syntax.
+
+-Y versucht zusätzliche YAML-Metadaten für Tags und Darstellungsstile
+zu erhalten. Dazu entstehen beim jq-Filter zusätzliche Metadatenwerte.
+Ein Filter, der die Arraylänge zählt oder nur Objekte erwartet, kann dadurch
+anders arbeiten. -Y ist kein verlustfreier universeller Formatiermodus.
+
+Kommentare, Leerraum und genaue ursprüngliche Textdarstellung sind kein
+normaler Bestandteil des JSON-Datenmodells.
+Vor produktiven Änderungen eine Kopie und einen fachlichen Diff verwenden.
+
+PLATZHALTER:
+DATEI: eigene dienste.yaml.
+FILTER: jq-Ausdruck, in einfachen Shellanführungszeichen.
+Neue Ausgabe: eigene Datei, niemals dieselbe Datei mit > überschreiben.
+Go-yq: alternative Implementierung mit etwa eval und -o=json.
+Dieses Blatt verwendet in den Datenbeispielen Python-yq.
+
+SCHNELLSTART:
+# YAML einlesen und als JSON anzeigen
+  $ python3 -m yq . dienste.yaml
+# Dasselbe Ergebnis als YAML formatieren
+  $ python3 -m yq -y . dienste.yaml
+# Standort als Text lesen
+  $ python3 -m yq -r '.standort' dienste.yaml
+# Aktive Dienste auswählen
+  $ python3 -m yq -y '[.dienste[] | select(.aktiv == true)]' dienste.yaml
+
+BEISPIELE:
+1. Einen Bericht unabhängig vom ursprünglichen Layout erzeugen.
+# Namen und Ports als TSV ausgeben
+  $ python3 -m yq -r '.dienste[] | [.name,.port] | @tsv' dienste.yaml
+
+2. Stringwerte als Daten übergeben, nicht in Filtertexte einbauen.
+# Einen Dienst anhand einer externen Zeichenkette wählen
+  $ python3 -m yq --arg name 'web' '.dienste[] | select(.name==$name)' dienste.yaml
+
+3. Eine neue Konfiguration erstellen.
+# Port ausschließlich im eigenen Ausgabedokument ändern
+  $ python3 -m yq -y '(.dienste[] | select(.name=="test") | .port) = 9090' dienste.yaml > dienste-neu.yaml
+# Fachlichen Unterschied als normalisierte JSON-Struktur ansehen
+  $ diff -u <(python3 -m yq -S . dienste.yaml) <(python3 -m yq -S . dienste-neu.yaml)
+Der letzte Aufruf benötigt Bash-Prozesssubstitution.
+
+4. Typgerechte Werte verwenden.
+# Externen Port als Zahl einfügen
+  $ python3 -m yq -y --argjson port 9443 '(.dienste[] | select(.name=="test") | .port)=$port' dienste.yaml > test-port.yaml
+
+5. Struktur vor Übernahme überprüfen.
+# Nichtleere Dienstliste und boolesche Aktivwerte fordern
+  $ python3 -m yq -e '(.dienste|type)=="array" and all(.dienste[]; (.aktiv|type)=="boolean")' dienste-neu.yaml
+
+6. Mehrere YAML-Dokumente sind mehrere Eingabewerte.
+# Zwei eigene Dokumente erzeugen
+  $ printf 'name: eins\n---\nname: zwei\n' > mehr.yaml
+# Dokumentnamen einzeln ausgeben
+  $ python3 -m yq -r '.name' mehr.yaml
+
+FORTGESCHRITTEN:
+Python-yq reicht viele Optionen an jq weiter.
+-s sammelt mehrere YAML-Dokumente als Array; Filter darauf abstimmen.
+# Mehrere Dokumente zu einer YAML-Liste zusammenfassen
+  $ python3 -m yq -y -s 'map(.name)' mehr.yaml
+
+-y erzeugt gewöhnliche YAML-Ausgabe; --explicit-start fügt den
+Dokumentanfang --- ein. --width beeinflusst den Zeilenumbruch.
+# Ausgabe mit explizitem Dokumentanfang speichern
+  $ python3 -m yq -y --explicit-start --width 80 . dienste.yaml > formatiert.yaml
+
+--in-place verändert die Eingabedatei und verlangt YAML-Ausgabeoptionen
+wie -y oder -Y. Erst an eigener Laborkopie benutzen.
+# Eigene bearbeitbare Kopie erzeugen
+  $ cp dienste.yaml inplace-lab.yaml
+# An dieser Kopie einen neuen Standort setzen
+  $ python3 -m yq -y --in-place '.standort="Labor-2"' inplace-lab.yaml
+# Original und Kopie inhaltlich vergleichen
+  $ diff -u dienste.yaml inplace-lab.yaml
+
+Bei -Y können zusätzlich eingebrachte Metadaten naive map-/length-Filter
+verfälschen. Wenn nur Fachwerte gebraucht werden, normales -y verwenden.
+Wenn Stiltreue erforderlich ist, den konkreten Filter mit einem kleinen
+bekannten YAML-Beispiel prüfen und Ausgabe manuell kontrollieren.
+
+Go-yq-Beispiele sind nicht austauschbar:
+yq eval '.a' datei.yaml und Python-yq haben andere Argumentregeln.
+Nicht anhand des Namens oder eines einzelnen Versionsstrings raten.
+
+OPTIONEN:
+-y / --yaml-output       Ergebnis als YAML statt JSON ausgeben.
+-Y / --yaml-roundtrip    YAML-Metadaten durch den jq-Schritt erhalten.
+-r                      jq-Strings ohne JSONquotes ausgeben.
+-s                      Dokumentwerte sammeln; wirkt auf die Eingabestruktur.
+-e                      jq-Ergebnis als Wahrheits-/Fehlerstatus nutzen.
+--arg NAME WERT         Stringvariable im jq-Filter.
+--argjson NAME JSON     JSON-typisierte Variable.
+--in-place              Eingabedatei ersetzen; nur mit passender YAML-Ausgabe.
+--explicit-start        YAML-Dokumentbeginn markieren.
+--width N               Ausgabeumbruch beeinflussen.
+
+Nicht jede aktuelle Upstreamoption ist in jeder Distribution vorhanden.
+Die installierte Hilfe entscheidet über --yaml-frontmatter und andere
+später hinzugefügte Funktionen. Dieses Blatt setzt sie nicht voraus.
+
+AUSGABEN LESEN:
+Ohne -y kann ein Ergebnis so aussehen:
+{
+  "standort": "Labor",
+  "dienste": [...]
+}
+
+Mit -y werden Mapping und Sequenz wieder eingerückt.
+Eine Zahl ohne Quotes ist nicht dasselbe wie ein String "443".
+true/false und null müssen bei Typprüfungen bewusst behandelt werden.
+Eine sichtbare Ausgabe beweist nicht, dass Kommentare oder Stile erhalten sind.
+
+Der jq-Statusmodus -e berücksichtigt false/null und leere Ergebnisströme.
+Fehler des YAML-Parsers und des jq-Filters separat aus stderr lesen.
+Kein Ergebnis kann auch ein absichtlich leerer select-Filter sein.
+
+FEHLERDIAGNOSE:
+"unknown command eval" oder unbekannte Option:
+Anleitung und installierte yq-Variante stimmen nicht überein.
+Mit command -v, --help und python3 -m yq die Variante feststellen.
+
+Einrückungsfehler:
+YAML-Zeilen um die genannte Stelle prüfen; keine Tabs einsetzen.
+# Leerraum in der eigenen Datei sichtbar machen
+  $ sed -n l dienste.yaml
+
+Anzahl ist unter -Y plötzlich größer:
+Roundtrip-Metadaten werden mitgezählt. Normales -y verwenden oder
+Metadaten ausdrücklich im Filter berücksichtigen.
+
+Kommentare fehlen nach dem Schreiben:
+Das Datenmodell und gewählte Ausgabeverfahren erhalten nicht jedes Layout.
+Keine Textidentität versprechen; Original sichern und Diff lesen.
+
+Zahlvergleich findet nichts:
+Eingabe kann einen String enthalten. type prüfen, nicht blind tonumber
+auf alle Werte anwenden.
+
+ARBEITSABLAUF:
+1. Implementierung und Hilfe feststellen.
+2. Original parsen und Typen lesen.
+3. Fachlichen Filter ohne Layoutanspruch entwickeln.
+4. In neue Datei ausgeben und Struktur prüfen.
+5. Normalisierten und textuellen Diff ansehen.
+6. Erst eine eigene bestätigte Laborkopie mit --in-place verändern.
+
+# Neue Datei nochmals vollständig parsen
+  $ python3 -m yq . dienste-neu.yaml
+# Gewünschten Portwert kontrollieren
+  $ python3 -m yq -e '.dienste[] | select(.name=="test") | .port==9090' dienste-neu.yaml
+
+GRENZEN:
+YAML ist umfangreicher als JSON. Tags, Anker und Darstellungsstile brauchen
+besondere Aufmerksamkeit. Ein gültiger Parserlauf ersetzt keine Fachprüfung.
+Keine yq-Variante oder installierte Version wurde hier auf dem Pi ausgeführt.
+
+HILFE:
+# Explizite Python-yq-Hilfe lesen
+  $ python3 -m yq --help
+# Zugehörige jq-Filtersprache nachschlagen
+  $ jq --help
+
+QUELLEN:
+https://kislyuk.github.io/yq/
+https://mikefarah.gitbook.io/yq/
+Geprüft: 2026-10-23

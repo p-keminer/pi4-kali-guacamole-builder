@@ -1,0 +1,148 @@
+TOOL: autopsy – Klassische Browseroberfläche für nachvollziehbare TSK-Analysen
+KATEGORIE: Forensik und Dateien
+
+ZWECK:
+Die hier behandelte Kali-Fassung ist das klassische Perl-Autopsy mit lokaler
+Browseroberfläche für Sleuth Kit. Es verwaltet Fälle, Hosts und Images und
+führt Dateisystemanalysen über eine Oberfläche zusammen.
+Es ist nicht die gleichnamige moderne Java-/Desktop-Anwendung mit deren Ingest-Modulen.
+
+VORAUSSETZUNGEN:
+Kali-Paket autopsy und Sleuth Kit, Browser, eigene Imagekopie und beschreibbarer
+Evidence-Locker für Fallartefakte. Die Quellkopie getrennt und möglichst
+schreibgeschützt aufbewahren. Normale Dateianalyse erfordert keine Live-Einbindung
+eines fremden Dateisystems.
+
+GRUNDLAGEN:
+Aufbau: autopsy [-c] [-d FALLORDNER] [-p PORT] [REMOTEADRESSE]
+Das Programm startet einen lokalen HTTP-Dienst und zeigt eine URL an.
+Diese URL kann ein Sitzungscookie im Pfad enthalten; vollständig übernehmen
+und nicht öffentlich weitergeben. Ein anderer Rechner braucht nicht automatisch Zugriff.
+
+Die Hierarchie lautet Fall -> Host -> Image -> Dateisystem/Analyse.
+Ein Host ist dabei das untersuchte System im Fall, nicht zwingend der aktuelle Pi.
+Der Evidence-Locker enthält Fallzustand und abgeleitete Daten, nicht automatisch
+eine unabhängige vollständige Kopie jedes irgendwo referenzierten Originals.
+
+PLATZHALTER:
+lab-faelle/ ist ein neuer eigener Fallordner, lab-disk.img eine eigene Diskkopie.
+9999 ist ein lokal freier Beispielport; die vom Programm ausgegebene URL gilt.
+Benannte Menüs können je nach klassischer Version leicht anders heißen.
+
+SCHNELLSTART:
+  # Einen eigenen getrennten Fallordner anlegen
+  $ mkdir -p lab-faelle
+  # Klassisches Autopsy mit Cookie und ausdrücklichem Fallordner starten
+  $ autopsy -c -d "$PWD/lab-faelle" -p 9999
+Anschließend im Browser:
+1. Die vom Programm ausgegebene lokale URL vollständig öffnen.
+2. New Case wählen und eindeutigen Fallnamen plus Beschreibung angeben.
+3. Einen Host für das untersuchte Laborabbild anlegen.
+4. Add Image wählen und den tatsächlichen absoluten Pfad zur Kopie angeben.
+5. Imageart und angebotene Dateisysteme kontrollieren, nicht blind jedes Ergebnis bestätigen.
+6. Einen bekannten eigenen Dateibaum öffnen und ein Testexemplar identifizieren.
+Der Serverprozess bleibt während der Arbeit aktiv. Browserfenster schließen
+beendet nicht zwingend den Dienst; regulärer Prozessstopp ist ein eigener Schritt.
+
+BEISPIELE:
+  # Vorher die Quelle als konkrete Datei identifizieren
+  $ file -- lab-disk.img
+  # Den vorgegebenen Inhaltszustand der Quelle sichern
+  $ sha256sum lab-disk.img > lab-disk.img.sha256
+  # Die tatsächliche Listenerbindung des eigenen Dienstes kontrollieren
+  $ ss -ltnp
+Dateisichtung in der Oberfläche:
+  Nach Auswahl von Host und Image die passende Dateisystemansicht öffnen.
+  Dateinamen, Metadatenadresse, Größe und Zeitangaben gemeinsam lesen.
+  Einen Export in den eigenen Analyseordner speichern und mit der CLI
+  identifizieren. Eine Vorschau ist nicht automatisch ein vollständig validierter Export.
+
+  # Ein ausdrücklich exportiertes eigenes Exemplar unabhängig prüfen
+  $ file -- lab-export.bin
+  # Den Export später reproduzierbar identifizieren
+  $ sha256sum lab-export.bin
+
+FORTGESCHRITTEN:
+Keyword-Suche:
+  Eigene Fragestellung und Suchwörter festhalten. Treffer mit Dateikontext,
+  tatsächlichem Offset und kodierter Darstellung prüfen; nicht nur Trefferzahl melden.
+
+Zeitlinie:
+  Die für Host/Fall gewählte Zeitzone kontrollieren. Datei-Zeitfelder haben
+  unterschiedliche Bedeutung und Auflösung. Eine geordnete Anzeige allein
+  beweist keine Reihenfolge menschlicher Handlungen.
+
+Zweite Quelle im selben Fall:
+  Einen weiteren Host bzw. ein weiteres Image gezielt hinzufügen, Quellenpfade
+  und Hashes eindeutig benennen. Keine Ergebnisse verschiedener Quellen zusammenzählen,
+  ohne ihre Herkunft erkennbar zu halten.
+
+  # Alternativen Port nur in einem ausdrücklich getrennten eigenen Lauf verwenden
+  $ autopsy -c -d "$PWD/lab-faelle-zweiter-fall" -p 9998
+  # Quelldigest nach der lesenden Fallarbeit kontrollieren
+  $ sha256sum -c lab-disk.img.sha256
+Den zweiten Fallordner vorher anlegen. Nicht denselben Fallzustand gleichzeitig
+mit mehreren Prozessen verändern. Bei Problemen kann die entsprechende TSK-CLI
+einen Befund unabhängig von der Oberfläche reproduzieren.
+
+OPTIONEN:
+  -c: Cookie in der Sitzungs-URL erzwingen.
+  -C: keine solche Cookie-URL erzwingen; nicht als allgemeine Empfehlung verwenden.
+  -d ORDNER: Evidence-Locker/Fallverzeichnis.
+  -p PORT: Port des klassischen lokalen HTTP-Dienstes.
+  -i GERÄT DATEISYSTEM MOUNT: klassischer Live-Analysemodus; anderer Arbeitsweg.
+  REMOTEADRESSE: zusätzliche Zugriffszuordnung laut klassischer Hilfe.
+Die Beispiele brauchen weder -i noch eine Freigabe für entfernte Rechner.
+Optionen moderner Java-Autopsy-Tutorials gelten nicht automatisch für diesen Wrapper.
+
+AUSGABEN LESEN:
+Wesentliche Quelleninformationen sind Imagepfad, Abbildart, Dateisystemoffset
+und Zuordnung zum Host/Fall. Diese Angaben gehören in jeden Ergebnisbericht.
+
+Illustrativer Befund:
+  Fall: LAB-2026-A
+  Host: TESTSYSTEM
+  Objekt: Laborbericht.txt, Metadatenadresse <aus Ansicht>
+  Quelle: <konkretes Image>, Hash <gesicherter Digest>
+Der Objektname allein reicht nicht zur Reproduktion. Ein gelöschter Eintrag
+kann noch Metadaten, aber keine vollständigen ursprünglichen Daten mehr besitzen.
+
+FEHLERDIAGNOSE:
+Browser erreicht die Oberfläche nicht:
+  Läuft der Serverprozess? Stimmt Port/URL einschließlich Cookie? Listener lokal prüfen.
+Port schon belegt:
+  Mit ss den Besitzer lesen; keinen fremden Dienst beenden, sondern eigenen freien Port wählen.
+Image kann nicht geöffnet werden:
+  Absoluten Pfad, Dateirechte und Abbildart kontrollieren.
+Dateisystem fehlt oder sieht falsch aus:
+  Imageart, Offset und tatsächliche TSK-Unterstützung separat mit mmls/fsstat prüfen.
+Menüs aus einem Tutorial fehlen:
+  Klassisches Autopsy und moderne Desktopversion unterscheiden; Version zuerst klären.
+autopsy -h meldet Invalid flag, zeigt aber Usage:
+  Das ist bei der dokumentierten klassischen Fassung möglich. Nicht als Absturz
+  des bereits laufenden Analysefalls oder als erfolgreiche Standard--help-Schnittstelle ausgeben.
+
+ARBEITSABLAUF:
+1. Quellkopie identifizieren, hashgesichert bereitstellen und eigenen Fallordner anlegen.
+2. Dienst lokal starten, URL und tatsächliche Bindung prüfen.
+3. Fall/Host/Image mit eindeutiger Herkunft anlegen.
+4. Bekannte Positivdatei über Dateibaum und Metadaten finden.
+5. Such-/Zeitbefunde gezielt ergänzen und Exporte unabhängig prüfen.
+6. Quelle erneut hashen, Fallartefakte sichern und Dienst regulär beenden.
+7. Klassische und moderne Autopsy-Funktionen im Ergebnis klar auseinanderhalten.
+
+GRENZEN:
+Die Oberfläche vereinfacht die Bedienung, ersetzt aber nicht das Verständnis
+von Imageebenen, Dateisystemen und Zeitdaten. Keine moderne Java-Ingest-Abdeckung
+oder vollständige Beweisbewertung allein aus einem geöffneten Fall ableiten.
+
+HILFE:
+  # Lokale klassische Aufrufübersicht ansehen; mögliche Invalid-flag-Meldung beachten
+  $ autopsy -h
+  # TSK-Dateisystemwerkzeuge für die unabhängige Gegenprobe nachschlagen
+  $ man fsstat
+QUELLEN:
+https://www.kali.org/tools/autopsy/
+https://www.sleuthkit.org/autopsy/help/index.html
+https://www.sleuthkit.org/autopsy/
+Geprüft: 2026-10-23

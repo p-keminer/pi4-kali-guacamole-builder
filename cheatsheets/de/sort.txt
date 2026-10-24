@@ -1,0 +1,193 @@
+TOOL: sort – Textzeilen und Spalten geordnet ausgeben
+KATEGORIE: Linux und Text
+
+ZWECK:
+Textzeilen nach einem oder mehreren Schlüsseln ordnen. Damit werden
+Messwerte vergleichbar, Gruppen zusammengeführt und Eingaben für uniq
+oder join vorbereitet. sort versteht keine CSV-Anführungszeichen.
+
+VORAUSSETZUNGEN:
+GNU coreutils und eine Shell. Die Beispiele erzeugen nur eigene Labordaten.
+TAB ist ein echtes Trennzeichen; printf setzt es mit \t ein.
+# Eigenes Arbeitsverzeichnis anlegen
+  $ mkdir -p ~/lab/sort
+# In das Labor wechseln
+  $ cd ~/lab/sort
+# Namen, Anzahl und Millisekunden als TSV speichern
+  $ printf 'beta\t12\t80\nalpha\t2\t120\nbeta\t3\t40\nalpha\t2\t90\n' > messung.tsv
+
+GRUNDLAGEN:
+Ohne Optionen vergleicht sort ganze Zeilen nach der aktuellen Locale.
+Lexikalisch kann 12 vor 2 stehen. Numerisch bedeutet einen Zahlenvergleich.
+Ein Schlüssel ist der Teil einer Zeile, der die Reihenfolge bestimmt.
+
+Grundform: sort OPTIONEN DATEI ...
+Ohne Dateinamen liest sort von der Standardeingabe.
+Das Ergebnis geht standardmäßig an die Standardausgabe.
+Die Eingabedatei bleibt dabei erhalten.
+
+-k START,ENDE zählt Felder ab 1. -k2,2 begrenzt auf Feld 2.
+-k2 allein reicht bis zum Zeilenende und ist häufig unbeabsichtigt.
+Ohne -t sind Übergänge von Leerraum zu Nichtleerraum die Feldgrenzen.
+-t mit einem TAB macht auch leere TAB-Felder eindeutig.
+
+-n vergleicht normale Dezimalzahlen, -g allgemeinere Schreibweisen
+einschließlich Exponenten. -h versteht Größen wie 2K und 1M.
+Diese Modi haben unterschiedliche Regeln, sie sind nicht austauschbar.
+LC_ALL=C macht Zeichenordnung und Zahlenformat für Beispiele stabil.
+
+PLATZHALTER:
+DATEI: eigene Textdatei, hier messung.tsv.
+SCHLUESSEL: ein Feldbereich wie 2,2.
+TAB: durch printf erzeugtes einzelnes TAB-Zeichen.
+Locale: Sprach- und Formatregeln des Prozesses.
+
+SCHNELLSTART:
+# Ganze Zeilen reproduzierbar sortieren
+  $ LC_ALL=C sort messung.tsv
+# Nur Anzahl numerisch aufsteigend vergleichen
+  $ LC_ALL=C sort -t "$(printf '\t')" -k2,2n messung.tsv
+# Größte Anzahl zuerst ausgeben
+  $ LC_ALL=C sort -t "$(printf '\t')" -k2,2nr messung.tsv
+# Ergebnis getrennt speichern
+  $ LC_ALL=C sort -t "$(printf '\t')" -k1,1 -k2,2n messung.tsv > geordnet.tsv
+
+BEISPIELE:
+1. Mehrere Ebenen: Name, dann Anzahl, dann Laufzeit.
+# Drei Schlüssel mit jeweils begrenztem Feld einsetzen
+  $ LC_ALL=C sort -t "$(printf '\t')" -k1,1 -k2,2n -k3,3n messung.tsv
+
+2. Bei gleichem Schlüssel die ursprüngliche Reihenfolge erhalten.
+Normalerweise folgt bei gleichen Schlüsseln noch ein Vergleich der ganzen
+Zeile. -s schaltet genau diesen letzten Vergleich ab.
+# Stabil nur nach der Anzahl sortieren
+  $ LC_ALL=C sort -s -t "$(printf '\t')" -k2,2n messung.tsv
+
+3. Gleiche vollständige Zeilen entfernen.
+# Exakte Datensätze deduplizieren
+  $ LC_ALL=C sort -u messung.tsv
+
+4. Nur einen Datensatz je Name behalten.
+-u mit Schlüsseln vergleicht die Schlüsselgleichheit. Damit gehen andere
+Werte desselben Namens verloren; es ist keine Aggregation.
+# Gleichheit ausschließlich anhand des Namens bestimmen
+  $ LC_ALL=C sort -u -t "$(printf '\t')" -k1,1 messung.tsv
+
+5. Vorbedingung eines weiteren Verarbeitungsschritts prüfen.
+# Die gespeicherte Reihenfolge prüfen und erste Unordnung melden
+  $ LC_ALL=C sort -c -t "$(printf '\t')" -k1,1 -k2,2n geordnet.tsv
+# Nur den Exitstatus ohne Fehlzeilenausgabe verwenden
+  $ LC_ALL=C sort -C -t "$(printf '\t')" -k1,1 -k2,2n geordnet.tsv
+
+FORTGESCHRITTEN:
+Bereits sortierte Teilmengen lassen sich mit -m zusammenführen.
+Alle Teilmengen müssen exakt dieselben Schlüssel und Locale verwenden.
+-m sortiert eine ungeordnete Eingabe nicht nachträglich korrekt.
+
+# Zwei bereits sortierte eigene Dateien zusammenführen
+  $ LC_ALL=C sort -m -t "$(printf '\t')" -k1,1 -k2,2n teil-a.tsv teil-b.tsv
+
+Bei großen Dateien benutzt sort temporäre Dateien. -S setzt eine gewünschte
+Puffergröße, keine harte Gesamtgrenze des Prozesses. -T wählt deren Ort.
+--parallel kann CPU nutzen; mehr Threads bedeuten auch mehr Speicherbedarf.
+# Einen vorhandenen ausreichend großen temporären Ort verwenden
+  $ LC_ALL=C sort -S 64M -T ~/lab/sort -t "$(printf '\t')" -k2,2n messung.tsv > gross-geordnet.tsv
+
+Für Dateinamen ist Zeilenumbruch kein sicherer Trenner. -z verarbeitet
+NUL-getrennte Datensätze und passt zu find -print0.
+# Eigene Dateinamen ohne Zerlegung an Leerzeichen sortieren
+  $ find ~/lab/sort -type f -print0 | LC_ALL=C sort -z > dateinamen.nul
+
+--debug markiert den berücksichtigten Schlüssel und warnt vor fraglichen
+Optionen. Die markierte Ausgabe ist eine Diagnose, kein TSV für Folgeprogramme.
+# Schlüsselgrenzen sichtbar prüfen
+  $ LC_ALL=C sort --debug -t "$(printf '\t')" -k2,2n messung.tsv
+
+OPTIONEN:
+-k F,F       Ein Feld einschließen; Suffix n/r kann je Schlüssel gelten.
+-t ZEICHEN   Genau ein Trennzeichen; es wird nicht als CSV-Parser behandelt.
+-n           Numerisch; lokales Dezimalformat beachten.
+-g           Allgemein numerisch, etwa Exponenten; meist langsamer.
+-h           Menschliche Größenangaben mit Einheit vergleichen.
+-r           Gesamte Vergleichsrichtung umkehren; auch pro Schlüssel möglich.
+-s           Stabilität bei gleichen Schlüsseln erhalten.
+-u           Gleiche Vergleichsschlüssel nur einmal ausgeben.
+-c / -C      Reihenfolge prüfen, mit / ohne Diagnose.
+-o DATEI     Ausgabe nach dem Lesen schreiben; unterstützt gleiche Eingabedatei.
+-m           Bereits sortierte Eingaben zusammenführen.
+-z           NUL statt Zeilenumbruch als Datensatzende.
+-b / -f      Führenden Leerraum ignorieren / Großschreibung falten.
+
+Globale Vergleichsoptionen und lokale Schlüsselsuffixe sorgfältig prüfen.
+Ein lokales n oder r ist oft verständlicher als ein globales Bündel.
+Ein Header wird wie Daten sortiert; ihn vorher getrennt behandeln.
+
+AUSGABEN LESEN:
+Numerisch nach Feld 2 ergibt sich diese Reihenfolge:
+alpha  2  120
+alpha  2  90
+beta   3  40
+beta  12  80
+
+Die Darstellung zeigt Leerraum, die Datei enthält weiterhin TABs.
+Bei nur -k2,2n entscheidet ohne -s gegebenenfalls die ganze Zeile über
+die beiden alpha-Zeilen; dafür wird nicht automatisch Feld 3 numerisch.
+
+Exit 0: Sortieren erfolgreich oder Prüfung erfolgreich.
+Exit 1 bei -c/-C: Eingabe nicht entsprechend sortiert.
+Exit 2: Fehler wie fehlende Datei oder nicht schreibbares Ziel.
+Ein leerer Ergebnisstrom kann eine leere Eingabe sein, kein Beweis für Fehler.
+
+FEHLERDIAGNOSE:
+12 steht vor 2:
+Wahrscheinlich wird Text statt Zahlen verglichen.
+# Schlüsselgrenzen und numerischen Modus prüfen
+  $ LC_ALL=C sort --debug -t "$(printf '\t')" -k2,2n messung.tsv
+
+Die Reihenfolge unterscheidet sich zwischen Rechnern:
+Locale oder Toolversion vergleichen; für byteweise Laborordnung C setzen.
+# Aktuelle Sprachregeln anzeigen
+  $ locale
+
+Daten verschwinden mit -u:
+Gleichheit richtet sich nach den Schlüsseln. -k1,1 -u kann ganze Gruppen
+auf eine Zeile reduzieren. Für exakte Deduplizierung keinen Teilschlüssel setzen.
+
+Eigene Datei wurde durch Umleitung leer:
+Die Shell öffnet > DATEI vor sort. Niemals sort DATEI > DATEI schreiben.
+-o oder eine neue Ausgabedatei verwenden.
+
+Temporärer Speicher voll:
+-T auf ein geeignetes vorhandenes Dateisystem setzen, Platz zuerst lesen.
+# Freien Platz im Labor prüfen
+  $ df -h ~/lab/sort
+
+ARBEITSABLAUF:
+1. Eingabeformat einschließlich Header und TAB-Felder festlegen.
+2. Fachliche Reihenfolge in einzelne begrenzte Schlüssel übersetzen.
+3. Kleine Eingabe mit --debug ansehen.
+4. Gesonderte Ergebnisdatei schreiben.
+5. Mit derselben Locale und denselben Schlüsseln -c prüfen.
+6. Erst danach uniq/join oder Auswertung anschließen.
+
+# Laborergebnis nach Name und Zahl erzeugen
+  $ LC_ALL=C sort -t "$(printf '\t')" -k1,1 -k2,2n messung.tsv > ergebnis.tsv
+# Genau dieselbe Ordnung validieren
+  $ LC_ALL=C sort -c -t "$(printf '\t')" -k1,1 -k2,2n ergebnis.tsv
+# Eingabe und Ergebnis zeilenweise vergleichen
+  $ diff -u messung.tsv ergebnis.tsv
+
+GRENZEN:
+sort aggregiert keine Gruppen und versteht weder CSV-Zitate noch JSON.
+Binärdaten mit zufälligen NULs sind keine -z-Datensätze.
+Die Beispiele wurden als Referenz verfasst, nicht auf einem Zielsystem ausgeführt.
+
+HILFE:
+# Lokale Optionen und Version prüfen
+  $ sort --help
+# Ausführliche lokale Dokumentation öffnen
+  $ info coreutils 'sort invocation'
+
+QUELLEN:
+https://www.gnu.org/software/coreutils/manual/html_node/sort-invocation.html
+Geprüft: 2026-10-23

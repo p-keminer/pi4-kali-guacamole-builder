@@ -1,0 +1,218 @@
+TOOL: apktool – Eigene APKs in Ressourcen und Smali zerlegen
+KATEGORIE: Android-Analyse
+
+ZWECK:
+Eigene Android-APK-Dateien in Ressourcen, Manifest und Smali-Strukturen
+zerlegen, Änderungen im eigenen Labor nachvollziehen und bei Bedarf neu bauen.
+Apktool ist kein vollständiger Java-Quelltextdecompiler.
+
+VORAUSSETZUNGEN:
+Apktool und passende Java-Laufzeit.
+Eine selbst erstellte oder ausdrücklich zur Analyse freigegebene APK-Kopie.
+Die Beispiele setzen ~/lab/eigene-app.apk als vorhandene eigene Eingabe voraus.
+Es wird kein fremdes APK heruntergeladen oder auf einem Gerät installiert.
+# Eigene Arbeitsverzeichnisse anlegen
+  $ mkdir -p ~/lab/apktool/berichte ~/lab/apktool/framework
+# Eigene APK in den Arbeitsbestand kopieren
+  $ cp ~/lab/eigene-app.apk ~/lab/apktool/eingabe.apk
+# Labor öffnen
+  $ cd ~/lab/apktool
+# Originalhash notieren
+  $ sha256sum eingabe.apk > eingabe.sha256
+# Lokale Apktoolversion lesen
+  $ apktool --version
+
+GRUNDLAGEN:
+APK ist ein ZIP-basiertes Android-Paket.
+classes.dex enthält Dalvik-/ART-Bytecode.
+Smali ist dessen assemblerähnliche Textdarstellung.
+AndroidManifest.xml beschreibt Komponenten, Berechtigungen und Metadaten.
+resources.arsc und res/ enthalten kompilierte Ressourcen und deren Material.
+lib/ enthält gegebenenfalls native Bibliotheken; diese werden nicht zu Java.
+
+Decode d rekonstruiert Ressourcen und Smali in ein eigenes Verzeichnis.
+Build b erstellt aus einem geeigneten dekodierten Projekt eine neue APK.
+Das ist nicht automatisch byteidentisch zum Original.
+Signatur, Alignment und Installierbarkeit sind weitere getrennte Schritte.
+
+Frameworkdateien helfen bei hersteller-/systemspezifischen Ressourcen.
+Sie müssen zur analysierten Plattform passen.
+Eine zufällige Frameworkdatei aus anderer Firmware kann falsche Ergebnisse erzeugen.
+
+Dateien, Pfade, Signaturdaten und Paketnamen sind unterschiedliche Identitäten.
+Nach jedem Rebuild muss der neue Hash vom Original unterschieden werden.
+Eine erfolgreiche Dekodierung beweist keine vollständige Verhaltensanalyse.
+
+PLATZHALTER:
+eingabe.apk: eigene unveränderte Arbeitskopie.
+decoded: neuer noch nicht existierender Ausgabeordner.
+framework: eigener lokaler Frameworkcache.
+neu-unsigniert.apk: neues eigenes Buildartefakt.
+AndroidManifest.xml: rekonstruierte XML, nicht die Originalbytes der APK.
+Optionen in aktueller 3.x-Upstreamdoku können älteren Kali-Versionen fehlen.
+
+SCHNELLSTART:
+# Paketinhalt zunächst lesend auflisten
+  $ unzip -l eingabe.apk
+# Eigene APK in neues Verzeichnis dekodieren
+  $ apktool d eingabe.apk -o decoded -p framework
+# Erzeugte Hauptstruktur ansehen
+  $ find decoded -maxdepth 2 -type f -print
+# Rekonstruiertes Manifest lesen
+  $ less decoded/AndroidManifest.xml
+# Originalhash nach Decode erneut prüfen
+  $ sha256sum -c eingabe.sha256
+
+BEISPIELE:
+1. Nur Ressourcen/Manifest statt Smali rekonstruieren.
+# Eigenes separates Ressourcenprojekt ohne Quellbytecodeausgabe dekodieren
+  $ apktool d eingabe.apk -s -o nur-ressourcen -p framework
+-s lässt Smali-Dekompilation aus; DEX-Inhalt kann für Rebuild erhalten bleiben.
+
+2. Bytecode lesen, Ressourcen nicht rekonstruieren.
+# Eigene zweite Ansicht ohne Ressourcendecode erzeugen
+  $ apktool d eingabe.apk -r -o nur-bytecode -p framework
+-r ist nicht dasselbe wie "gar keine Ressourcen in der APK".
+
+3. Berechtigungen und exportierte Komponenten auffinden.
+# Relevante Manifestzeilen als Einstieg suchen
+  $ grep -nE 'uses-permission|exported=|activity|service|receiver|provider' decoded/AndroidManifest.xml
+Treffer im Zusammenhang lesen; Regex ersetzt keinen Androidmanifest-Parser.
+
+4. Eigene Stringressourcen untersuchen.
+# Vorhandene Werteverzeichnisse auffinden
+  $ find decoded/res -maxdepth 2 -type f -name 'strings.xml' -print
+# Eine tatsächlich vorhandene Standardressourcendatei lesen
+  $ less decoded/res/values/strings.xml
+Nicht jede APK enthält diese exakte Datei.
+
+5. Eigene Decodeausgabe wieder bauen.
+Zunächst ohne Änderungen zum Kennenlernen der Toolkette.
+# Nur eigenen Projektstand in neues Artefakt bauen
+  $ apktool b decoded -o neu-unsigniert.apk -p framework
+# Neues Paket unabhängig vom Original identifizieren
+  $ sha256sum neu-unsigniert.apk
+Der Name erinnert daran, dass kein gültiger ursprünglicher Signaturstatus
+behauptet wird.
+
+6. Eigenes Diagnoseprotokoll erzeugen.
+# Separates neues Decodeziel mit ausführlicher Diagnose verwenden
+  $ apktool -v d eingabe.apk -o diagnose-decode -p framework > berichte/decode.txt 2>&1
+Nur eigene Dateinamen/Zertifikatsmetadaten weitergeben.
+
+FORTGESCHRITTEN:
+Mehrere DEX-Dateien:
+smali/, smali_classes2/ und weitere Verzeichnisse können unterschiedliche
+DEX-Bestände repräsentieren. Nicht nur die erste Datei als ganze App behandeln.
+Native lib/*.so benötigt zusätzlich ELF-Werkzeuge.
+
+Eigene Änderung:
+Vor Änderung den decoded-Stand separat sichern.
+Eine einfache selbst erstellte app_name-Ressource kann im eigenen Editor geändert
+werden. Ressourcentyp, Sprachvarianten und XML-Escaping beachten.
+Danach b in einen neuen APK-Namen bauen und Buildlog lesen.
+Keine Änderungen direkt an der Originalkopie durchführen.
+Die Rückkehr besteht im Weiterarbeiten mit unverändertem Original/gesichertem
+Decodebaum, nicht in einer behaupteten "Reparatur" des Binärpakets.
+
+Signatur:
+Rebuild verändert Paketinhalt und invalidiert ursprüngliche Signaturen.
+Nur mit eigenem Testschlüssel im eigenen Entwicklungsworkflow signieren.
+Keinen fremden Signaturstatus imitieren oder das Originalzertifikat behaupten.
+Installation ist hier ausdrücklich kein Teil des statischen Arbeitsablaufs.
+
+Framework:
+Bei "Can't find framework resources" passende eigene Plattformdatei bestimmen.
+# Eigene bekannte Frameworkdatei in den eigenen Cache einlesen
+  $ apktool if ~/lab/eigenes-framework-res.apk -p framework
+Danach in neuem Decodeziel erneut arbeiten.
+Nie globalen Frameworkcache löschen, um einen unklaren Fehler zu überdecken.
+
+-j begrenzt parallele Arbeit, soweit die lokale Version dies unterstützt.
+Neuere Flags wie --only-manifest und Ressourcenauflösungsmodi zuerst lokal
+mit der Hilfe abgleichen.
+--keep-broken-res kann Teilresultate erhalten, bedeutet aber gerade keine
+uneingeschränkt korrekte Ressourcendekodierung.
+
+OPTIONEN:
+d / decode           APK in Ressourcen-/Smaliprojekt dekodieren.
+b / build            Eigenen dekodierten Projektstand bauen.
+if / install-framework Eigene passende Frameworkressource registrieren.
+-o PFAD              Neues Ausgabeziel.
+-p PFAD              Eigenen Frameworkcache wählen.
+-s / --no-src        Keine Smaliausgabe dekodieren.
+-r / --no-res        Ressourcen nicht normal dekodieren.
+-f / --force         Bestehendes Ziel überschreiben; hier nicht nötig.
+-j N                 Parallelität, sofern lokal unterstützt.
+-v / --verbose       Mehr Diagnose.
+-q / --quiet         Weniger Ausgabe; für erste Fehleranalyse ungeeignet.
+--keep-broken-res    Teilresultate bei kaputten Ressourcen erhalten.
+
+Gleichnamiges -f kann je Hauptbefehl unterschiedliche Wirkung haben.
+-o ist beim Decode ein Verzeichnis, beim Build eine APK-Datei.
+-r und -s ändern die Analyseansicht, nicht die Bedeutung des Originalpakets.
+Versionsabhängige Flags nicht aus einer 3.x-Doku auf ältere Versionen übertragen.
+
+AUSGABEN LESEN:
+"Decoding AndroidManifest.xml" bezeichnet eine Rekonstruktionsphase.
+"Baksmaling classes.dex" betrifft Bytecodeausgabe.
+"Built apk into ..." zeigt ein Buildziel, keine Signatur-/Installationsprüfung.
+Warnungen zu Ressourcen/Frameworks als Einschränkung des Ergebnisses behandeln.
+
+apktool.yml enthält Projektdaten zur verwendeten Dekodierung.
+smali-Klassen zeigen Register, Methoden und Instruktionen,
+keinen ursprünglichen Java-Quelltext.
+AndroidManifest-Berechtigung bedeutet deklarierte Anforderung,
+nicht automatisch tatsächliche Nutzung in jedem Lauf.
+
+Ein veränderter Rebuildhash ist normal; Byteidentität ist kein Standardziel.
+Ein unveränderter Originalhash belegt, welche Eingabe analysiert wurde.
+
+FEHLERDIAGNOSE:
+Ausgabeordner existiert:
+Neuen Namen wählen, statt blind -f über einen bearbeiteten Stand zu setzen.
+
+Frameworkressource fehlt:
+Passende Plattformdatei und -p prüfen, keinen fremden Cache zusammenwürfeln.
+
+Ressourcenfehler:
+Toolversion, Eingabeformat und vorherige Warnungen lesen.
+Teilresultate ausdrücklich kennzeichnen.
+
+Keine Java-Dateien:
+Apktool erzeugt Smali; für Javaähnliche Ansicht zusätzlich JADX verwenden.
+
+Rebuild nicht installierbar:
+Signatur, Alignment, SDKvoraussetzungen und eigener Buildstand unterscheiden.
+Kein automatischer Beweis für einen Apktooldecoderfehler.
+
+Manifesttreffer unklar:
+Die gesamte Komponentendefinition und Androidversion/-defaults lesen,
+nicht einzelne exported-Zeile isolieren.
+
+ARBEITSABLAUF:
+1. Eigene APK kopieren und Hash sichern.
+2. ZIP-Inventar, SDK-/Formatkontext und Frameworkbedarf lesen.
+3. In neues Ziel dekodieren.
+4. Manifest, Ressourcen, alle DEX-/Smali-Bestände erfassen.
+5. Eine konkrete eigene Komponente zu ihrer Implementierung verfolgen.
+6. Optional gesicherten eigenen Projektstand ändern und neu bauen.
+7. Neues Artefakt getrennt benennen, Signaturgrenze dokumentieren.
+8. Originalhash wieder prüfen und Befund samt Toolversion speichern.
+
+GRENZEN:
+Ressourcen-/Bytecoderekonstruktion ist keine vollständige Appanalyse.
+Native Bibliotheken, dynamischer Code und Serverlogik bleiben gesondert.
+Kein APK wurde hier dekodiert, gebaut, signiert oder installiert.
+
+HILFE:
+# Hauptbefehle und lokale Version lesen
+  $ apktool --help
+# Ausführlichere lokale Hilfe lesen
+  $ apktool --advanced
+
+QUELLEN:
+https://apktool.org/docs/cli-parameters/
+https://apktool.org/docs/2.x/cli-parameters/
+https://apktool.org/blog/apktool-3.0.0/
+Geprüft: 2026-10-23

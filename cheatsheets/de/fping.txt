@@ -1,0 +1,157 @@
+TOOL: fping – Eigene Ziellisten, ICMP-Stichproben und Skriptrückgaben vergleichen
+KATEGORIE: Netzwerk
+
+ZWECK:
+Mehrere eigene Ziele mit begrenzten ICMP-Proben abarbeiten.
+Antwortende, nicht antwortende und fehlerhaft angegebene Ziele auseinanderhalten
+und einen kleinen wiederholbaren Verlust-/Laufzeitvergleich erzeugen.
+
+VORAUSSETZUNGEN:
+fping mit funktionierenden ICMP-Rechten. Je nach Paket Capabilities statt sudo.
+Eigene feste Zielliste und erlaubte kurze Messumfänge.
+Keine unbegrenzten Schleifen, Netzfluten oder fremden generierten Zielbereiche.
+
+GRUNDLAGEN:
+fping bearbeitet Ziele rundlaufend statt erst einen Host vollständig abzuwarten.
+Standardmodus prüft Erreichbarkeit. -c und -C sammeln mehrere Proben je Ziel.
+Eine Liste mit zehn Hosts und drei Proben umfasst wesentlich mehr als drei Pakete.
+
+-r zählt zusätzliche Wiederholungen nach dem ersten Versuch.
+-t ist eine anfängliche Frist in Millisekunden. -p ist im Zähl-/Schleifenmodus
+der Abstand zwischen Proben desselben Ziels.
+-i beschreibt dagegen den Mindestabstand zwischen beliebigen ausgesendeten Paketen.
+
+-a zeigt antwortende, -u nicht antwortende Ziele im passenden Standardmodus.
+Ein fehlender Ping ist kein sicher ausgefallener Web-/SSH-Dienst.
+Ein kurzer Erfolg bleibt eine Momentaufnahme.
+
+PLATZHALTER:
+192.0.2.10 und 198.51.100.10 sind eigene bekannte Labhosts.
+lab-targets.txt enthält nur diese expliziten freigegebenen Ziele, eine Adresse je Zeile.
+lab-fping-times.txt ist ein neuer eigener Ergebnisbericht.
+
+SCHNELLSTART:
+  # Nur das antwortende eigene Ziel anzeigen, mit höchstens einer Wiederholung.
+  $ fping -a -r 1 -t 1000 192.0.2.10
+  # Den gleichen eigenen Host als nicht antwortend ausgeben, falls zutreffend.
+  $ fping -u -r 1 -t 1000 192.0.2.10
+
+BEISPIELE:
+1. Kleine feste eigene Zielliste verwenden.
+  # Den Scope vor dem Lauf lesen.
+  $ cat lab-targets.txt
+  # Ausschließlich diese eigene Liste abarbeiten.
+  $ fping -a -r 1 -t 1000 -f lab-targets.txt
+Dateiinhalte vorab prüfen. Eine alte Hostliste kann inzwischen andere Systeme
+bezeichnen als ursprünglich freigegeben.
+
+2. Mehrere Proben desselben Ziels mit normalem Abstand erfassen.
+  # Drei Messungen pro Ziel mit einer Sekunde Abstand durchführen.
+  $ fping -c 3 -p 1000 -t 1000 192.0.2.10
+-c läuft nicht wie der Standardmodus nach der ersten Antwort sofort aus.
+Zusammenfassung und einzelne Antwortzeilen besitzen unterschiedliche Bedeutung.
+
+3. Zwei eigene Hosts unter gleichen Parametern vergleichen.
+  # Je drei Proben an die zwei ausdrücklich eigenen Adressen senden.
+  $ fping -c 3 -p 1000 -t 1000 192.0.2.10 198.51.100.10
+Eine andere Route kann andere RTT und Verlustrisiken haben.
+Nicht aus der Differenz allein die Leistung des Zielprozessors ableiten.
+
+4. Maschinenfreundliche einzelne Laufzeiten lesen.
+  # Fünf Ergebnisplätze pro Ziel ohne laufende Einzelmeldungen erzeugen.
+  $ fping -C 5 -q -p 1000 -t 1000 192.0.2.10
+-C unterscheidet sich von -c durch die abschließende Vektoransicht.
+Ein Bindestrich im Vektor bedeutet eine fehlende passende Antwort, nicht null
+Millisekunden.
+
+FORTGESCHRITTEN:
+Standardausgabe und Statistikkanal bewusst dokumentieren.
+  # Vektor-/Diagnoseausgabe des eigenen Tests lokal sichern.
+  $ fping -C 5 -q -p 1000 -t 1000 192.0.2.10 2> lab-fping-times.txt
+Viele Statistikmeldungen stehen auf stderr. stderr ist nicht automatisch nur Fehler.
+Falls beide Kanäle wichtig sind, sie bewusst getrennt speichern.
+
+Quellinterface bei mehreren eigenen Netzen festlegen.
+  # Route vorab lesen.
+  $ ip route get 192.0.2.10
+  # Den eigenen Labadapter für wenige Proben wählen, falls lokal unterstützt.
+  $ fping -I eth_lab -c 3 -p 1000 -t 1000 192.0.2.10
+Interfacebindung benötigt Kernelunterstützung und gegebenenfalls Rechte.
+Sie erzeugt keine fehlende Adresse oder Route.
+
+Numerische Ziellisten gegen DNS-Abhängigkeit abgrenzen.
+  # IPv4-Ziele bewusst auswählen und Adressen anzeigen.
+  $ fping -4 -A -c 3 -p 1000 -t 1000 -f lab-targets.txt
+-A ändert die Anzeige von Namen zu Adressen, ist kein universeller DNS-Abschalter
+für eingegebene Hostnamen. Numerische Eingaben vermeiden deren Vorwärtsauflösung.
+
+Rückgabecode fachlich auswerten.
+  # Den Status unmittelbar nach einer eigenen begrenzten Erreichbarkeitsprobe anzeigen.
+  $ fping -a -r 0 -t 1000 192.0.2.10; printf 'Exit=%s\n' "$?"
+Das sind zwei Shellbefehle derselben lokalen Diagnose.
+Für Skripte den Status sofort sichern, bevor ein weiterer Befehl ihn ersetzt.
+
+OPTIONEN:
+-a / -u: antwortende beziehungsweise nicht antwortende Ziele auswählen.
+-r N: zusätzliche Versuche nach dem ersten; -r 0 ist genau der Erstversuch.
+-t MS: anfängliche Antwortfrist.
+-c N: feste Probenzahl; -C N: fester Laufzeitvektor pro Ziel.
+-p MS: Abstand je Ziel im Zähl-/Schleifenmodus.
+-i MS: Mindestabstand global zwischen Proben verschiedener Ziele.
+-f DATEI: ausdrückliche eigene Zielliste.
+-q: Einzelmeldungen unterdrücken, abschließende Statistik bleibt.
+-4 / -6: Adressfamilie; -I NAME: eigene Schnittstelle, soweit unterstützt.
+
+AUSGABEN LESEN:
+Illustrativ, keine reale Messung:
+  192.0.2.10 : 0.7 0.8 - 0.7 0.9
+Fünf Probenplätze, einer ohne passende Antwort.
+Die fehlende Antwort ist nicht als 0 in den Mittelwert einzurechnen.
+
+Illustrative Zusammenfassung:
+  xmt/rcv/%loss = 5/4/20%, min/avg/max = 0.7/0.8/0.9
+20% gilt für diese fünf Proben, nicht als dauerhafte Verfügbarkeitszahl.
+
+Typische Exitcodes:
+0 alle Ziele erreichbar; 1 mindestens ein Ziel nicht erreichbar.
+2 Name/Adresse nicht auflösbar, 3 ungültige Argumente, 4 Systemaufruffehler.
+Lokale Fassung und Fehlermeldungen zusätzlich lesen.
+
+FEHLERDIAGNOSE:
+Keine Ziele auf stdout: mit -a kann schlicht niemand geantwortet haben.
+Status und stderr prüfen, nicht allein die leere Ausgabedatei.
+
+Unterschied zu ping: Anzahl, Wartezeit, Familie und Quelle vergleichen.
+fping nutzt eigene Zeit-/Wiederholungslogik.
+
+Timeout größer als -p: im Zählmodus können inkonsistente Erwartungen entstehen.
+Frist passend zum Messabstand wählen und Handbuch beachten.
+
+Permission denied: vorgesehene ICMP-Rechte prüfen.
+Keine unnötigen globalen Netzwerkänderungen vornehmen.
+
+Hoher Verlust nur bei ICMP: mit eigentlichem eigenen Dienst vergleichen.
+Ziel/Router können Diagnoseantworten anders priorisieren.
+
+ARBEITSABLAUF:
+1. Kleine aktuelle eigene Zielliste kontrollieren.
+2. Standard-Erreichbarkeit mit klarer Wiederholungs-/Fristwahl prüfen.
+3. Für Laufzeitvergleich ausdrücklich -c oder -C verwenden.
+4. Zeitabstand und Anzahl für alle Ziele gleich halten.
+5. stdout, Statistikkanal und Exitcode zusammen betrachten.
+6. Auffällige Ziele mit normalem eigenem Client prüfen und Zeitraum dokumentieren.
+
+GRENZEN:
+ICMP ist kein vollständiger Dienst- oder Bandbreitentest.
+Generierung großer Bereiche kann einen kleinen Auftrag unbemerkt vergrößern.
+Keine unbeschränkte -l-Schleife als Standard dieser Anleitung.
+
+HILFE:
+  # Optionen der lokalen Fassung lesen.
+  $ fping --help
+  # Verwendete Version für einen Vergleich festhalten.
+  $ fping --version
+
+QUELLEN:
+https://fping.org/fping.8.html
+Geprüft: 2026-10-23

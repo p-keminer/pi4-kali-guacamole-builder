@@ -1,0 +1,586 @@
+{
+  "schema_version": 1,
+  "language": "de",
+  "files": [
+    {
+      "name": "00-start.txt",
+      "sha256": "807b34089e12c001eb036de10b4e85aca7906f3a1a042022b2998eaecb2459e9"
+    },
+    {
+      "name": "01-index.txt",
+      "sha256": "18c8a51f6d13aa70bc47f94a17c39722a9b36b357200a29f76c0b6419674c739"
+    },
+    {
+      "name": "02-arbeitsablaeufe.txt",
+      "sha256": "a7202a56c19d596fde0b4a9b58788935d7b85482134e4913a95971d41348cfe8"
+    },
+    {
+      "name": "03-begriffe.txt",
+      "sha256": "23bf5fa54c8ceaa16795fd3d85b6be8ae9ab5482103bf4e513298509717ad851"
+    },
+    {
+      "name": "04-probleme.txt",
+      "sha256": "8401832ab1ef71e21f9247905ad442d80b1ad5ab9c6d9a945dbda47557db70e3"
+    },
+    {
+      "name": "7z.txt",
+      "sha256": "61d6bd7944d667d4ac4a94233e0f88c4772f4291f475dc8413139d513f678c9b"
+    },
+    {
+      "name": "aircrack-ng.txt",
+      "sha256": "91cdc80c2c7ef55bfb3a58ded326a1b5c37a380ae3d2f53ad3087af6aceaf47a"
+    },
+    {
+      "name": "airmon-ng.txt",
+      "sha256": "36f09a8d7b2808f95971ed522f6703f4edfac13567d29c4ddf39e7bc1d346a93"
+    },
+    {
+      "name": "airodump-ng.txt",
+      "sha256": "c74f34bd442c6b11f76a0a4268e956aced9a01a05807dac86c876c8536adb45e"
+    },
+    {
+      "name": "amass.txt",
+      "sha256": "b079d4ffcb9fa5eaa49b1fed9d1952c0a1a414e1e624cd2ffef9ad86558863e5"
+    },
+    {
+      "name": "apkid.txt",
+      "sha256": "ec8dde11f7c6883bd601e29720c9b7767cc434fd61d9753c66cd6fbc44c1f591"
+    },
+    {
+      "name": "apktool.txt",
+      "sha256": "ab3f7a0a12c446960d145b749a6a463ed2cda75dccc2cbc059bbb2106f6e3fc2"
+    },
+    {
+      "name": "arp-scan.txt",
+      "sha256": "cf6cbfb33687baea3d07cd8428358eb3ba1b171a4078d48451dd719a3634daf5"
+    },
+    {
+      "name": "arping.txt",
+      "sha256": "3a8601934125bdfbaf200e7c432d6afc38f534e9c087161a5f63a9aa3f2a0a8d"
+    },
+    {
+      "name": "assetfinder.txt",
+      "sha256": "d30039c1ac2bfd547b2e44c62fb3f2df087e85a7a1947aff6b8f2658c7d2d136"
+    },
+    {
+      "name": "autopsy.txt",
+      "sha256": "a98476125021cf011c715cc51fe181e6224d1191d65ace13597d31b4adb10874"
+    },
+    {
+      "name": "awk.txt",
+      "sha256": "4c513a66d8b056e880080c0190535ac3afe9f8b55de0d86877d94efeb7d76cfe"
+    },
+    {
+      "name": "bettercap.txt",
+      "sha256": "12ef0e4079a5f3aa50cc4f403aabe54ceaaff0aa01841413a1b53418e768ea49"
+    },
+    {
+      "name": "binwalk.txt",
+      "sha256": "df169ba0d056b40cf4f7f823b400566a0c6b6155befcf9d52a68c9384fcd6fce"
+    },
+    {
+      "name": "bloodhound-python.txt",
+      "sha256": "21d32f78c19d8c7b576ac177843322804ac0ce8975708d104687f9039598b48a"
+    },
+    {
+      "name": "bulk-extractor.txt",
+      "sha256": "9fbc3773f6911d0c07847f5d704198925e43001e997e4ce57012a742aa93a5be"
+    },
+    {
+      "name": "burpsuite.txt",
+      "sha256": "ed09d6e60ced832f3ebb26128296853e0ff7cc1fc6235381c9901833a74ce03a"
+    },
+    {
+      "name": "capa.txt",
+      "sha256": "202efa3e8e67053233ee3e3fadcdf8ea790c420c839761f6eea1791ce835a3f4"
+    },
+    {
+      "name": "checksec.txt",
+      "sha256": "d4c14a857a774453aa07aebeb6b0ccfd253b42f5aaf76e6c902a91c914fda98e"
+    },
+    {
+      "name": "commix.txt",
+      "sha256": "80f78cc6444664bf997f5a0b4cf31b90ee47cf225965d15a1cec889ad3dc0f2b"
+    },
+    {
+      "name": "curl.txt",
+      "sha256": "9bf3597f01a9354e2088a079389ff34021ffdb98e5d97b31b0ec23830173b2b0"
+    },
+    {
+      "name": "cut.txt",
+      "sha256": "a1f98462aa9c6ca816932332f6c1ff299277eee5aed2b63cb8cf1b9b5168e050"
+    },
+    {
+      "name": "ddrescue.txt",
+      "sha256": "f6c4a1000ffae7ea8dfcf9071cd715ef530cb6a69d81dafd5c18eecce5bf7c86"
+    },
+    {
+      "name": "dex2jar.txt",
+      "sha256": "439cf2bc5ddd443695430ced4dfe88cada83bb31555b7576703c34874ce9c2e0"
+    },
+    {
+      "name": "dig.txt",
+      "sha256": "0329b3f3397f9fb511a9aad271b323c36482644f02f9ee5cdef893b9ed2a4d28"
+    },
+    {
+      "name": "dirb.txt",
+      "sha256": "8454e8cf0c0c77da2d16e4356bf46330fe24c3ef6d7c2e8e1d90de3d5f25a52d"
+    },
+    {
+      "name": "dirsearch.txt",
+      "sha256": "c4614bc68158480ff1b85b70b20cfe381a5fd2fc80b6b7f3523eb6ccf53a01b3"
+    },
+    {
+      "name": "dnsenum.txt",
+      "sha256": "67d67512ba38ef536f1d7fda434aa71ef792a2640ef0170db8080b232fa8151f"
+    },
+    {
+      "name": "dnsrecon.txt",
+      "sha256": "fe3b8aa9deb2a786274b5defe306e931b03023f6864a6d1f35829940036df32c"
+    },
+    {
+      "name": "dnsx.txt",
+      "sha256": "26e7027785d8fbaaa644541ba5b179112f6a96fdb659f94340eff5da4706d928"
+    },
+    {
+      "name": "enum4linux-ng.txt",
+      "sha256": "8d19259ae9e54a6be31f78b16a07c8a38208465f22352f40d628b8e5338597ad"
+    },
+    {
+      "name": "exiftool.txt",
+      "sha256": "f20b553229fbdacf67d6342b452206b175d1f0a4f396bef704a0c9b4c2727fb3"
+    },
+    {
+      "name": "feroxbuster.txt",
+      "sha256": "c8c46f13c65bde1db821a4045e8f0a7ad2c3d15cd4ef947413665dbc03d97301"
+    },
+    {
+      "name": "ffuf.txt",
+      "sha256": "819aeee42d2e8c773f401ec3d0f4beee8570af72073cda670493bbf3b8452f71"
+    },
+    {
+      "name": "file.txt",
+      "sha256": "e53c328a4840472c0ffaa6f8f774cd9188c93a471cd6946cc9fdab5f86290951"
+    },
+    {
+      "name": "find.txt",
+      "sha256": "7178aa547c94bae7f5034e4b8a393c566c8e83513392dbed71de94149a753671"
+    },
+    {
+      "name": "floss.txt",
+      "sha256": "eaeb9441d0f47dc553e55f63e7687c712ed7bffc46df98e00ae208102f47d806"
+    },
+    {
+      "name": "foremost.txt",
+      "sha256": "b7a6be5b801ba2168e83fd4008ee849adc298fdf7c98930673641bcb5ae8d432"
+    },
+    {
+      "name": "fping.txt",
+      "sha256": "34d3d1d271cc57ac92e4966e59b0c7c509dfa2470b68ff2eab4abe1ea296b69b"
+    },
+    {
+      "name": "gau.txt",
+      "sha256": "ce60f0b016fba1226aa2917db09e626e975df2d71a6f4bb4015119826db46c68"
+    },
+    {
+      "name": "gdb.txt",
+      "sha256": "eb70c3af2577d84c02a8b4c49b2f3d716716bbd6c61a7b16b95856f8daead5fa"
+    },
+    {
+      "name": "ghidra.txt",
+      "sha256": "78619d87cb4dd7870d85ca12328b3d5699aa695c00623a64c9ce1b10b46fc824"
+    },
+    {
+      "name": "gitleaks.txt",
+      "sha256": "dd0c28af9e92ecd647fc132a68753324fcd42e49e47b72a7b3a69124a4d3e3ed"
+    },
+    {
+      "name": "gobuster.txt",
+      "sha256": "f527bbbb1776c9826d1dddaea116822e4d3e1a8f8802a479492021bbbfebb7ec"
+    },
+    {
+      "name": "grep.txt",
+      "sha256": "0075c8b9826ff74476b7a493627baf323e3fe6ad1100f6fc6f32c6be9910923b"
+    },
+    {
+      "name": "hakrawler.txt",
+      "sha256": "3fd6670c30a981804db59341797f692a36c3c97e5eb109033b8fca0d43acaf55"
+    },
+    {
+      "name": "hashcat.txt",
+      "sha256": "3bef9db8e1d224b50f169b227b30c5b69a54f0b3f6aee6cc40a7d8c3a04d7d26"
+    },
+    {
+      "name": "hexdump.txt",
+      "sha256": "eb0426e23209c228434ea169f7c4012ce6255ee2ace5f227b3088e50d0c940c5"
+    },
+    {
+      "name": "host.txt",
+      "sha256": "05a7f5730c75fe8e00795e4f70973e7d8a312fed933eca0b54f696c359e5ed06"
+    },
+    {
+      "name": "httpx.txt",
+      "sha256": "5d141103d07b8f446327ca8ce8de1500f3af282540e5a14b28f7f135fb43820f"
+    },
+    {
+      "name": "hydra.txt",
+      "sha256": "d563ad064f60c1320d3182c50821f3d531efb0e04cd397a7d69c27d0683b6bab"
+    },
+    {
+      "name": "ike-scan.txt",
+      "sha256": "466e4da590cec8fd359cb03694918c6f1eb442497798172ee9c666de1e2f0c70"
+    },
+    {
+      "name": "impacket.txt",
+      "sha256": "f515aa3f00bc95d060c108bbe4c2dcd8f9db25e1a057efb2f4a618286095f308"
+    },
+    {
+      "name": "ip.txt",
+      "sha256": "e899638de0e62c94db919e81d1511b67153b1c485183d38d4c8c9d22406d2273"
+    },
+    {
+      "name": "iw.txt",
+      "sha256": "19d08b34e3f0ca1798e3cce47eb1fb4a5d818441b0051cb505cc43dcfcb5978a"
+    },
+    {
+      "name": "jadx.txt",
+      "sha256": "0aeea56109a01d587da7e25d5b1dba2b44503b1bfcd72a9fa7e3575c63c69799"
+    },
+    {
+      "name": "john.txt",
+      "sha256": "b34239fc8ccd9f25f3e68724dcb9cccb26ef5ea92b600ae5e26c0901f3b2ce1a"
+    },
+    {
+      "name": "journalctl.txt",
+      "sha256": "d6bc3d93d2cfce4b6e959b4aed25237fb33b264958abc257f0c47d31fc9143f9"
+    },
+    {
+      "name": "jq.txt",
+      "sha256": "10ec88d82d68f3b79e4b5ebddfff6d269d6f493da8823942e82d6eb6d2c61172"
+    },
+    {
+      "name": "katana.txt",
+      "sha256": "f1b9dafda4fd08100bd2129098a817ca9a62f363c7c44d4afda49b67b9de4bb0"
+    },
+    {
+      "name": "kismet.txt",
+      "sha256": "681f7c9bee2416052501366713b5bf3b937111a9d3145f3bbcbd18d1a117acff"
+    },
+    {
+      "name": "less.txt",
+      "sha256": "81307f00259afd524f963591933475b1bac5c84c347386e368376eb889e3f8f8"
+    },
+    {
+      "name": "lsblk.txt",
+      "sha256": "953e20cc8216e2c14c9e9c7d4d7b84b06ec5b48cbb9faf42a1f5c84badbc9967"
+    },
+    {
+      "name": "lsof.txt",
+      "sha256": "9c3953ec322944a40a846370cd5d779795b6cb272eca90443fbca041b3b56144"
+    },
+    {
+      "name": "ltrace.txt",
+      "sha256": "f23bc11f61ce17a905d4ba9ebdf7fdfe9e7a6e014423149d05af7e2fa4069c36"
+    },
+    {
+      "name": "maltego.txt",
+      "sha256": "b3461f1390cd98b47eaa6ddcf00a7db579420df75abcb40e3ad4782a34d01518"
+    },
+    {
+      "name": "metasploit.txt",
+      "sha256": "a45114ea8d99e3e6a2c72f05915df2b13aa2ec5a32412bc088a6b42b60cb9519"
+    },
+    {
+      "name": "mitmproxy.txt",
+      "sha256": "39d48f43c64b6ce3475dd7147e56bea6c39b51245a4d4a8ce6cd27ec857b45f2"
+    },
+    {
+      "name": "mtr.txt",
+      "sha256": "b69109d5d70b4a72538e4bac2504e228b6ac63809196ae965d5bbbeec740fe9c"
+    },
+    {
+      "name": "nbtscan.txt",
+      "sha256": "5d9d38231d3800fb56b0f65b1d1f8a46c18f96875a46a98e23fe81c3d782c7e1"
+    },
+    {
+      "name": "ncat.txt",
+      "sha256": "734f6ee9673d4c8b0f0c1e59274197030feef6ae09a6acd1aa25a60517a3012b"
+    },
+    {
+      "name": "neo4j.txt",
+      "sha256": "92db54a4d536df9e8b8736df4702356d6e73271fed2eb6b3af66d08bb77c1310"
+    },
+    {
+      "name": "netdiscover.txt",
+      "sha256": "80f79a5f3865071c1f938eb96aaed708c3c5ea06d74739c561193a579a281e44"
+    },
+    {
+      "name": "netexec.txt",
+      "sha256": "a4d4d0503d84140e401af8949a2a3885f5f72ffd3563a41a84e5c8659eb3e419"
+    },
+    {
+      "name": "nikto.txt",
+      "sha256": "f399d8610d94afc14f6c9932a495e7645394c0ab344389909d090f6f189433b7"
+    },
+    {
+      "name": "nmap.txt",
+      "sha256": "eb75c707d2e4314691299ad2b1ca3396b990608d6675f6a746fe5552aec9b648"
+    },
+    {
+      "name": "nmcli.txt",
+      "sha256": "f62bf2eb2f5577115d3eb93a06428f9e5d63b6f0bc845c3b4ea62956d6585a46"
+    },
+    {
+      "name": "nping.txt",
+      "sha256": "b9e68d3214bfa83c89c45c87bc101d7802b056dd8e7eccc243b2e19c78c3d5cb"
+    },
+    {
+      "name": "nslookup.txt",
+      "sha256": "e132d6dacf753860cc82014f5093ed7372f430bf74e4d1b6e2ebfffbbfb813af"
+    },
+    {
+      "name": "nuclei.txt",
+      "sha256": "a5b413a4d565a821c8091dcc1536514b3b371e9e6e52adc2eb2f028f5715694d"
+    },
+    {
+      "name": "objdump.txt",
+      "sha256": "e1a16484c99a9b9d80c74b0dbc55259aaadca68053fd54ee12855c62c1b11f34"
+    },
+    {
+      "name": "oletools.txt",
+      "sha256": "665408401dced95254bd3f621365c134f7c28d12394fc57758801011f3088caa"
+    },
+    {
+      "name": "onesixtyone.txt",
+      "sha256": "a7217fd9804da74c797eec4ae6b1893d8038937b6945b2ad354b290f4badb93a"
+    },
+    {
+      "name": "openssl.txt",
+      "sha256": "aaaf50e23bc66a6551e7f78a955c5c2783e486bfe8fc70fd1a59ad08b34e90ef"
+    },
+    {
+      "name": "pdf-parser.txt",
+      "sha256": "2b8e467d55a0bb6c74d51545682f76ea87311ee1fa6c0930989f0bd740b5005f"
+    },
+    {
+      "name": "pdfid.txt",
+      "sha256": "a2ab61a7efd1545eced47f70ce532d1b5873e2de9b7049fa6870c0e3a0f545ee"
+    },
+    {
+      "name": "peframe.txt",
+      "sha256": "9a91103d8d5f03376a05376bc47566188b49634f4806aba0eb029871e5a056e1"
+    },
+    {
+      "name": "photorec.txt",
+      "sha256": "07966349e7ecf63512469146b7d28c3ac7324d6cb6fdbf0f711ab1987f333857"
+    },
+    {
+      "name": "ping.txt",
+      "sha256": "ca3f48fd4d739a875020254311ff8787ec7f7f9b8f242b663f4f63c312e1acd9"
+    },
+    {
+      "name": "ps.txt",
+      "sha256": "6c8f778e2eae2fda6f362d9187b1bea5e9aedf30c8f76479564e9e5aea3a0592"
+    },
+    {
+      "name": "radare2.txt",
+      "sha256": "7619c051dca8b7a3c82f67bfb110ce1c5cb10a7c5da147462bcafaa1645b228f"
+    },
+    {
+      "name": "readelf.txt",
+      "sha256": "ad9bfa8b4f0aa8c5316372eb50c9d953761f17099b6a39651db1d99e55991453"
+    },
+    {
+      "name": "recon-ng.txt",
+      "sha256": "2d803723db83a9f39deabb84ee05291e255384a281c0158be1bc0dc2444770bf"
+    },
+    {
+      "name": "rfkill.txt",
+      "sha256": "318865cfcd96bab12672bc7775b4b7452d3a54d1c78605e92628f1212a9f6dc6"
+    },
+    {
+      "name": "rizin.txt",
+      "sha256": "80dc64b877cae1b3df52a08df3c5641f15cb93ffd7aba58a904f7cdabfc249b0"
+    },
+    {
+      "name": "rpcclient.txt",
+      "sha256": "e7d689a659506e26a48c340f5d1b55e4894633aa3533f687b95597dcaf3d78af"
+    },
+    {
+      "name": "rsync.txt",
+      "sha256": "e68b1448bf2621c958c7a2f3c1a10f3955d058ee37d5bc624a90860bad92c11e"
+    },
+    {
+      "name": "searchsploit.txt",
+      "sha256": "6cd8aea4174f65aece76de65e9c745ebb567566b86cc631bbb0604763be71dbe"
+    },
+    {
+      "name": "seclists.txt",
+      "sha256": "084f963f6bad4d910c7123b66cfbe36cd4ea4ac70d35b9c27e222417b6050653"
+    },
+    {
+      "name": "sed.txt",
+      "sha256": "306296c8d43b07b58324dc5443c8e2948f7ad19733b2fdb328391a2936e0ef83"
+    },
+    {
+      "name": "semgrep.txt",
+      "sha256": "541cb28429709602f5f020eef954a4d034c682f5451b2a19fa0044c3b5a86c7f"
+    },
+    {
+      "name": "sha256sum.txt",
+      "sha256": "a342759087c3a889d8ff7b2bdd541932d983578ccc4c313c6275d7775cb3c370"
+    },
+    {
+      "name": "sherlock.txt",
+      "sha256": "175ed45151d5252872d8c9b5a8ba3c682d98def640179b13e35c2076de88d069"
+    },
+    {
+      "name": "sleuthkit.txt",
+      "sha256": "2dcbc29e39d1b5da4f2acbdbe9cf1b2070e975a3d115f2704e76f7ef59df98b9"
+    },
+    {
+      "name": "smbclient.txt",
+      "sha256": "433770aa4ee45afd1e8a82e156153317ce78640d3f7207b83d69ff63fbf9c7b6"
+    },
+    {
+      "name": "snmpbulkwalk.txt",
+      "sha256": "b0e0a84bf3350636030e94752ffb56da9f9ec454519467f0faa0fb50956a8af7"
+    },
+    {
+      "name": "snmpwalk.txt",
+      "sha256": "473e5e582aa8d04acc28d733aef5301aca1421d10ead60bcc75b87128df9cefe"
+    },
+    {
+      "name": "socat.txt",
+      "sha256": "785f5242900578d756acf4ad39b324cd1aba272405222ca873d3d6ea15087f4e"
+    },
+    {
+      "name": "sort.txt",
+      "sha256": "330b0175dec7271043d03d344fa5b06b7eeb8299a7ff939c1e55387c6b3855d3"
+    },
+    {
+      "name": "sqlmap.txt",
+      "sha256": "dc0eeb53ee5266fc683fe44e4bb0bb87402a2cf4bc9ce2c0e45a46240d3ebd08"
+    },
+    {
+      "name": "ss.txt",
+      "sha256": "2df34de77edfe56674ff05fed5a27c65c9c917b108b25454aa9a04d8f6758664"
+    },
+    {
+      "name": "ssh.txt",
+      "sha256": "77e57657a977f2b4c7a669fc1aa9e91ee41104a898377c03f819803d0c482707"
+    },
+    {
+      "name": "sslscan.txt",
+      "sha256": "34d63f8189c46dc21a707d232ba5b750ab2e9040e63619f7443674051550d955"
+    },
+    {
+      "name": "strace.txt",
+      "sha256": "31f10882052d47f2721280e16c085928441da14c3318ae5429c14b227c38788a"
+    },
+    {
+      "name": "strings.txt",
+      "sha256": "fea367b5520a8de75caa72305f187c107b88cda738164d351ecb6ba1a85ea9d6"
+    },
+    {
+      "name": "subfinder.txt",
+      "sha256": "7009f4a926b06bf940079d4c33f7d1df59463d5b971af50cb1e2978d50b7aa08"
+    },
+    {
+      "name": "systemctl.txt",
+      "sha256": "9e829911b94fba2cf4a720c9cf770619d5f340effb8ab437bf3e0d31caba2059"
+    },
+    {
+      "name": "tar.txt",
+      "sha256": "ba6a0fbc322ff7a03a674ace6cd48bc3168db18ffdd35ee02777c4011418b3a0"
+    },
+    {
+      "name": "tcpdump.txt",
+      "sha256": "c063eb0792bbe7848bee623923a71dfefbd6aae8dde62f069feef3a32d87f863"
+    },
+    {
+      "name": "testdisk.txt",
+      "sha256": "fed64206b5325e7b51ecb18369b6145a1848a0ab7510e14b196d1bade2db448d"
+    },
+    {
+      "name": "testssl.txt",
+      "sha256": "bdcf245cb9ed12714361289922f790c2a0ae7e73e9704fc19a0201c0302ecc9d"
+    },
+    {
+      "name": "theharvester.txt",
+      "sha256": "b1de1972dfd5efb0984d1f6c4e62c4f7b55bd7ff8c71374c300f76bd1a1bd340"
+    },
+    {
+      "name": "tracepath.txt",
+      "sha256": "ed9b27d2dfc5e5a4032a1cd3283f7895c6a658b2aaac30f5c58a47080fd9758b"
+    },
+    {
+      "name": "traceroute.txt",
+      "sha256": "d4e2f6a2d307af379d90cc07d1a081253582852b7fe63dd8349c7827d4d9255d"
+    },
+    {
+      "name": "tshark.txt",
+      "sha256": "a359a4433c7570054b161cf02a9de10c2505a0c3bc771b3100053d9d1996e600"
+    },
+    {
+      "name": "uniq.txt",
+      "sha256": "c0668e3dfe3587fdf0be800503caac413bf08d94cc6a1de3d7b6a962541c9dce"
+    },
+    {
+      "name": "volatility3.txt",
+      "sha256": "6daa340b6c265aace69fc96ff72f6e94ac2b5314cd9c8b27c14e705695116678"
+    },
+    {
+      "name": "wafw00f.txt",
+      "sha256": "ef17fb2940a46419fd609f2e8f3d1c46460be069574a13816ef44e32986929ed"
+    },
+    {
+      "name": "wash.txt",
+      "sha256": "d49bfc33c7dc95ff376526ba01981d5265fc15971d3a8b4c10e759a5d304b4ac"
+    },
+    {
+      "name": "waybackurls.txt",
+      "sha256": "7a923b92e8a175b9345533312a90eda1671f54f8937a25c9543b2f83487a968a"
+    },
+    {
+      "name": "wget.txt",
+      "sha256": "5a0e7d68c3d05651f8274611fcc6d3e2e374d204d80b5f685f33c3df0fa2b19e"
+    },
+    {
+      "name": "whatweb.txt",
+      "sha256": "0c44890a9d6c050b9bbab8d9fcadd2e9323a1cc52fef33fe5a42b9593f28a2b3"
+    },
+    {
+      "name": "whois.txt",
+      "sha256": "849ccd8917f78be767328c5a3481ef7f6f540c7affd452fd8f12a6abfda1024f"
+    },
+    {
+      "name": "wireshark.txt",
+      "sha256": "007c0ff9e30f82dc40a329d30f047177e741c5bd5006ce6ffcbfc815b9c2272a"
+    },
+    {
+      "name": "wpscan.txt",
+      "sha256": "c0a19f61f743834611312cc418e131f5fb24b171ef74324d3e6d3aada6e928cb"
+    },
+    {
+      "name": "xargs.txt",
+      "sha256": "8dc60a9e9cddb56c7374e96d4930b68dfa82b4e535040aaabd490f61c14d2368"
+    },
+    {
+      "name": "xxd.txt",
+      "sha256": "54562825d0173d3442eb0e1c9ae140326ae8d4db4474cd4d45aebb41cf2a651d"
+    },
+    {
+      "name": "yara.txt",
+      "sha256": "0d2ee7b53ccb317786b5158f90137b13c768cd1130d68836f355dd2a7fe4d052"
+    },
+    {
+      "name": "yq.txt",
+      "sha256": "1e86d309040f8452f6d7056fe6d7b163fb60af1765c3a8c468e22c35a74f473d"
+    },
+    {
+      "name": "zaproxy.txt",
+      "sha256": "d34626d3a910a5439133429ab55ac1c8667d9796d9ba255012c9a621a9c37cbb"
+    }
+  ]
+}

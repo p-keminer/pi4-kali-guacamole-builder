@@ -6,13 +6,22 @@ import re
 import shutil
 import urllib.request
 
-from . import remote, wifi_driver
+from . import remote, wifi_driver, tor_provider
+from . import components as optional_components
 
 REQUIRED = ("hostapd", "dnsmasq", "nftables", "rfkill")
+BASE_PYTHON_BINDINGS = ("python3-ldb", "python3-samba")
 
 
-def required_packages(include_remote=False):
-    return tuple(dict.fromkeys((*REQUIRED, *remote.REQUIRED, "nginx"))) if include_remote else REQUIRED
+def required_packages(include_remote=False, *, components=()):
+    extra = optional_components.required_packages(components)
+    # Optional Python packages can upgrade the default interpreter. Retain the
+    # Kali base's bindings through that transition, without changing core builds.
+    # The desktop help installer also requires Python for selected components.
+    retained = BASE_PYTHON_BINDINGS if any(name == "python3" or name.startswith("python3-") for name in extra) else ()
+    core = (*REQUIRED, *retained)
+    base = tuple(dict.fromkeys((*core, *remote.REQUIRED, "nginx"))) if include_remote else core
+    return tuple(dict.fromkeys((*base, *extra)))
 
 
 def artifacts(include_remote=False):
@@ -46,7 +55,7 @@ def digest(path, check_cancel=lambda: None):
     return result.hexdigest()
 
 
-def read_bundle(folder, base_hash, check_cancel=lambda: None, *, include_remote=False):
+def read_bundle(folder, base_hash, check_cancel=lambda: None, *, include_remote=False, components=()):
     """Reject incomplete bundles before a working image is created."""
     folder = Path(folder).resolve()
     try:
@@ -55,7 +64,9 @@ def read_bundle(folder, base_hash, check_cancel=lambda: None, *, include_remote=
             raise ValueError("Unbekanntes Paketformat oder falsche Architektur.")
         if data["base_sha256"] != base_hash:
             raise ValueError("Paketordner gehört zu einem anderen Kali-Image.")
-        required = required_packages(include_remote)
+        required = required_packages(include_remote, components=components)
+        if data.get("components", []) != optional_components.locks(components):
+            raise ValueError("Paketordner passt nicht zur ausgewählten Komponentenversion oder Prüfsumme.")
         if data["required"] != list(required):
             raise ValueError("Paketordner passt nicht zu den benötigten Paketen dieses Builders.")
         versions = data["versions"]
@@ -65,6 +76,7 @@ def read_bundle(folder, base_hash, check_cancel=lambda: None, *, include_remote=
             if (not re.fullmatch(r"[a-z0-9][a-z0-9+.-]*", name)
                     or not isinstance(version, str) or not re.fullmatch(r"[0-9][A-Za-z0-9.+:~_-]*", version)):
                 raise ValueError("Ungültige Paketversion.")
+        tor_provider.validate_cache(data, enabled=tor_provider.selected(components))
         names, packages = set(), set()
         for entry in data["files"]:
             check_cancel()
@@ -96,13 +108,15 @@ def read_bundle(folder, base_hash, check_cancel=lambda: None, *, include_remote=
         raise ValueError(f"Paketordner ungültig: {error}") from error
 
 
-def download(build, destination, base_hash, *, include_remote=False):
+def download(build, destination, base_hash, *, include_remote=False, components=()):
     """Run against the unchanged base's package database and export all APT downloads."""
-    build.chroot("apt-get", "clean")
-    build.chroot("apt-get", "update", "--error-on=any")
-    build.progress(50, "Pakete und Abhängigkeiten herunterladen")
-    build.chroot("env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y",
-                 "--no-install-recommends", "--download-only", *required_packages(include_remote))
+    with tor_provider.online(build, components) as provider:
+        build.chroot("apt-get", "clean")
+        build.chroot("apt-get", "update", "--error-on=any")
+        build.progress(50, "Pakete und Abhängigkeiten herunterladen")
+        requested = required_packages(include_remote, components=components)
+        build.chroot("env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y",
+                     "--no-install-recommends", "--download-only", *tor_provider.requests(requested, components))
     destination.mkdir(exist_ok=True)
     files, versions = [], {}
     for path in sorted((build.root / "var/cache/apt/archives").glob("*.deb")):
@@ -117,22 +131,31 @@ def download(build, destination, base_hash, *, include_remote=False):
                       "architecture": architecture, "size": target.stat().st_size,
                       "sha256": digest(target, build.check_cancel)})
     # A requested package can already be current in the pinned base.
-    for package in required_packages(include_remote):
+    for package in required_packages(include_remote, components=components):
         if package not in versions:
             versions[package] = build.chroot("dpkg-query", "-W", "-f=${Version}", package).strip()
     data = {"format": 1, "base_sha256": base_hash, "architecture": "arm64",
-            "required": list(required_packages(include_remote)), "versions": versions, "files": files}
+            "required": list(required_packages(include_remote, components=components)), "versions": versions, "files": files}
+    if components:
+        data["components"] = optional_components.locks(components)
+    if provider is not None:
+        data["tor_provider"] = provider
+    tor_provider.validate_cache(data, enabled=tor_provider.selected(components))
     build.progress(60, "Desktop- und WLAN-Dateien herunterladen" if include_remote else "WLAN-Treiber herunterladen")
     download_artifacts(build, destination / "artifacts", include_remote=include_remote)
     data["artifacts"] = [{key: item[key] for key in ("file", "algorithm", "digest")}
                          for item in artifacts(include_remote)]
     (destination / "packages.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    read_bundle(destination, base_hash, build.check_cancel, include_remote=include_remote)
+    read_bundle(destination, base_hash, build.check_cancel, include_remote=include_remote, components=components)
     build.progress(75, "Paketdateien und Prüfsummen geprüft")
 
 
 def install(build, folder, data):
     """Install only local archives; no index refresh, no fallback download."""
+    provider_enabled = tor_provider.selected_in_cache(data)
+    tor_provider.validate_cache(data, enabled=provider_enabled)
+    if provider_enabled:
+        tor_provider.prevent_downgrade(build)
     staging = build.root / "var/tmp/pi4-builder-packages"
     staging.mkdir()
     try:
@@ -156,6 +179,7 @@ def install(build, folder, data):
         actual = dict(line.split("\t") for line in installed.strip().splitlines())
         if actual != data["versions"]:
             raise RuntimeError("Installierte Paketversionen stimmen nicht mit dem Paketordner überein.")
+        tor_provider.verify_installed(build, enabled=provider_enabled)
         automatic = sorted(set(data["versions"]) - manual - set(data["required"]))
         if automatic:
             build.chroot("apt-mark", "auto", *automatic)

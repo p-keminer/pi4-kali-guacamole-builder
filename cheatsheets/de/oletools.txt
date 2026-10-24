@@ -1,0 +1,225 @@
+TOOL: oletools / olevba – VBA-Makros eigener Office-Dokumente statisch lesen
+KATEGORIE: Dokumentanalyse
+
+ZWECK:
+Office-Dateien und VBAquelltext statisch auf Makros, Struktur und
+auffällige Muster untersuchen. oletools ist eine Sammlung; dieses Blatt
+verbindet oleid, olevba und mraptor zu einem nachvollziehbaren Ablauf.
+
+VORAUSSETZUNGEN:
+oletools mit den lokal verfügbaren Einzelkommandos.
+Eigene Office-Datei oder freigegebene Kopie, nicht im Officeprogramm öffnen.
+Für eine einfach reproduzierbare Übung reicht harmloser eigener VBAtext.
+# Eigenes Labor anlegen
+  $ mkdir -p ~/lab/oletools/berichte
+# Labor öffnen
+  $ cd ~/lab/oletools
+# Eigenen harmlosen VBAquelltext schreiben
+  $ printf 'Sub Labor()\n    Debug.Print "Hallo Labor"\nEnd Sub\n' > eigen.vba
+# Zusätzlich vorhandenes eigenes Office-Dokument kopieren
+  $ cp ~/lab/eigenes-dokument.docm ./eingabe.docm
+# Originalhash speichern
+  $ sha256sum eingabe.docm > eingabe.sha256
+Kein Makro wird für die Analyse aktiviert oder ausgeführt.
+
+GRUNDLAGEN:
+OLE Compound File ist ein älteres Containerformat mit Streams/Storages.
+OpenXML ist ZIP-basiert, etwa .docx/.docm.
+Makroquelltext kann in eingebetteten VBAprojekten liegen.
+Dateiendung allein beweist den tatsächlichen Container nicht.
+
+oleid: grobe Indikatoren wie Typ, Makros, eingebettete Objekte, Verschlüsselung.
+olevba: VBA extrahieren, lesen und nach Mustern/obfuskierten Strings untersuchen.
+mraptor: heuristische Makroprüfung anhand von Kategorien:
+A = automatischer Start,
+W = Schreibverhalten,
+X = Ausführung außerhalb VBA.
+Seine Verdachtsregel verknüpft A mit W oder X; das ist eine Heuristik.
+
+Makro vorhanden heißt nicht automatisch schädlich.
+Kein Quellmakro gefunden heißt nicht automatisch sicher.
+Verschlüsselung, eingebettete Objekte, XLM, P-Code-/Quellabweichungen oder
+nicht unterstützte Strukturen benötigen zusätzliche Analyse.
+
+Statische Stringdekodierung führt den Makroquelltext nicht wie Office aus.
+Sie hat dennoch Format-/Dekodierungsgrenzen und kann bei komplexen Ausdrücken
+nur Teilresultate liefern.
+
+PLATZHALTER:
+eigen.vba: selbst erzeugter harmloser Text, kein Officecontainer.
+eingabe.docm: eigene unveränderte Office-Kopie.
+berichte: eigene Ausgabedateien.
+VBAmodul: konkrete vom Tool benannte Stream-/Modulidentität.
+Makroname: Analysehinweis, keine automatische Erreichbarkeitsgarantie.
+
+SCHNELLSTART:
+# Den eigenen VBAtext statisch analysieren
+  $ olevba eigen.vba
+# Grundindikatoren des eigenen Officecontainers lesen
+  $ oleid eingabe.docm
+# Vollständige Standardanalyse des eigenen Dokuments lesen
+  $ olevba eingabe.docm
+# Nur Makroquelltext in getrennten Bericht schreiben
+  $ olevba -c eingabe.docm > berichte/quelltext.txt
+# Originalhash nach statischer Analyse prüfen
+  $ sha256sum -c eingabe.sha256
+
+BEISPIELE:
+1. Analyseausgabe ohne vollständigen Quelltext.
+# Indikatoren/Analyse zusammenfassen
+  $ olevba -a eingabe.docm > berichte/analyse.txt
+
+2. Mehrere Dateien zunächst im Triageformat vergleichen.
+# Eigenen harmlosen Text und eigenes Office-Dokument gemeinsam prüfen
+  $ olevba -t eigen.vba eingabe.docm
+Triageausgabe ist ein Einstieg, kein Ersatz für Modulkontext.
+
+3. JSONbericht erzeugen.
+# Strukturierte eigene Ergebnisse speichern
+  $ olevba -j eingabe.docm > berichte/olevba.json
+# Tatsächliche JSONstruktur ohne Feldannahme lesen
+  $ jq type berichte/olevba.json
+
+4. Kodierte Strings sichtbar machen.
+# Im eigenen Dokument gefundene Stringdekodierungen ergänzen
+  $ olevba --decode eingabe.docm > berichte/strings.txt
+Ein dekodierter URL bleibt ein Textindikator, kein Verbindungsnachweis.
+
+5. Rekonstruierte Arbeitsansicht erzeugen.
+# Eigene Quellansicht mit ersetzten dekodierten Strings ausgeben
+  $ olevba --reveal eingabe.docm > berichte/reveal.txt
+Das ist Analyseausgabe, nicht unveränderter Originalmakrotext.
+
+6. Heuristische zweite Sicht lesen.
+# Eigenes Dokument mit sichtbaren heuristischen Matches prüfen
+  $ mraptor -m eingabe.docm
+Die mraptor-Statuswerte haben eigene Bedeutung und sind nicht nur
+"0 gut, alles andere Toolfehler".
+
+FORTGESCHRITTEN:
+Einen konkreten Makrobefund verfolgen:
+1. Modul-/Streamnamen notieren.
+2. Automatischen Einstieg wie Document_Open nur als Einstiegshypothese erkennen.
+3. Von dort aufgerufene Routinen lesen.
+4. Stringaufbau und tatsächliche Verwendung verbinden.
+5. Umgebungsbedingungen und nicht erreichbare Zweige unterscheiden.
+6. Keine extrahierten Befehle kopieren oder ausführen.
+
+--deobf versucht weitere VBAausdrücke zu vereinfachen und kann länger dauern.
+# Eigene zusätzliche Ausdrucksanalyse als getrennten Bericht speichern
+  $ olevba --deobf eingabe.docm > berichte/deobf.txt
+Originalquelltext und vereinfachte Darstellung getrennt aufheben.
+
+Verschlüsselte Dokumente:
+Ohne eigenen bekannten Schlüssel ist der Inhalt nicht vollständig einsehbar.
+Passwortoptionen können Geheimnisse in Prozessargumenten offenlegen.
+Keine Passwörter/Hashwerte als Beispielargumente verwenden.
+Mit verantwortlichem Besitzer einen geeigneten geschützten Entschlüsselungsweg
+planen und neue entschlüsselte Kopie separat identifizieren.
+
+Rekursive Bestände:
+-r kann viele Dokumente einbeziehen; nur eigenen kleinen Bestand auswählen.
+Wildcards in Quotes lassen das Werkzeug statt die Shell die Auswahl auswerten,
+soweit die lokale Toolhilfe das vorsieht.
+Keine globale Home-/Systemsammlung aus einer einfachen Übung machen.
+
+VBAstomping/P-Code:
+Quelltext kann von kompilierten Makrodaten abweichen.
+Ein vorhandener Hinweis erfordert weitere geeignete statische Analyse.
+Keine "harmlos"-Entscheidung ausschließlich aus sichtbarem Quellcode ableiten.
+
+Eingebettete Dateien und DDE sind eigene Themen.
+oleid/olevba decken nicht jede Office-Aktivfunktion vollständig ab.
+Extrahierte Inhalte als inert behandelte Analyseartefakte aufheben,
+nicht doppelklicken.
+
+OPTIONEN:
+olevba:
+-a / --analysis     Analyse ohne ganzen VBAquelltext.
+-c / --code         Quelltext ohne normale Indikatorauswertung.
+-t / --triage       Kurze Mehrdateiansicht.
+-d / --detailed     Detaillierte Ausgabe.
+-j / --json         Strukturierte Ausgabe.
+--decode            Kodierte Strings mit Dekodierung zeigen.
+--reveal            Quellansicht mit dekodierten Strings rekonstruieren.
+--deobf             Weitere VBAausdrücke vereinfachen.
+--attr              Attributzeilen mit ausgeben.
+-r                  Eigene Unterverzeichnisse einbeziehen.
+--relaxed           Teilfehler tolerieren; Ergebnis dadurch begrenzt.
+
+mraptor:
+-m                  Erkannte Muster zeigen.
+-h                  Eigene Hilfe und Statuswerte lesen.
+
+Ausgabemodi wie -t/-d/-j nicht wahllos kombinieren.
+--relaxed bedeutet nicht erfolgreiche Vollanalyse.
+-a und -c beleuchten unterschiedliche Teile, keine Qualitätsstufen.
+
+AUSGABEN LESEN:
+AutoExec bezeichnet ein mögliches automatisches Makroereignis.
+Suspicious benennt verdächtige Wörter/Muster, nicht bestätigte Ausführung.
+IOC wie URL/Dateiname ist zunächst ein Textfund.
+VBA_MACRO nennt Modul/Stream, damit der Befund lokalisierbar bleibt.
+
+mraptor typischerweise:
+0: keine Makros,
+1: kein unterstütztes Officeformat,
+2: Makro ohne heuristischen Verdacht,
+10: Fehler,
+20: verdächtiges Muster.
+Diese Werte nach lokaler Hilfe prüfen und nicht mit normalen Unix-Erfolgskonventionen
+zu einer Sicherheitsfreigabe umdeuten.
+
+Der eigene eigen.vba-Text sollte als harmlose Debug.Print-Routine lesbar sein.
+Das ist eine Übungsannahme, kein hier ausgeführter Befund.
+
+FEHLERDIAGNOSE:
+Container nicht erkannt:
+Format unabhängig prüfen; Erweiterung allein reicht nicht.
+# Eigene Eingabe identifizieren
+  $ file eingabe.docm
+
+Keine Makros:
+Mögliches legitimes Ergebnis, aber Verschlüsselung/Objekte/Formatgrenzen prüfen.
+
+Unvollständiger Stream:
+Warnung erhalten; --relaxed liefert möglicherweise nur Teilanalyse.
+
+Verdachtswort in Kommentar:
+Modulkontext und echte Erreichbarkeit lesen. Ein Worttreffer ist keine Ausführung.
+
+Dekodierter String bleibt unklar:
+Stringquelle und nachfolgende Verwendung verfolgen, nicht automatisch öffnen.
+
+JSON lässt sich nicht parsen:
+Fehler-/Diagnoseausgaben und gewählten Modus prüfen.
+Keine bloße Texttabelle als JSON behandeln.
+
+ARBEITSABLAUF:
+1. Eigenes Dokument und Hash sichern.
+2. Format mit oleid/file bestimmen.
+3. olevba-Standard-/Quell-/Analyseansicht lesen.
+4. Einen Einstiegspfad und dazugehörige Strings nachvollziehen.
+5. mraptor als unabhängige heuristische Sicht hinzunehmen.
+6. Warnungen und nicht untersuchte Aktivfunktionen notieren.
+7. Berichte geschützt speichern, keine Makros ausführen.
+8. Originalhash kontrollieren.
+
+GRENZEN:
+Heuristik ersetzt weder vollständige Dokumentanalyse noch sicheren Viewer.
+Makro-/Objekt-/Verschlüsselungsformate begrenzen Sichtbarkeit.
+Kein Office-Dokument und kein Makro wurde hier tatsächlich geöffnet/ausgeführt.
+
+HILFE:
+# VBAoptionen lesen
+  $ olevba --help
+# Strukturindikatorhilfe lesen
+  $ oleid --help
+# Heuristik und Statuswerte lesen
+  $ mraptor --help
+
+QUELLEN:
+https://github.com/decalage2/oletools/wiki/olevba
+https://github.com/decalage2/oletools/wiki/oleid
+https://github.com/decalage2/oletools/wiki/mraptor
+Geprüft: 2026-10-23

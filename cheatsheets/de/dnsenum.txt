@@ -1,0 +1,188 @@
+TOOL: dnsenum – Eigene DNS-Zone mit kontrollierten Abfrageschritten erfassen
+KATEGORIE: Netzwerk
+ZWECK:
+  Die Abfragefolge eines DNS-Inventars verstehen, bekannte eigene Namen prüfen
+  und Standarddaten, Zonentransfer sowie optionale Erweiterungen sauber trennen.
+
+VORAUSSETZUNGEN:
+  dnsenum mit seinen Perl-Modulen, eigene DNS-Zone und erreichbarer Lab-Resolver.
+  Kein sudo nötig. UDP/TCP 53 und eigene autoritative Nameserver im Prüfbereich.
+  Neues Arbeitsverzeichnis für Berichte und gegebenenfalls erzeugte Nebenfiles.
+
+GRUNDLAGEN:
+  dnsenum ist ein mehrstufiges Inventarwerkzeug, kein Ersatzname für dig.
+  Es liest unter anderem A-, NS- und MX-Daten und versucht Zonentransfers
+  an gefundenen Nameservern sowie deren Versionsabfrage.
+  Deshalb ist schon der Grundlauf mehr als eine reine Resolverfrage.
+  --dnsserver legt den Resolver für A/NS/MX fest. Gefundene Nameserver werden
+  für AXFR gesondert angesprochen; der Parameter beschränkt nicht alle Kontakte
+  auf eine einzige IP. Alle NS der Laborzone müssen zum Prüfbereich gehören.
+  Ohne -f kann eine mitgelieferte Namensliste verwendet werden.
+  -f '' setzt in der dokumentierten Upstream-Version 1.3.2 einen leeren
+  Dateinamen: Nach den grundlegenden Stufen endet der Lauf vor der Namensliste.
+  Das ist ein konkretes Quellcodeverhalten, kein universeller DNS-Standard.
+  Eine tatsächlich leere DATEI ist etwas anderes und wird im Listenstadium
+  als Fehler abgelehnt.
+  --noreverse unterdrückt Reverse-Suche, nicht AXFR oder Namenslisten.
+  --enum ist keine harmlose Kurzform für den gezeigten Umfang: Es aktiviert
+  zusätzlich fünf Threads, Google-Scraping und Whois.
+  Eine aufgelöste Adresse ist ein DNS-Befund, kein Beleg für einen laufenden Dienst.
+
+PLATZHALTER:
+  lab.example.test ist die eigene Zone; 192.0.2.10 ihr eigener Resolver.
+  Alle aus NS/MX gelesenen Systeme sind ebenfalls eigene Laborgeräte.
+  lab-labels.txt enthält relative Namen www, mail und intranet.
+  lab-dns-basic.xml und lab-dns-enum.xml sind neue lokale Ergebnisdateien.
+  lab-found-labels.txt ist eine neue Liste gefundener Subdomainbezeichnungen.
+
+SCHNELLSTART:
+  # Den begrenzten Grundlauf ohne Standardnamensliste und ohne Reverse-Suche ausführen.
+  $ dnsenum --dnsserver 192.0.2.10 --noreverse --nocolor \
+      --threads 1 -t 3 -f '' lab.example.test
+  Dabei sind A/NS/MX, Wildcard-Prüfung, AXFR-/Versionsversuche weiterhin möglich.
+  Für ausschließlich eine einzelne A-Frage ist dig das passendere Werkzeug.
+
+BEISPIELE:
+  1. Grunddaten als XML sichern
+  # Den bewusst begrenzten Lauf in einer neuen XML-Datei dokumentieren.
+  $ dnsenum --dnsserver 192.0.2.10 --noreverse --nocolor \
+      --threads 1 -t 3 -f '' -o lab-dns-basic.xml lab.example.test
+  -o erwartet einen Dateinamen, keinen bloßen Präfix.
+  Die spezielle Abbruchmeldung zur fehlenden Namensdatei gehört hier zum
+  gewählten Ablauf und ist nicht mit "Zone nicht vorhanden" gleichzusetzen.
+
+  2. Eine kurze eigene Kandidatenliste anlegen
+  # Nur drei vereinbarte relative Namen der eigenen Zone eintragen.
+  $ printf '%s\n' 'www' 'mail' 'intranet' > lab-labels.txt
+  # Alle Einträge vor der Netzabfrage kontrollieren.
+  $ cat lab-labels.txt
+  Relative Namen werden mit lab.example.test ergänzt. Keine URLs, IP-Adressen
+  oder bereits vollständig angehängten Zonennamen in diese Datei mischen.
+
+  3. Genau diese Liste abfragen
+  # Grundstufen plus die drei Kandidaten mit einem Thread prüfen.
+  $ dnsenum --dnsserver 192.0.2.10 --noreverse --nocolor \
+      --threads 1 -t 3 -f lab-labels.txt \
+      -o lab-dns-enum.xml lab.example.test
+  Auch hier gehören AXFR-/Versionsversuche zur vorherigen Standardfolge.
+  Ein eigener Kandidat ist kein garantiert expliziter Eintrag: Wildcards prüfen.
+
+  4. Gefundene Bezeichnungen getrennt aufbewahren
+  # Zusätzlich zur XML-Datei die gefundenen Subdomainbezeichnungen speichern.
+  $ dnsenum --dnsserver 192.0.2.10 --noreverse --nocolor \
+      --threads 1 -t 3 -f lab-labels.txt \
+      --subfile lab-found-labels.txt -o lab-dns-labels.xml lab.example.test
+  --subfile sammelt gefundene Namen; Format anhand der tatsächlichen Ausgabe
+  prüfen. Die Datei nicht automatisch als neue Freigabe für weitere Ziele nutzen.
+
+  5. Einen konkreten Fehler ausführlicher sehen
+  # Nur den begrenzten Grundlauf mit Diagnosemeldungen wiederholen.
+  $ dnsenum --dnsserver 192.0.2.10 --noreverse --nocolor \
+      --threads 1 -t 3 -v -f '' lab.example.test
+  -v macht fehlgeschlagene Unterabfragen sichtbarer, ohne sie erfolgreich
+  zu machen. Fehler und erfolgreiche Teilbefunde getrennt notieren.
+
+FORTGESCHRITTEN:
+  Eingaben und Ergebnisse getrennt halten
+  -u aktualisiert die mit -f gewählte Namensdatei mit Funden. Es ist KEIN
+  Programmupdate. Für einen reproduzierbaren Lauf diese Option weglassen:
+  Die Ausgangsliste muss unverändert und der Ergebnisbericht gesondert bleiben.
+  --subfile ist dafür geeigneter als das Überschreiben der ursprünglichen Liste.
+  Schon gefundene Namen können einzelne spätere Listenabfragen überspringen;
+  die Zahl der Eingabezeilen ist nicht die exakte Paketzahl.
+
+  Wildcards untersuchen
+  Antwortet die Zone auch auf einen zufälligen unbekannten Namen, können viele
+  Kandidaten scheinbar Treffer sein. dnsenum hat eine Wildcard-Prüfung; deren
+  Ausgabe und die bekannte Zonenkonfiguration gemeinsam auswerten.
+  # Einen ausdrücklich nicht angelegten Namen am selben eigenen Server prüfen.
+  $ dig @192.0.2.10 nicht-angelegt.lab.example.test A
+  Gleiche IP allein beweist keinen Wildcardeintrag, weil getrennte legitime
+  Namen dieselbe IP verwenden können.
+
+  Transferpolicy statt pauschaler Fehlbewertung
+  AXFR-Erfolg kann für einen berechtigten Sekundärserver vorgesehen sein.
+  Maßgeblich sind Quell-IP und Transferfreigabe. Ein verweigerter AXFR bei
+  gleichzeitig korrekten A/NS-Antworten kann vollständig erwartetes Verhalten sein.
+  Für eine isolierte Transferprüfung ist eine einzelne dig-AXFR-Abfrage an
+  den konkret freigegebenen eigenen NS übersichtlicher als ein größerer Lauf.
+
+  Reverse-/Whois-Erweiterungen verstehen
+  --noreverse fehlt absichtlich in keinem Beispiel. Ohne diese Begrenzung
+  können aus gefundenen Adressen größere Reverse-Bereiche entstehen.
+  -w aktiviert Whois, -s Suchmaschinenabfragen und -r weitere Namensrekursion.
+  Diese Schritte haben eigene Umfangs- und Drittanbietergrenzen und gehören
+  nicht automatisch zu jeder Prüfung der eigenen drei Kandidaten.
+
+OPTIONEN:
+  --dnsserver IP   Resolver für A-, NS- und MX-Abfragen.
+  -f DATEI         Eigene relative Namenskandidaten statt der Standardliste.
+  -f ''            In Upstream 1.3.2 vor dem Listenstadium beenden.
+  --threads N      Parallelität; keine feste Rate und kein Gesamtabfragelimit.
+  -t SEK           TCP-/UDP-Antwortfrist, keine Gesamtlaufzeit.
+  --noreverse      Reverse-Lookups auslassen, andere Stufen bleiben aktiv.
+  --nocolor        Keine ANSI-Farben, hilfreich für less/grep und Logdateien.
+  -o DATEI         XML-Ausgabe.
+  --subfile DATEI  Gefundene Subdomainbezeichnungen getrennt speichern.
+  -v               Zusätzliche Diagnose-/Fehlermeldungen.
+  -u MODUS         Eingabeliste verändern; nicht mit einem Toolupdate verwechseln.
+  --enum           Kombiniert mehrere umfangreichere Optionen; hier nicht nötig.
+  --private        Private Adressen in der abschließenden IP-Datei mitführen;
+                   keine Zugriffs- oder Datenschutzfunktion.
+
+AUSGABEN LESEN:
+  Illustrativ, keine tatsächliche Abfrage:
+    Host's addresses:
+    lab.example.test.  300 IN A 192.0.2.10
+    Trying Zone Transfers and getting Bind Versions:
+    ... Transfer failed ...
+    brute force file not specified, bay.
+  Die letzte Meldung ist beim gewählten -f '' der vorgesehene Ausstieg.
+  Der Tippfehler im Programmtext ist kein zusätzlicher Fehlerzustand.
+  300 ist TTL in Sekunden, kein Alter und kein Änderungsdatum.
+  Eine Transferfehlermeldung sagt nichts darüber, ob A oder MX korrekt sind.
+  XML-Struktur und Abschnittsnamen unterscheiden sich je Version; keine
+  vollständige Bestandsaufnahme allein aus einer vorhandenen Datei ableiten.
+
+FEHLERDIAGNOSE:
+  Trotz --noreverse viele Anfragen:
+    Namensdatei, AXFR und Standardstufen prüfen. --noreverse begrenzt nur eine
+    bestimmte Phase; ohne -f kann die Standardliste aktiv sein.
+  Fehler "file ... size greater than zero":
+    Eine leere Datei statt eines leeren Dateinamens übergeben. Für Grunddaten
+    -f '' verwenden; für Kandidaten eine bewusst gefüllte eigene Datei.
+  Private Zone nicht auflösbar:
+    Expliziten Resolver, Laborroute und Zone prüfen. Öffentliche Resolver
+    sind für .test keine Gegenprobe der privaten Sicht.
+  AXFR-/Versionsabfrage verweigert:
+    Erwartete NS, Quell-IP und Policy prüfen; das kann korrektes Verhalten sein.
+  XML fehlt oder ist unvollständig:
+    Perl-Modulmeldung, Schreibrechte, Prozessabbruch und End-Tags prüfen.
+    Eine Warnung über XML-Unterstützung nicht als Netzwerkfehler behandeln.
+  Unerwartete zusätzliche Netzbereiche:
+    --enum, -w, -s, -r und fehlendes --noreverse ausschließen; Umfang nicht
+    aus dem einzelnen Zonenargument allein ableiten.
+
+ARBEITSABLAUF:
+  1. Eigene Zone samt allen NS und MX festlegen, frisches Arbeitsverzeichnis wählen.
+  2. Begrenzten Grundlauf mit -f '', einem Thread und --noreverse ausführen.
+  3. Standardantworten, Wildcardhinweis und AXFR-Policy getrennt bewerten.
+  4. Drei tatsächlich eigene relative Kandidatennamen in lab-labels.txt schreiben.
+  5. Genau diese Liste mit neuer XML-Datei prüfen; Eingabeliste unverändert lassen.
+  6. Fehlende oder verdächtige Namen mit dig am selben eigenen Server kontrollieren.
+  7. Resolver, Version, Zeit, Eingabeliste, Fehler und Berichte zusammen aufbewahren.
+
+GRENZEN:
+  Kein vollständiger Beweis aller Zonennamen und keine Anwendungserreichbarkeit.
+  --dnsserver ist keine Kontakt-Allowlist. AXFR kann weitere eigene NS ansprechen.
+  Verhalten von -f '' ist quellcodespezifisch; bei anderer lokaler Version prüfen.
+  Mitgelieferte lange Listen, Whois und Suchmaschinen sind für diesen Ablauf unnötig.
+
+HILFE:
+  # Tatsächlich installierte Optionen und Versionsbanner ansehen.
+  $ dnsenum --help
+
+QUELLEN:
+  https://www.kali.org/tools/dnsenum/
+  https://github.com/SparrowOchon/dnsenum2/blob/master/dnsenum.pl
+Geprüft: 2026-10-23

@@ -1,0 +1,205 @@
+TOOL: openssl – TLS-Diagnose, Zertifikate und Vertrauenskette getrennt prüfen
+KATEGORIE: Netzwerk
+
+ZWECK:
+Mit s_client den TLS-Handshake eines eigenen Dienstes untersuchen.
+Mit x509 lokale Zertifikatsdaten lesen und mit verify deren Kette, Zweck und Namen
+prüfen. Verschlüsselung und bestätigte Serveridentität ausdrücklich unterscheiden.
+
+VORAUSSETZUNGEN:
+OpenSSL mit passendem Protokoll-/Providerstand. Für Netzbeispiele eigener TLS-Dienst.
+lab-ca.pem ist ein bewusst vertrauter eigener CA-Anker.
+Zertifikate sind öffentliche Daten; private Schlüssel bleiben geschützt und werden
+für diese Clientdiagnose nicht ausgegeben.
+
+GRUNDLAGEN:
+openssl ist eine Sammlung von Unterbefehlen, keine einzige universelle Optionsliste.
+s_client baut eine Verbindung auf, x509 liest ein Zertifikat, verify prüft eine Kette.
+Eine Option des einen Unterbefehls gilt nicht automatisch beim anderen.
+
+Ein Zertifikat bindet einen öffentlichen Schlüssel an Namen und weitere Angaben.
+Die Signatur muss auf einen bewusst vertrauten CA-Anker zurückführen.
+Der Hostname gehört gewöhnlich in subjectAltName; bloß ein passender Anzeigename reicht
+nicht.
+
+SNI wählt den virtuellen Server bei der Verbindung. Die Namensprüfung ist eine
+zusätzliche Aufgabe. -servername allein ist keine Identitätsprüfung.
+-connect kann eine IP enthalten, während der erwartete DNS-Name separat bleibt.
+
+s_client ist ein Diagnoseclient. Ohne -verify_return_error kann er trotz
+Verifikationsproblemen fortfahren. Für einen positiven Vertrauensbefund deshalb
+expliziten Namen, CA und Abbruch bei Prüfungsfehlern verlangen.
+
+Eine Datei mit mehreren PEM-Blöcken kann eine Kette enthalten.
+x509 verarbeitet nicht automatisch jede darin enthaltene CA als selbst
+vertrauenswürdig. Fremde mitgelieferte Zertifikate sind keine Vertrauensanker.
+
+PLATZHALTER:
+192.0.2.10 ist der eigene TLS-Server, lab.example.test sein gültiger Name.
+lab-server.pem ist ein lokales Serverzertifikat.
+lab-ca.pem enthält die eigene Root-CA, lab-intermediate.pem Zwischenzertifikate.
+lab-tls.txt ist ein neuer Textbericht, 443 der TLS-Port.
+lab.example.test:587 ist ein optionaler eigener SMTP-STARTTLS-Testdienst.
+
+SCHNELLSTART:
+  # Ziel-IP binden und gleichzeitig SNI, Namen und CA ausdrücklich prüfen.
+  $ openssl s_client -connect 192.0.2.10:443 -servername lab.example.test \
+    -verify_hostname lab.example.test -verify_return_error \
+    -CAfile lab-ca.pem < /dev/null
+  # Lokales Zertifikat ohne PEM-Nutzdaten als Kurzbestand lesen.
+  $ openssl x509 -in lab-server.pem -noout -subject -issuer -dates
+
+BEISPIELE:
+1. Gelieferte Kette untersuchen.
+  # Serverzertifikate anzeigen und trotzdem die echte Prüfung beibehalten.
+  $ openssl s_client -connect 192.0.2.10:443 -servername lab.example.test \
+    -showcerts -verify_hostname lab.example.test -verify_return_error \
+    -CAfile lab-ca.pem < /dev/null
+-showcerts zeigt, was der Server liefert, nicht eine bereits validierte ideale Kette.
+Die Root-CA muss der Server gewöhnlich nicht mitsenden; Zwischenzertifikate können nötig
+sein.
+
+2. Lokale Zertifikatsfelder kontrollieren.
+  # Seriennummer und SHA-256-Fingerprint für einen eigenen Vergleich lesen.
+  $ openssl x509 -in lab-server.pem -noout -serial -fingerprint -sha256
+  # SubjectAltName und Verwendungszwecke im Detail ansehen.
+  $ openssl x509 -in lab-server.pem -noout -text
+Fingerprint ist ein Vergleichswert, kein automatischer Herausgebernachweis.
+Er benötigt einen unabhängig bekannten Sollwert.
+
+3. Baldiges Ablaufen als Skriptbedingung prüfen.
+  # Prüfen, ob das Zertifikat noch mindestens sieben Tage gültig bleibt.
+  $ openssl x509 -in lab-server.pem -noout -checkend 604800
+Exit 0 bedeutet, dass es in diesem Zeitfenster nicht abläuft; Nichtnull verlangt
+Prüfung. Das ersetzt weder Signatur-, Namens- noch Widerrufsprüfung.
+
+4. Eine lokale Serverkette mit Namen und Zweck prüfen.
+  # Eigene Root als Anker und Intermediate nur als Kettenmaterial verwenden.
+  $ openssl verify -CAfile lab-ca.pem -untrusted lab-intermediate.pem \
+    -purpose sslserver -verify_hostname lab.example.test lab-server.pem
+-untrusted bedeutet gerade nicht, dass diese Datei selbst ein Vertrauensanker wird.
+Server- und CA-Zertifikate nicht wahllos in die Rootdatei zusammenschieben.
+
+5. Eigene Anwendung nach erfolgreichem TLS minimal ansprechen.
+  # Eine harmlose HTTP-Anfrage durch die verifizierte TLS-Verbindung senden.
+  $ printf 'HEAD / HTTP/1.0\r\nHost: lab.example.test\r\n\r\n' | \
+    openssl s_client -quiet -connect 192.0.2.10:443 \
+    -servername lab.example.test -verify_hostname lab.example.test \
+    -verify_return_error -CAfile lab-ca.pem
+-quiet verändert auch EOF-Verhalten; ein nicht schließender Server kann den Lauf
+offen halten. Im Labor bei Bedarf Strg+C oder einen äußeren timeout verwenden.
+
+FORTGESCHRITTEN:
+Protokollversionen getrennt und weiterhin mit echter Verifikation testen.
+  # Genau TLS 1.2 am eigenen Server ausprobieren.
+  $ openssl s_client -tls1_2 -connect 192.0.2.10:443 \
+    -servername lab.example.test -verify_hostname lab.example.test \
+    -verify_return_error -CAfile lab-ca.pem < /dev/null
+  # Genau TLS 1.3 als eigene Gegenprobe auswählen.
+  $ openssl s_client -tls1_3 -connect 192.0.2.10:443 \
+    -servername lab.example.test -verify_hostname lab.example.test \
+    -verify_return_error -CAfile lab-ca.pem < /dev/null
+Ein fehlender TLS-1.2-Handshake kann eine beabsichtigte Mindestversion sein.
+Nicht daraus ohne Vorgabe Unsicherheit ableiten.
+
+ALPN als Anwendungsaushandlung ansehen.
+  # Nur HTTP/1.1 anbieten, damit ein textueller Folgeversuch dazu passt.
+  $ openssl s_client -alpn http/1.1 -connect 192.0.2.10:443 \
+    -servername lab.example.test -verify_hostname lab.example.test \
+    -verify_return_error -CAfile lab-ca.pem < /dev/null
+Ein ausgehandeltes h2 wäre binäres HTTP/2. Daran keine HTTP/1.0-Zeile anhängen
+und anschließend eine unlesbare Antwort als TLS-Fehler interpretieren.
+
+STARTTLS ist nicht dasselbe wie direktes TLS auf einem anderen Port.
+  # Nur einen eigenen SMTP-Dienst mit vorgesehenem STARTTLS-Upgrade prüfen.
+  $ openssl s_client -starttls smtp -connect lab.example.test:587 \
+    -servername lab.example.test -verify_hostname lab.example.test \
+    -verify_return_error -CAfile lab-ca.pem < /dev/null
+Die Protokollart muss zum Dienst passen. Ein offener Port allein kennt kein STARTTLS.
+
+Einen kleinen Diagnosebericht mit begrenzter äußerer Dauer sichern.
+  # Gesamten eigenen Handshakeversuch nach zehn Sekunden notfalls beenden.
+  $ timeout 10s openssl s_client -brief -connect 192.0.2.10:443 \
+    -servername lab.example.test -verify_hostname lab.example.test \
+    -verify_return_error -CAfile lab-ca.pem < /dev/null > lab-tls.txt 2>&1
+timeout ist ein separates Programm; Exit 124 kann dessen Zeitablauf bedeuten.
+Nicht den letzten Pipeline-Exitcode mit dem gesamten Prüfpfad verwechseln.
+
+OPTIONEN:
+s_client -connect HOST:PORT: Ziel des TCP-Aufbaus.
+-servername NAME: SNI, getrennt von -verify_hostname NAME.
+-verify_return_error: bei Verifikationsfehlern abbrechen statt bloß
+weiterdiagnostizieren.
+-CAfile DATEI: bewusst gewählter Vertrauensanker; -showcerts: gelieferte Zertifikate.
+-tls1_2 / -tls1_3: genaue Version; -alpn: angebotene Anwendungsauswahl.
+-starttls PROTOKOLL: vorgesehenes Protokollupgrade statt sofortigem TLS.
+x509 -in / -noout: Zertifikat lesen und normale PEM-Ausgabe unterdrücken.
+-checkend SEK: bevorstehendes Ablaufen; -fingerprint -sha256: Vergleichswert.
+verify -untrusted: Zwischenmaterial; -purpose sslserver: Serververwendungszweck.
+
+AUSGABEN LESEN:
+Illustrativ, kein aktueller Handshake:
+  Protocol version: TLSv1.3
+  Ciphersuite: TLS_AES_256_GCM_SHA384
+  Verification: OK
+Das beschreibt ausgehandelte TLS-Parameter und Verifikationsstand dieses Aufrufs.
+Nur wenn Name/CA tatsächlich geprüft wurden, ist OK ein passender Identitätsbeleg.
+
+Illustrative lokale Prüfung:
+  lab-server.pem: OK
+verify bestätigt die hier angewendeten Prüfungen, nicht die ganze Anwendungsfunktion.
+
+Illustrative Gültigkeit:
+  notBefore=Oct 1 00:00:00 2026 GMT
+  notAfter=Oct 1 00:00:00 2027 GMT
+Die lokale Systemzeit muss korrekt sein. Ausstellername allein beweist keine gültige
+Signatur.
+
+FEHLERDIAGNOSE:
+unable to get local issuer certificate: fehlender CA-Anker oder Intermediate möglich.
+Gelieferte Kette und eigene CA-Datei getrennt prüfen.
+
+hostname mismatch: erwarteten URL-/Dienstnamen und SAN vergleichen.
+SNI oder Host-Header allein schaltet keine korrekte Namensprüfung ein.
+
+certificate has expired / not yet valid: echte Gültigkeit und Systemzeit prüfen.
+Keine Uhrzeit verstellen, um einen Fehler zu kaschieren.
+
+wrong version number: häufig Klartextport statt TLS oder falsches STARTTLS-Verfahren.
+Zuerst Dienstprotokoll und Port klären.
+
+no peer certificate / Handshake failure: Protokoll und Serverlog prüfen,
+gegebenenfalls die erforderliche Clientauthentisierung berücksichtigen.
+Nicht immer liegt ein Zertifikatfehler vor.
+
+Lauf bleibt offen: EOF, -quiet und Serverprotokoll berücksichtigen.
+Für eine passive Serverzertifikatsansicht keine unendliche Anwendungssitzung erwarten.
+
+ARBEITSABLAUF:
+1. Eigenen Dienst, Port, erwarteten DNS-Namen und CA-Anker bestimmen.
+2. Lokales Zertifikat auf SAN, Gültigkeit und Verwendungszweck lesen.
+3. s_client mit Ziel-IP, SNI, Namensprüfung und verify_return_error ausführen.
+4. Bei Kettenfehlern Serverlieferung und lokale Intermediate-/Rootrollen vergleichen.
+5. Lokale verify-Prüfung und echte Anwendungstransaktion getrennt dokumentieren.
+6. Bericht mit Werkzeugversion, Optionen und Zeitpunkt sichern; keine Schlüssel
+ausgeben.
+
+GRENZEN:
+TLS-Handshake ist keine vollständige CA-, Widerrufs- oder Anwendungsabnahme.
+Systemtruststore und Provider können Ergebnisse beeinflussen.
+Dieses Blatt nutzt OpenSSL-3.x-Syntax; lokal verfügbare Optionen vorher abgleichen.
+Keinen privaten Schlüssel zur Fehlerdiagnose veröffentlichen.
+
+HILFE:
+  # Unterbefehlsoptionen der lokalen Installation lesen.
+  $ openssl s_client -help
+  # Zertifikatsoptionen getrennt nachschlagen.
+  $ openssl x509 -help
+  # Build- und Providerumgebung für einen Befund festhalten.
+  $ openssl version -a
+
+QUELLEN:
+https://docs.openssl.org/3.5/man1/openssl-s_client/
+https://docs.openssl.org/3.5/man1/openssl-x509/
+https://docs.openssl.org/3.5/man1/openssl-verify/
+Geprüft: 2026-10-23

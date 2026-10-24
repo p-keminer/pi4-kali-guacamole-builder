@@ -1,0 +1,235 @@
+TOOL: rizin – Binärinformationen ohne Ausführung lesen
+KATEGORIE: Reverse Engineering
+
+ZWECK:
+Binärdateien mit Rizin statisch untersuchen und Befunde als Funktionen,
+Referenzen, Strings und Analyseprojekte organisieren.
+Rizin ist eine eigene Entwicklung; radare2-Syntax nicht ungeprüft übertragen.
+
+VORAUSSETZUNGEN:
+Rizin und für das Lehrbeispiel ein C-Compiler.
+Eigene Laborkopie, geeignete Architektur und genügend Analysearbeitsspeicher.
+# Eigenes Labor anlegen
+  $ mkdir -p ~/lab/rizin
+# Labor öffnen
+  $ cd ~/lab/rizin
+# Eigenen überschaubaren Quelltext schreiben
+  $ printf '#include <stdio.h>\nint quadrat(int n){return n*n;}\nint main(void){printf("Quadrat: %%d\\n",quadrat(4));return 0;}\n' > demo.c
+# Eigenen Code ohne Optimierung mit Debugdaten kompilieren
+  $ cc -g -O0 -o demo demo.c
+# Arbeitsdatei eindeutig identifizieren
+  $ sha256sum demo
+Debugoptionen werden hier nicht für unbekannte Dateien verwendet.
+
+GRUNDLAGEN:
+Die Rizin-Shell besitzt eigene Befehlsfamilien.
+rz> kennzeichnet unten Eingaben in Rizin; $ kennzeichnet nur die Betriebssystemshell.
+? ist Haupthilfe, i? oder af? zeigt Unterfamilien.
+
+Informationen: iI, iS, ii, is, iz.
+Position wählen: s ADRESSE oder s SYMBOL.
+Standardanalyse: aaa.
+Funktionen: afl, pdf.
+Referenzen: axt zum Ziel, axf vom Ziel.
+Hex-/Instruktionsanzeige: px und pd.
+Beenden: q.
+
+Dateioffset und virtuelle Adresse sind unterschiedliche Koordinaten.
+Sektionen beschreiben Dateiorganisation, Segmente den Ladeblick.
+Eine PIE-Datei kann später mit anderer Laufzeitbasis geladen werden.
+Analyseadressen nicht unbesehen als aktuelle Speicheradressen behandeln.
+
+Rizin führt bei statischer Analyse nicht automatisch main aus.
+-d aktiviert dagegen einen Debugger.
+-w erlaubt Dateischreiben. Beide Optionen sind für den statischen Einstieg
+nicht erforderlich.
+
+PLATZHALTER:
+demo: eigenes Lehrprogramm.
+sym.main / sym.quadrat: Namen aus der eigenen Symbol-/Funktionsliste.
+ADRESSE: konkret gelesene Adresse derselben Datei.
+projekt.rzdb: eigene Rizin-Projektdatei, kein radare2-Projekt.
+rz>: interne Eingabe, nicht in die normale Shell kopieren.
+
+SCHNELLSTART:
+# Eigene Datei ohne Benutzerskripte öffnen
+  $ rizin -N -e scr.color=0 demo
+Im Rizin-Prompt:
+rz> iI
+  Architektur, Bitbreite und Format lesen.
+rz> iS
+  Sektionen des Programms ansehen.
+rz> aaa
+  Standardanalyse durchführen.
+rz> afl
+  Funktionen auflisten.
+rz> s sym.main
+  Tatsächlichen Symbolnamen aus der Liste verwenden.
+rz> pdf
+  main disassemblieren.
+rz> q
+  Sitzung verlassen.
+
+BEISPIELE:
+1. Metadaten strukturiert ausgeben.
+# Einen JSON-Bericht ohne dauerhaften Prompt erzeugen
+  $ rizin -N -q -c 'ij' demo > info.json
+
+2. Importierte Bibliotheksbezüge lesen.
+# Importe und bekannte Strings anzeigen
+  $ rizin -N -q -c 'ii;iz' demo
+
+3. Funktionsliste als weiterverarbeitbaren Befund speichern.
+# Nach Standardanalyse die JSON-Funktionsliste ausgeben
+  $ rizin -N -q -c 'aaa;aflj' demo > funktionen.json
+
+4. Die eigene Rechenfunktion genau ansehen.
+# Nur quadrat aus dem eigenen Lehrprogramm disassemblieren
+  $ rizin -N -q -c 'aaa;pdf @ sym.quadrat' demo
+
+5. Einen kleinen Bereich ohne Interpretation lesen.
+# Hexdaten am bekannten Programmeinstieg lesen
+  $ rizin -N -q -c 'px 32 @ entry0' demo
+entry0 ist ein erkannter Startpunkt, nicht zwangsläufig main.
+
+6. Eine Zeichenkette zum Aufrufer verfolgen.
+Im Rizin-Prompt:
+rz> iz
+  Adresse von Quadrat aus der eigenen Datei bestimmen.
+rz> axt @ ADRESSE
+  Referenzen auf genau diese Adresse lesen.
+rz> s sym.main
+rz> pdf
+  Prüfen, wie Referenz und Ausgabeaufruf zusammengehören.
+
+FORTGESCHRITTEN:
+Ein Funktionsgraph hilft bei Verzweigungen und Rücksprüngen.
+rz> s sym.main
+rz> agf
+  Graph der aktuellen Funktion ansehen.
+rz> V
+  Visuelle Ansicht betreten; h/? zeigt die lokale Bedienung.
+rz> q
+  Visuelle Ansicht verlassen.
+
+Analysemetadaten mit aussagekräftigen eigenen Namen verbessern:
+rz> s sym.quadrat
+rz> afn labor_quadrat
+rz> CC multipliziert die Eingabe mit sich selbst
+rz> pdf
+Ein Name ist eine Analystenhypothese, kein neu gewonnener Originalname.
+
+Rizin-Projekte speichern Analysezustand für spätere Arbeit.
+Im Prompt zunächst P? für die installierte Projektbefehlssyntax lesen.
+In üblichen Versionen speichert Ps einen Projektpfad.
+rz> Ps projekt.rzdb
+  Eigenen Projektstand speichern, sofern die lokale Hilfe diese Syntax bestätigt.
+# Eigenes Rizin-Projekt später ausdrücklich laden
+  $ rizin -N -p projekt.rzdb
+Projekte nur aus eigener vertrauenswürdiger Quelle laden.
+Rizin .rzdb ist nicht das ältere radare2-Projektformat.
+
+JSON-Befehle wie aflj/axtj erleichtern Befundverarbeitung.
+Die Struktur pro Version prüfen; nicht die farbige Anzeige parsen.
+# Referenzen zur eigenen Funktion als JSON speichern
+  $ rizin -N -q -c 'aaa;axtj @ sym.quadrat' demo > referenzen.json
+
+Rohdaten ohne Header benötigen bekannte Architektur, Bits und Basis.
+-a und -b setzen Architektur und Bitbreite; -m/-B betreffen unterschiedliche
+Abbildungs-/Basisaspekte. Vor Verwendung deren lokale Hilfe lesen.
+"Es sieht wie Assembler aus" reicht als Nachweis nicht.
+
+Indirekte Sprünge, virtuelle Aufrufe und gepackter Code können die automatische
+Analyse überfordern. Zeiger-/Registerherkunft manuell verfolgen.
+Nicht erkannte Funktionen können gezielt analysiert werden, doch neue Grenzen
+müssen mit tatsächlichen Kontrollflussbelegen plausibilisiert werden.
+
+OPTIONEN:
+-N                 Benutzerkonfiguration und Startskripte auslassen.
+-NN                Skript-/Pluginladen weiter begrenzen.
+-q                 Ruhig arbeiten und nach -c/-i beenden.
+-c 'BEFEHLE'       Interne Rizin-Befehle ausführen.
+-e KEY=VALUE       Konfiguration setzen.
+-A                 aaa beim Start ausführen.
+-p DATEI.rzdb      Eigenes Projekt laden.
+-a ARCH / -b BITS  Architektur / Bitbreite setzen.
+-s ADRESSE         Anfangsposition setzen.
+-T                 Dateihashes beim Start nicht berechnen.
+-d                 Debugausführung oder Attach statt rein statischer Analyse.
+-w                 Schreibzugriff aktivieren.
+-i DATEI           Internes Skript ausführen, nicht bloß als Text lesen.
+
+Interne Gruppen:
+iI/iS/ii/is/iz: Informationen.
+aaa/afl/pdf: Analyse und Funktionen.
+s/px/pd: Navigation und Anzeige.
+axt/axf: Querverweise.
+afn/CC: eigene Analysemakierungen.
+P?: Projektverwaltung der lokalen Version.
+
+AUSGABEN LESEN:
+afl zeigt Adressen, Größen und Namen der erkannten Funktionen.
+Die genaue Zeilenstruktur kann mit der Version variieren.
+pdf enthält Adresse, Bytes, Instruktion und Analysekommentare.
+Importnamen sind Verknüpfungen zu externen Funktionen, kein Aufrufprotokoll.
+
+Ein erkannter String belegt Bytes im ausgewählten Bereich.
+Seine Verwendung erst durch Referenzen und Kontext plausibilisieren.
+Eine graphische Kante ist ein Analyseergebnis; bei indirektem Sprung kann
+sie unvollständig sein.
+JSON macht Ergebnisse strukturiert, nicht automatisch korrekt.
+
+Wenn sym.main fehlt, tatsächliche Symbol-/Funktionsnamen lesen.
+Ein gestrippter Build kann nur Namen wie fcn.0000... haben.
+Laufzeit und statische Adresse besonders bei PIE auseinanderhalten.
+
+FEHLERDIAGNOSE:
+Befehl aus einer r2-Anleitung unbekannt:
+Rizin-Version und eingebaute Unterhilfe prüfen. Nicht jedes Plugin oder
+jede Projektfunktion ist kompatibel.
+
+Funktion fehlt:
+aaa und afl lesen; Symbolname/Stripstatus/Format prüfen.
+Adresse nicht aus einem fremden Screenshot übernehmen.
+
+Projekt kann nicht geladen werden:
+Rizin-Projektformat, Dateipfad und passende Version prüfen.
+
+Analyse dauert oder erzeugt viele zweifelhafte Funktionen:
+Zunächst engere Header-/String-/Importanalyse und einzelne bekannte
+Codebereiche untersuchen. Mehr Analyse ist kein Beweis.
+
+Instruktionen passen nicht zur Hardware:
+Architektur-/Bit-/Endiannessannahmen mit Headern vergleichen.
+Ein x86-spezifisches Darstellungsbeispiel gilt nicht automatisch auf ARM64.
+
+ARBEITSABLAUF:
+1. Eigenes Programm erstellen und Hash festhalten.
+2. Format und Adressmodell lesen.
+3. Importe/Strings sammeln.
+4. Standardanalyse starten und main zu quadrat verfolgen.
+5. String- und Funktionsreferenzen gegeneinander prüfen.
+6. Eigene Hypothesen als Kommentare/Namen kennzeichnen.
+7. Eigenes .rzdb-Projekt nach lokaler Hilfe speichern.
+8. Mit q schließen und Hash der Quelldatei unverändert vergleichen.
+9. Projekt bei Bedarf in einer neuen Sitzung wieder öffnen.
+
+# Eingabedatei nach der statischen Arbeit identifizieren
+  $ sha256sum demo
+
+GRENZEN:
+Analyse ist Rekonstruktion. Obfuskation, Optimierung und fehlende Symbole
+begrenzen die Verständlichkeit.
+Statische Analyse und Laufzeitbeobachtung sind verschiedene Nachweisarten.
+Die Laborkommandos wurden nicht ausgeführt.
+
+HILFE:
+# Startoptionen der lokalen Rizin-Version lesen
+  $ rizin -h
+Im Prompt: ?, i?, a?, af?, p?, P? verwenden.
+Das Rizin-Handbuch verwendet commandline_options.html für Startoptionen.
+
+QUELLEN:
+https://book.rizin.re/src/first_steps/commandline_options.html
+https://book.rizin.re/src/debugger/migration.html
+Geprüft: 2026-10-23

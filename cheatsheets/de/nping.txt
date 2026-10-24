@@ -1,0 +1,156 @@
+TOOL: nping – Eigene ICMP-, TCP-, UDP- und ARP-Proben kontrolliert vergleichen
+KATEGORIE: Netzwerk
+
+ZWECK:
+Unterschiede zwischen Protokollantworten anhand kleiner definierter Proben prüfen.
+Nping ist dafür flexibler als ping, verlangt aber bewusste Ziel-, Port- und
+Anzahlwahl. Es ist kein automatischer Beweis für Anwendungsfunktion.
+
+VORAUSSETZUNGEN:
+Nping aus dem Nmap-Projekt. TCP-Connect funktioniert gewöhnlich unprivilegiert;
+Raw-ICMP, Raw-UDP und ARP benötigen oft root/Capabilities.
+Ausschließlich eigene Labziele und freigegebene Dienstports verwenden.
+
+GRUNDLAGEN:
+Ein Probenmodus legt fest, welche Art Pakete beziehungsweise Verbindung versucht wird.
+--tcp-connect nutzt normale Betriebssystemverbindungen.
+--icmp sendet Echoanfragen, --udp Datagramme, --arp lokale ARP-Proben.
+
+-c zählt Runden. Mehrere Ziele oder Ports vervielfachen die Proben pro Runde.
+-c 3 mit zwei Ports ist nicht derselbe Umfang wie drei Pakete insgesamt.
+--delay steuert Abstand; für normale Diagnose genügt ein langsamer kleiner Versuch.
+
+TCP-Verbindungsaufbau, ICMP-Echo und UDP-Antwort sind unterschiedliche Befunde.
+Ein UDP-Datagramm ohne Antwort kann angekommen sein. Ein offener TCP-Port
+muss noch keine korrekte TLS- oder HTTP-Antwort liefern.
+
+ARP erreicht nur das eigene Layer-2-Segment und ersetzt keine geroutete IP-Prüfung.
+Keine Quelladressfälschung oder manipulierte Header sind für diese Beispiele nötig.
+
+PLATZHALTER:
+192.0.2.10 ist der eigene Labserver, eth_lab der eigene lokale Ethernetadapter.
+22 und 443 sind bekannte eigene TCP-Dienste.
+8081 ist ein eigens eingerichteter harmloser UDP-Testempfänger.
+lab-nping.txt ist ein neuer Textbericht.
+
+SCHNELLSTART:
+  # Drei normale TCP-Verbindungsversuche mit einer Sekunde Abstand messen.
+  $ nping --tcp-connect -p 443 -c 3 --delay 1s 192.0.2.10
+  # Drei ICMP-Echoanfragen als getrennten Vergleich senden.
+  $ sudo nping --icmp -c 3 --delay 1s 192.0.2.10
+
+BEISPIELE:
+1. Bekannten eigenen TCP-Dienst überprüfen.
+  # Genau drei Connect-Runden am eigenen SSH-Port durchführen.
+  $ nping --tcp-connect -p 22 -c 3 --delay 1s 192.0.2.10
+Das bestätigt bei Erfolg den Connect, keine SSH-Anmeldung und keinen Hostschlüssel.
+Mit einem echten SSH-Client nur bei entsprechender Berechtigung weiterprüfen.
+
+2. Zwei eigene Ports bewusst als größeren Umfang vergleichen.
+  # Zwei Connect-Runden je ausgewähltem Port ausführen.
+  $ nping --tcp-connect -p 22,443 -c 2 --delay 1s 192.0.2.10
+Der Umfang umfasst beide Ports. Für Verlustraten pro Dienst nicht unkritisch
+eine zusammengefasste Zahl als identische Einzeldienstmessung interpretieren.
+
+3. Einen eigenen UDP-Empfänger mit definierter Nutzlast ansprechen.
+  # Eine harmlose LAB-Nachricht an den eigenen Testport senden.
+  $ sudo nping --udp -p 8081 --data-string LAB -c 1 192.0.2.10
+Der Empfänger muss für diese Daten eingerichtet sein.
+Ein beliebiger Port 53 würde durch LAB noch keine gültige DNS-Frage erhalten.
+
+4. Lokale ARP-Erreichbarkeit von IP-Diagnose trennen.
+  # Nur einen ARP-Versuch im eigenen direkten Ethernetsegment senden.
+  $ sudo nping --arp -e eth_lab -c 1 192.0.2.10
+Eine ARP-Antwort belegt lokale Nachbarschaft für diese Probe.
+Für ein geroutetes Ziel ist gewöhnlich die Gateway-MAC relevant.
+
+FORTGESCHRITTEN:
+Diagnostik erweitern, ohne die Paketanzahl zu erhöhen.
+  # Denselben kleinen Connect-Test mit mehr Meldungsdetails ausführen.
+  $ nping --tcp-connect -p 443 -c 3 --delay 1s -v 192.0.2.10
+Mehr Text ist keine stärkere Probe. Prüfen, ob Auflösung, lokale Fehler oder
+Antworten die beobachtete Differenz erklären.
+
+Die eigene Route vor der aktiven Probe abgleichen.
+  # Normale Route und gewählte lokale Quelladresse lesen.
+  $ ip route get 192.0.2.10
+  # Wenige ICMP-Proben auf dem eigenen Labadapter durchführen.
+  $ sudo nping --icmp -e eth_lab -c 3 --delay 1s 192.0.2.10
+-e erzeugt keine fehlende Adresse oder Route.
+Keinen fiktiven Absender als vermeintlichen Reparaturversuch setzen.
+
+Einen kurzen eigenen Befund sichern.
+  # Connect-Diagnose ohne unendlichen Lauf lokal speichern.
+  $ nping --tcp-connect -p 443 -c 3 --delay 1s 192.0.2.10 > lab-nping.txt
+Bei komplexen Serverproblemen kann ein paralleler eigener Mitschnitt zeigen,
+ob Probe und Antwort an derselben Stelle sichtbar waren.
+
+Protokolle unter möglichst gleichen Bedingungen vergleichen.
+Nur eine Größe gleichzeitig ändern: etwa TCP-Port oder Protokoll.
+Unterschiedliche Proben, Zeiten und Quellen nicht zu einer vermeintlich einzigen
+Verlustquote zusammenziehen.
+
+OPTIONEN:
+--tcp-connect: normale TCP-Verbindungen statt selbst gebautem Raw-TCP.
+--icmp: ICMP-Proben; --udp: UDP-Proben ohne automatische Anwendungssyntax.
+--arp: ARP-Modus für direktes Layer 2.
+-p LISTE: Zielports; mehrere Ports vergrößern den Umfang je Runde.
+-c N: Runden begrenzen; 0 wäre ein unbegrenzter Betrieb und passt nicht hierher.
+--delay ZEIT: Abstand, etwa 1s; keine Last-/Flood-Einstellung.
+-e IFACE: eigene Ausgangsschnittstelle wählen.
+--data-string TEXT: ausdrücklich harmlose Nutzlast für eigenen geeigneten Empfänger.
+-v: Diagnoseumfang erhöhen, keine zusätzliche Anwendungsvalidierung.
+
+AUSGABEN LESEN:
+Illustrativer ICMP-Ausschnitt, keine echte Messung:
+  SENT ... ICMP ... Echo request
+  RCVD ... ICMP ... Echo reply
+SENT ist eine ausgesendete Probe, RCVD eine passend beobachtete Antwort.
+Die Zeiten in den Detailzeilen und Abschlusswerte haben unterschiedliche Aufgaben.
+
+Illustrative Zusammenfassung:
+  Raw packets sent: 3
+  Raw packets received: 3
+Die Zähler gehören zum gewählten Modus. Ein Connect-Lauf kann andere
+zusammengefasste Kategorien anzeigen als Raw-ICMP.
+Ein ICMP-Unreachable ist eine Antwort, aber kein erfolgreicher Anwendungsdialog.
+
+FEHLERDIAGNOSE:
+Operation not permitted: Modus und vorgesehene Raw-Paketrechte prüfen.
+Für normalen TCP-Connect ist kein selbst gebauter SYN-Scan nötig.
+
+Connect refused: Gegenstelle oder Firewall lehnt ab; dort Listener/Port prüfen.
+Connect timeout: Route, Rückweg und Filter untersuchen.
+
+UDP ohne Antwort: passenden eigenen Empfänger und korrekte Nutzlast prüfen.
+Keine Antwort ist nicht automatisch open oder closed.
+
+ARP ohne Treffer: gleiches Segment, Interface und Ziel-IP prüfen.
+Ein Router reicht diese Probe nicht einfach an ein fremdes Segment weiter.
+
+Zu viele Pakete: Ziel-/Portlisten mit Rundenzahl multiplizieren.
+Keine unbeschränkte Wiederholung an einen vermuteten Problemhost hängen.
+
+ARBEITSABLAUF:
+1. Eigene Gegenstelle und passende Anwendung beziehungsweise Testempfänger bestimmen.
+2. Route und nötige Rechte lesen.
+3. Ein Protokoll mit kleiner Rundenzahl und normalem Abstand testen.
+4. Antworttyp, Anzahl und Laufzeit getrennt dokumentieren.
+5. Wenn erforderlich genau einen Parameter als Gegenprobe ändern.
+6. Eigene Anwendung oder Mitschnitt zur fachlichen Bestätigung ergänzen.
+
+GRENZEN:
+Nping ist kein Bandbreiten- oder vollständiger Diensttester.
+Raw-Antworten und echte Anwendungsantworten dürfen nicht gleichgesetzt werden.
+Keine Evasion, Floods, Quellfälschung, Replay- oder Spoofingabläufe Bestandteil dieses
+Blatts.
+
+HILFE:
+  # Verfügbare Modi und lokale Syntax lesen.
+  $ nping --help
+  # Werkzeugversion für einen Vergleich feststellen.
+  $ nping --version
+
+QUELLEN:
+https://nmap.org/book/nping-man.html
+Geprüft: 2026-10-23

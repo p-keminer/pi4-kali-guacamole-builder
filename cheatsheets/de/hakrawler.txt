@@ -1,0 +1,158 @@
+TOOL: hakrawler – Links und Skriptverweise im eigenen Weblabor sammeln
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+Eine kleine Laborwebsite über vorhandene Links erschließen.
+Ausgabe zeigt gefundene URLs, nicht automatisch bestätigte Sicherheitslücken.
+
+VORAUSSETZUNGEN:
+Installierter hakrawler und eigene Website ohne schaltende GET-Routen.
+ausgabe/ besteht. Startseite und Redirects müssen im eigenen Labor bleiben.
+
+GRUNDLAGEN:
+hakrawler liest Start-URLs aus der Standardeingabe und verfolgt Verweise.
+Eine Pipe verbindet Textausgabe und Programmeingabe.
+printf liefert dabei eine URL pro Zeile.
+Ohne Eingabe kann das Programm auf weitere Textzeilen warten.
+
+-d begrenzt Tiefe, -t die Zahl gleichzeitiger Worker.
+-timeout gilt je Start-URL, nicht pauschal für jede Ergebniszeile.
+-s nennt Linkherkunft wie href, form oder script.
+-u unterdrückt doppelte Ausgaben; gesendete Requests werden dadurch nicht rückgängig.
+
+Der Crawler analysiert HTML und erkennbare Verweise.
+Eine gefundene Scriptdatei bedeutet nicht ausgeführtes JavaScript.
+Dynamische Browserzustände können dadurch fehlen.
+Subdomains nur mit ausdrücklicher Zusatzwahl erweitern.
+-h ist hier ein Headerargument, nicht die Hilfe.
+Für die Übung eine eigene statische Seite mit ungefährlichen Links verwenden.
+
+PLATZHALTER:
+127.0.0.1:8080: eigene Startseite; lab/urls.txt: erlaubte Start-URLs.
+ausgabe/links.jsonl: neue Ergebnisdatei.
+
+SCHNELLSTART:
+1. Eigene Startseite und erwartete Verweise wählen.
+2. Vollständige URL mit Zeilenende über printf übergeben.
+3. Mit einer Ebene und einem Worker beginnen.
+4. Herkunft mit -s sichtbar machen.
+5. Deduplizierung mit -u separat vergleichen.
+6. Ergebnis für größere Auswertung als JSON statt Bildschirmtext sichern.
+
+BEISPIELE:
+# Von einer lokalen Startseite aus nur eine Ebene mit einem Worker lesen.
+  $ printf '%s\n' http://127.0.0.1:8080 | hakrawler -d 1 -t 1 -timeout 10
+
+# Herkunft eines gefundenen Verweises mit anzeigen.
+  $ printf '%s\n' http://127.0.0.1:8080 | hakrawler -d 1 -t 1 -s
+
+# Doppelte URL-Ergebnisse unterdrücken.
+  $ printf '%s\n' http://127.0.0.1:8080 | hakrawler -d 1 -t 1 -u
+
+# Kontrollierte Laborliste als strukturierte Datensätze ausgeben.
+  $ hakrawler -d 1 -t 1 -json < lab/urls.txt > ausgabe/links.jsonl
+
+FORTGESCHRITTEN:
+Startliste:
+Eine Datei enthält vollständige URLs, eine pro Zeile.
+Mehrere Starts erhöhen den gesamten Arbeitsumfang.
+Dieselben Seiten können von unterschiedlichen Starts erreichbar sein.
+
+# Kleine eigene Startliste mit Herkunftsangaben einlesen.
+  $ hakrawler -d 1 -t 1 -timeout 10 -s -u < lab/urls.txt
+
+Verweisarten:
+href bezeichnet einen normalen Link.
+form zeigt ein Formularziel, keine tatsächlich abgesendete Anmeldung.
+script verweist auf eine Ressource, nicht zwingend einen API-Endpunkt.
+Herkunftsangaben helfen, Dubletten und unerwartete Pfade zu erklären.
+
+Seitengröße:
+-size setzt eine Obergrenze in Kilobyte.
+Verworfene große Bodies können weniger Links ergeben.
+Das ist eine dokumentierte Abdeckungsgrenze, kein Beweis fehlender Verweise.
+
+# Große Antworten aus einer kleinen Laborübung ausnehmen.
+  $ printf '%s\n' http://127.0.0.1:8080 | \
+    hakrawler -d 1 -t 1 -timeout 10 -size 256 -json
+
+Eigene Header:
+Ein harmloser Laborheader erleichtert Zuordnung im Serverlog.
+Mehrere Header trennt die dokumentierte CLI mit doppeltem Semikolon.
+Keine realen Cookies oder Zugangsdaten in geteilte Befehle schreiben.
+
+# Laboraufnahme im eigenen Serverlog markieren.
+  $ printf '%s\n' http://127.0.0.1:8080 | \
+    hakrawler -d 1 -t 1 -h 'X-Lab-Run: demo'
+
+Redirects:
+Startadresse und endgültigen eigenen Host vergleichen.
+Ein externer Verweis darf nicht still in einen Folgescan übergehen.
+Die Ergebnisliste selbst besitzt noch keine belastbare Scopefreigabe.
+Vor aktiver Folgeverwendung jeden Kandidaten prüfen.
+
+OPTIONEN:
+-d N         Maximale Crawltiefe setzen.
+-t N         Workerzahl festlegen.
+-timeout N   Höchstdauer je Eingabe-URL in Sekunden begrenzen.
+-s           Verweisquelle wie href oder script anzeigen.
+-u           Nur eindeutige URLs ausgeben.
+-json        Strukturierte Ausgabe verwenden.
+-size N      Maximale Seitengröße in Kilobyte begrenzen.
+
+AUSGABEN LESEN:
+Illustrative eigene Zuordnung:
+  href: http://127.0.0.1:8080/hilfe
+  script: http://127.0.0.1:8080/assets/app.js
+Darstellung hängt von Text-/JSON-Modus und Version ab.
+Ein Verweis ist ein Ressourcenhinweis, keine Sicherheitslücke.
+Dieselbe URL kann mehrere Herkunftsstellen besitzen.
+-u kann diese Vielfalt in der Sichtung verkürzen.
+Keine Ausgabe kann fehlende Eingabe oder eine leere Startseite bedeuten.
+Die zwei Beispielzeilen wurden nicht tatsächlich gemessen.
+
+FEHLERDIAGNOSE:
+Keine sichtbare Arbeit:
+STDIN ist möglicherweise leer oder noch offen.
+Eine einzige vollständige URL mit Zeilenende verwenden.
+
+-h liefert keine Hilfe:
+-h ist der Headerparameter.
+Für die Hilfe --help verwenden.
+
+Startseite leitet um:
+Endgültigen Host und erlaubten Bereich kontrollieren.
+Eigene finale Startadresse ausdrücklich wählen.
+
+Links fehlen:
+HTML-Inhalt, Tiefe und Größenlimit prüfen.
+Dynamische Navigation kann der einfache Crawler nicht vollständig nachbilden.
+
+Mehrere Starts laufen lange:
+Zeitlimit gilt je Start-URL.
+Gesamtzeit und einzelne Fehler getrennt betrachten.
+
+ARBEITSABLAUF:
+1. Eigene statische Startseite und erwartete Links notieren.
+2. Einzelstart mit geringem Umfang durchführen.
+3. Herkunft mit dem HTML abgleichen.
+4. Deduplizierung als eigenen Versuch vergleichen.
+5. Kleine Startliste und Größenlimit ergänzen.
+6. Kandidaten vor Folgeverwendung auf Scope prüfen.
+7. JSON und Grenzen sichern.
+8. Fehlende Browserzustände klar ausweisen.
+
+GRENZEN:
+-h bedeutet hier zusätzliche HTTP-Header, nicht die Hilfe.
+Ohne -subs werden zusätzliche Subdomains nicht ausdrücklich einbezogen.
+Der Crawler erzeugt aktiven Verkehr und führt keine vollständige Browser-
+JavaScript-Sitzung nach. Fehlende Treffer können durch Redirects oder
+nicht verlinkte Routen entstehen; keine TLS-Prüfung abschalten.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ hakrawler --help
+
+QUELLEN:
+https://www.kali.org/tools/hakrawler/
+Geprüft: 2026-10-23

@@ -1,0 +1,153 @@
+TOOL: whois – Registrierungsobjekte und WHOIS-Serverantworten einordnen
+KATEGORIE: Netzwerk
+
+ZWECK:
+Öffentliche Registrierungsinformationen oder eigene synthetische Labobjekte bei
+einem WHOIS-Dienst abfragen. Serverauswahl, Folgeabfragen und freie Antworttexte
+verstehen, ohne daraus Eigentum, Identität oder aktuelle Netzfunktion zu behaupten.
+
+VORAUSSETZUNGEN:
+Kalis WHOIS-Client und ein erreichbarer WHOIS-Dienst.
+Die Beispiele benutzen einen eigenen vorbereiteten Labserver, üblicherweise TCP 43.
+Dokumentationsadressen und .test-Namen besitzen keine eigenen öffentlichen
+Registrierungen.
+
+GRUNDLAGEN:
+Syntax: whois [Clientoptionen] OBJEKT.
+Das Objekt kann Domain, IP-Adresse oder eine serverabhängige Kennung sein.
+Ohne -h wählt der Client anhand des Objekts möglicherweise einen öffentlichen Server.
+
+WHOIS übermittelt eine Textfrage und empfängt Text bis zum Verbindungsende.
+Das Protokoll definiert keine universelle Objektstruktur und keine starke
+Serverauthentisierung oder Verschlüsselung. Keine Geheimnisse als Suchbegriff senden.
+
+Ein Register kann auf einen Registrar oder andere Server verweisen.
+Automatische Folgeabfragen vergrößern die Zahl kontaktierter Stellen.
+--no-recursion begrenzt die Registry-/Registrar-Rekursion dieses Clients.
+
+Viele Bindestrichoptionen werden als serverspezifische Suchsprache weitergereicht.
+Ein RIPE-artiges -T oder -x ist daher keine überall identische Clientfunktion.
+
+PLATZHALTER:
+192.0.2.10 ist ein eigener WHOIS-Testserver mit vorbereiteten Antworten.
+lab.example.test ist sein synthetisches Domainobjekt.
+198.51.100.10 ist ein vorbereitetes Adressobjekt.
+4343 ist ein eigener alternativer Testport, lab-whois.txt ein neuer Bericht.
+
+SCHNELLSTART:
+  # Den eigenen Server ausdrücklich wählen und Folgeabfragen abschalten.
+  $ whois --no-recursion -h 192.0.2.10 lab.example.test
+  # Das eigene vorbereitete IP-Objekt beim gleichen Server abfragen.
+  $ whois --no-recursion -h 192.0.2.10 198.51.100.10
+
+BEISPIELE:
+1. Serverwahl nachvollziehen.
+  # Cliententscheidungen zusätzlich zur Rohantwort anzeigen.
+  $ whois --verbose --no-recursion -h 192.0.2.10 lab.example.test
+Bei einem öffentlichen echten Objekt wäre die automatische Auswahl möglich.
+Für den Labvergleich verhindert -h eine unbeabsichtigte andere Datenquelle.
+
+2. Einen abweichenden eigenen Listener vergleichen.
+  # Den vorbereiteten WHOIS-Dienst auf dem alternativen Port ansprechen.
+  $ whois --no-recursion -h 192.0.2.10 -p 4343 lab.example.test
+Eine erfolgreiche TCP-Verbindung allein beweist noch kein korrektes WHOIS-Format.
+Der Server muss die eigene Frage verstehen und seine Antwort geordnet beenden.
+
+3. Rohantwort für spätere Sichtung erhalten.
+  # Eigene Labantwort ohne nachträgliche Feldfilterung speichern.
+  $ whois --no-recursion -h 192.0.2.10 lab.example.test > lab-whois.txt
+  # Im gespeicherten Beispiel die fachlich erwarteten Felder suchen.
+  $ grep -niE 'domain|status|updated|source' lab-whois.txt
+Die Suchbegriffe passen nur zur angenommenen Labantwort.
+Ein fehlender Treffer kann an abweichender Sprache oder Feldbenennung liegen.
+
+4. Begrenzten Aufruf mit externer Zeitgrenze durchführen.
+  # Eigene Anfrage nach spätestens zehn Sekunden abbrechen, falls nötig.
+  $ timeout 10s whois --no-recursion -h 192.0.2.10 lab.example.test
+timeout ist ein separates Shellprogramm, kein WHOIS-Schalter.
+Exit 124 kann dessen Ablauf bedeuten, nicht die WHOIS-Antwort keine Daten.
+
+FORTGESCHRITTEN:
+Serverspezifische Suchsprache nur bei passendem Dienst benutzen.
+  # Auf einem eigenen RIPE-kompatiblen Labserver ein exaktes Objekt verlangen.
+  $ whois --no-recursion -h 192.0.2.10 -- -x 198.51.100.10
+Das -- beendet die Clientoptionen; der folgende Suchtext muss vom Server
+unterstützt werden. Auf einem einfachen Laborserver kann diese Form unbekannt sein.
+
+Ein Feld ist immer im Kontext seines Objekts zu interpretieren.
+Ein Netblockeintrag bezeichnet eine Registrierung/Zuweisung, nicht zwangsläufig
+den tatsächlichen Betreiber jedes darin liegenden Endgeräts.
+Ein Ansprechpartnerfeld beweist keine aktuelle Erreichbarkeit der Person.
+
+Historische Daten und Abfragezeit auseinanderhalten.
+Das Datum eines Datensatzupdates ist nicht automatisch das Datum einer
+Geräteinstallation oder eines Sicherheitsereignisses.
+
+WHOIS und RDAP nicht gleichsetzen.
+RDAP verwendet andere Endpunkte und ein strukturiertes Webprotokoll.
+Ein fehlender WHOIS-Datensatz beweist nicht, dass auch eine RDAP-Auskunft fehlt.
+Dieses Blatt führt keine automatische RDAP-Abfrage durch.
+
+OPTIONEN:
+-h HOST / --host HOST: ausdrücklich gewählten WHOIS-Server benutzen.
+-p PORT: TCP-Port, falls der eigene Dienst von 43 abweicht.
+--verbose: Entscheidungen des Clients erläutern.
+--no-recursion: automatische Registry-/Registrar-Folgeabfragen abschalten.
+-H: rechtliche Hinweise ausblenden; für vollständige Belege besser Rohantwort behalten.
+--version: Clientversion ausgeben.
+--: Ende der Clientoptionen; anschließender Text kann servereigene Syntax enthalten.
+timeout SEK: separater äußerer Zeitwächter, kein WHOIS-Flag.
+
+AUSGABEN LESEN:
+Illustrative synthetische Labantwort, keine öffentliche Registrierung:
+  Domain: lab.example.test
+  Status: LAB-ACTIVE
+  Updated: 2026-10-01
+  Source: LAB-WHOIS
+LAB-ACTIVE ist hier ein frei gewählter Labstatus, keine standardisierte ICANN-Aussage.
+Die Quelle und Abfragezeit zum gespeicherten Text ergänzen.
+
+Eine referral-Zeile nennt eine mögliche weitere Stelle.
+Sie ist keine bereits erfolgte Antwort dieser Stelle und ohne Prüfung
+kein vertrauenswürdiger Link für automatische Folgeaktionen.
+
+FEHLERDIAGNOSE:
+No WHOIS server is known: automatische Zuordnung fehlt.
+Für das eigene Labor Server-IP mit -h ausdrücklich angeben.
+
+Connection refused: kein Listener oder explizite Ablehnung am Port.
+Route und Serverkonfiguration getrennt von Objektsyntax prüfen.
+
+Keine passende Registrierung: kann fehlendes Objekt, andere Datenquelle,
+Datenschutzfilter oder unbekannte Suchsprache bedeuten.
+
+Viele Folgeantworten: --verbose und --no-recursion prüfen.
+Keine sensiblen internen Namen versehentlich an öffentliche Register senden.
+
+Unleserliche Zeichen: WHOIS hat keine universelle Zeichensatzkennzeichnung.
+Rohdaten aufbewahren, Textkodierung beim Lesen bewusst behandeln.
+
+ARBEITSABLAUF:
+1. Objektart und zuständige Datenquelle festlegen.
+2. Im Labor expliziten Server und bekannte synthetische Daten verwenden.
+3. Cliententscheidung und Rohantwort mit begrenztem Umfang erfassen.
+4. Fachliche Felder im Kontext der jeweiligen Quelle lesen.
+5. Registrierungshinweis von DNS, tatsächlichem Betrieb und Eigentum trennen.
+6. Abfragezeit und Quelle dokumentieren; Antwort nicht als Identitätsbeweis
+veröffentlichen.
+
+GRENZEN:
+WHOIS ist nicht verschlüsselt und liefert keine starke Integritätszusage.
+Öffentliche Daten können veraltet oder eingeschränkt sein.
+Keine Passwörter, Tokens oder privaten Suchbegriffe an diesen Dienst übermitteln.
+
+HILFE:
+  # Clientoptionen von serverspezifischen Optionen unterscheiden.
+  $ whois --help
+  # Lokales Handbuch der installierten Fassung lesen.
+  $ man whois
+
+QUELLEN:
+https://www.kali.org/tools/whois/
+https://www.rfc-editor.org/rfc/rfc3912
+Geprüft: 2026-10-23

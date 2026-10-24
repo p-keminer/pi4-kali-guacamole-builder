@@ -1,0 +1,208 @@
+TOOL: sslscan – TLS-Versionen, Cipher Suites und Zertifikate vergleichen
+KATEGORIE: Netzwerk
+ZWECK:
+  Die TLS-Fähigkeiten eines eigenen Diensts mit kontrollierten Einzelzielen
+  erfassen und Ergebnisse vor/nach einer eigenen Konfigurationsänderung vergleichen.
+
+VORAUSSETZUNGEN:
+  sslscan 2.x, ein eigener erreichbarer TLS- oder STARTTLS-Dienst.
+  Kein sudo nötig. Der Prüfzeitraum erlaubt mehrere aktive Handshakes.
+  Für die gesonderte Identitätsprüfung liegt eine vertrauenswürdige lab-ca.pem vor.
+  Unterstützte Optionen mit der lokalen Hilfe abgleichen; 1.x unterscheidet sich.
+
+GRUNDLAGEN:
+  sslscan baut mehrere Verbindungen auf, um angebotene Protokolle, Cipher Suites,
+  Schlüsselaustauschgruppen, Signaturalgorithmen und Zertifikate zu untersuchen.
+  Ein nackter Aufruf kann außerdem weitere Prüfgruppen ausführen.
+  Die Beispiele lassen Heartbleed- und Renegotiation-Prüfungen ausdrücklich aus.
+  Das ist der dokumentierte Prüfumfang, kein Nachweis, dass diese Punkte sicher sind.
+  TLS-Version und Cipher Suite sind verschieden. TLS 1.3 hat andere
+  Suite-/Schlüsselaustauschregeln als TLS 1.2.
+  --tls12 bzw. --tls13 beschränken die entsprechende Cipher-Prüfung.
+  Daraus nicht ableiten, dass sämtliche sonstigen Prüfgruppen abgeschaltet sind.
+  Eine angenommene Cipher Suite ist nicht automatisch die bevorzugte Suite.
+  SNI wählt den virtuellen Server. Eine IP-Verbindung ohne passenden SNI-Namen
+  kann deshalb andere Einstellungen und Zertifikate zeigen.
+  Ein angezeigtes Zertifikat ist noch kein erfolgreich geprüfter CA-/Namensnachweis.
+  Cipher-Aufzählung, Zertifikatinformation und strikte Identitätsprüfung getrennt
+  halten.
+
+PLATZHALTER:
+  192.0.2.10:443 ist der eigene TLS-Endpunkt.
+  lab.example.test ist dessen im Zertifikat enthaltener Dienstname.
+  198.51.100.10:443 ist ein zweites eigenes Backend desselben Dienstnamens.
+  lab-ca.pem ist die bereits vertrauenswürdig vorhandene private CA.
+  lab-ssl-before.xml und lab-ssl-after.xml sind neue lokale Ergebnisdateien.
+  Port 587 wird nur für einen ausdrücklich eigenen SMTP-STARTTLS-Dienst verwendet.
+
+SCHNELLSTART:
+  # Den eigenen IP-Endpunkt mit passendem SNI und ausgelassenen Zusatzchecks prüfen.
+  $ sslscan --no-colour --no-heartbleed --no-renegotiation \
+      --sni-name=lab.example.test --connect-timeout=5 \
+      --timeout=5 --sleep=100 192.0.2.10:443
+  Das kann weiterhin viele Handshakes für Protokolle, Gruppen und Cipher Suites
+  erzeugen. --sleep ist eine Pause zwischen Verbindungsanfragen in Millisekunden,
+  kein Sekundenwert und kein Gesamtzeitlimit.
+
+BEISPIELE:
+  1. TLS-1.2-Cipherprüfung gezielt auswählen
+  # Die Cipher-Prüfung auf TLS 1.2 beschränken.
+  $ sslscan --no-colour --no-heartbleed --no-renegotiation --tls12 \
+      --sni-name=lab.example.test --sleep=100 \
+      --connect-timeout=5 --timeout=5 192.0.2.10:443
+  Protokoll-/Zertifikat- und sonstige nicht ausgeschaltete Checks bleiben
+  separat zu betrachten. "Nur TLS-1.2-Cipher" heißt nicht "ein einziger Handshake".
+
+  2. TLS 1.3 getrennt vergleichen
+  # Für denselben eigenen Endpunkt die TLS-1.3-Cipher-Prüfung verwenden.
+  $ sslscan --no-colour --no-heartbleed --no-renegotiation --tls13 \
+      --sni-name=lab.example.test --sleep=100 \
+      --connect-timeout=5 --timeout=5 192.0.2.10:443
+  Ein fehlender TLS-1.3-Befund muss zu Serverpolicy, Pfad und lokaler
+  Toolfähigkeit passen; nicht pauschal auf das Serverzertifikat schieben.
+
+  3. Mehr Zertifikatdetails bei reduziertem Prüfumfang
+  # Cipher-/Gruppen- und ausgewählte Zusatzchecks auslassen, Zertifikat ausführlich
+  # lesen.
+  $ sslscan --no-colour --show-certificate --no-ciphersuites \
+      --no-groups --no-heartbleed --no-renegotiation \
+      --no-compression --no-fallback --sni-name=lab.example.test \
+      --connect-timeout=5 --timeout=5 192.0.2.10:443
+  Das ist ein reduzierter Aufruf, keine reine Offline-Dateianalyse.
+  Protokollprüfungen können weiterhin stattfinden.
+  --show-certificates zeigt in unterstützten Versionen die vollständige Kette.
+
+  4. Maschinenlesbaren Befund speichern
+  # Einen neuen XML-Bericht mit dem vereinbarten Umfang erzeugen.
+  $ sslscan --no-colour --no-heartbleed --no-renegotiation \
+      --sni-name=lab.example.test --sleep=100 --connect-timeout=5 \
+      --timeout=5 --xml=lab-ssl-before.xml 192.0.2.10:443
+  XML-Struktur vor Automatisierung lesen. sslscan 2 hat gegenüber älteren
+  Versionen unter anderem die Zertifikatelemente geändert.
+
+  5. STARTTLS korrekt ansprechen
+  # Nur beim eigenen SMTP-Dienst auf 587 den Anwendungsdialog vor TLS verwenden.
+  $ sslscan --no-colour --no-heartbleed --no-renegotiation \
+      --starttls-smtp --sni-name=lab.example.test --sleep=100 \
+      --connect-timeout=5 --timeout=5 192.0.2.10:587
+  Direkter TLS-Port 465 und SMTP-STARTTLS-Port 587 sind verschiedene Abläufe.
+  Ein erfolgreicher Handshake ist keine erfolgreiche Mailzustellung oder Anmeldung.
+
+FORTGESCHRITTEN:
+  Backends bei gleichem SNI vergleichen
+  # Das zweite ausdrücklich eigene Backend mit identischer Namensauswahl prüfen.
+  $ sslscan --no-colour --no-heartbleed --no-renegotiation \
+      --sni-name=lab.example.test --sleep=100 --connect-timeout=5 \
+      --timeout=5 --xml=lab-ssl-backend2.xml 198.51.100.10:443
+  Nur die IP ändern, wenn genau die Backend-Konfiguration verglichen werden soll.
+  Zertifikatswechsel kann gewollt sein; Name, Aussteller, Laufzeit und Kette lesen.
+
+  Cipher-Namen vereinheitlichen
+  # IANA-Namen für den Vergleich mit einer dokumentierten Serverpolicy verwenden.
+  $ sslscan --no-colour --no-heartbleed --no-renegotiation \
+      --iana-names --show-cipher-ids --tls12 --sni-name=lab.example.test \
+      --sleep=100 --connect-timeout=5 --timeout=5 192.0.2.10:443
+  OpenSSL- und IANA-Namen können dieselbe Suite anders bezeichnen.
+  Hexadezimale IDs helfen, reine Namensunterschiede nicht als Policyänderung zu werten.
+
+  Identität mit CA und Hostname unabhängig prüfen
+  # Einen einzelnen Handshake mit strikter Namens- und CA-Prüfung durchführen.
+  $ openssl s_client -connect 192.0.2.10:443 -servername lab.example.test \
+      -verify_hostname lab.example.test -verify_return_error \
+      -CAfile lab-ca.pem < /dev/null
+  SNI allein validiert keinen Hostnamen. Die beiden Namensparameter haben
+  unterschiedliche Aufgaben: virtuellen Host wählen und Identität prüfen.
+  EOF-/Shutdownmeldungen am Ende getrennt von der Zertifikatprüfung auswerten.
+
+  Vorher/nachher reproduzierbar halten
+  # Nach einer eigenen abgestimmten Serveränderung denselben Prüfumfang neu sichern.
+  $ sslscan --no-colour --no-heartbleed --no-renegotiation \
+      --sni-name=lab.example.test --sleep=100 --connect-timeout=5 \
+      --timeout=5 --xml=lab-ssl-after.xml 192.0.2.10:443
+  Unterschiede nur bei gleicher Toolversion, IP, SNI und Testauswahl bewerten.
+  Laufzeit-/Zeitstempeldifferenzen sind nicht automatisch Transportpolicyänderungen.
+
+OPTIONEN:
+  --sni-name=NAME      Virtuellen TLS-Host auswählen, keine Namensvalidierung.
+  --tls12 / --tls13    Auswahl für die entsprechende Cipher-Prüfung.
+  --tlsall            TLS-Cipher aller unterstützten TLS-Versionen prüfen.
+  --no-ciphersuites   Cipher-Aufzählung auslassen, andere Prüfgruppen bleiben.
+  --no-groups         Schlüsselaustauschgruppen nicht aufzählen.
+  --show-certificate  Vollständige Informationen zum Serverzertifikat.
+  --show-certificates  In unterstützten Versionen ganze Zertifikatkette.
+  --iana-names        IANA- statt OpenSSL-Suitebezeichnungen.
+  --show-cipher-ids   Numerische Cipherkennungen ergänzen.
+  --no-heartbleed     Diesen aktiven Schwachstellencheck auslassen.
+  --no-renegotiation  Renegotiation-Prüfung auslassen.
+  --no-compression / --no-fallback  Weitere Prüfgruppen bewusst auslassen.
+  --starttls-smtp     SMTP-Dialog und TLS-Wechsel statt direktem TLS.
+  --sleep=MS          Pause zwischen Verbindungsanfragen.
+  --connect-timeout=SEK  Frist für Verbindungsaufbau.
+  --timeout=SEK       Socket-Antwortfrist, keine Gesamtlaufzeit.
+  --xml=DATEI         XML-Bericht; vorhandenen Dateinamen nicht blind wiederverwenden.
+  --no-colour         Keine ANSI-Farbausgabe.
+  --show-times        Einzelne Handshakezeiten; kein belastbarer Benchmark.
+  --no-check-certificate unterdrückt bestimmte Zertifikat-Schwächewarnungen;
+  es ist weder eine CA-Prüfung noch eine Lösung für Vertrauensprobleme.
+
+AUSGABEN LESEN:
+  Illustrative Kurzformen, keine durchgeführten Netzwerkprüfungen:
+    TLSv1.2 enabled
+    TLSv1.3 enabled
+    Accepted ... TLSv1.2 ... ECDHE-RSA-AES128-GCM-SHA256
+    Subject: ... lab.example.test ...
+  enabled/Accepted beschreibt erfolgreiche Proben dieses Endpunkts.
+  Eine Cipher mit RSA im Namen kann bei TLS 1.2 die Authentisierung bezeichnen;
+  für Forward Secrecy sind Schlüsselaustausch und Gruppe gesondert zu lesen.
+  Ein langer Schlüssel allein macht ein abgelaufenes/falsch benanntes Zertifikat
+  nicht vertrauenswürdig.
+  Ausgelassene Gruppen sind ungetestet. Nicht als "nicht verwundbar" darstellen.
+  Nicht unterstützte bzw. fehlgeschlagene Proben im Befund sichtbar lassen.
+
+FEHLERDIAGNOSE:
+  Falsches Zertifikat oder widersprüchliche Cipherliste:
+    Ziel-IP, SNI und eventuellen Loadbalancer prüfen. Ein IP-Aufruf kann den
+    Default-vHost statt der beabsichtigten Anwendung erreichen.
+  TCP erreichbar, TLS scheitert:
+    Direkter TLS-/STARTTLS-Modus und Port prüfen; ein offener Port ist kein
+    Beleg für direkt beginnendes TLS.
+  Lange Laufzeit:
+    Viele Suites/Gruppen erfordern viele Verbindungen. Prüfumfang reduzieren
+    und Fristen pro Schritt lesen, nicht Last oder Parallelität erhöhen.
+  Keine TLS-1.3-Ergebnisse:
+    Lokale Version/Fähigkeiten und tatsächliche Serverpolicy gegenprüfen.
+    sslscan 1.x und 2.x nicht als dieselbe Implementierung behandeln.
+  XML-Parser findet Zertifikate nicht:
+    Tatsächliche 2.x-Struktur mit certificates/certificate prüfen; keine alte
+    Feldanordnung still voraussetzen.
+  Vertrauensfrage bleibt offen:
+    Strikten OpenSSL-CA-/Namenscheck getrennt durchführen. Angezeigte
+    Zertifikatfelder und ein Cipher-Erfolg beantworten sie nicht.
+
+ARBEITSABLAUF:
+  1. Eigene IP, SNI, Port, Serverpolicy und zugelassenen Umfang festlegen.
+  2. Lokale Version notieren, am Einzelziel mit ausgelassenen Zusatzchecks beginnen.
+  3. Falls nötig TLS-1.2-/1.3-Cipherwahl getrennt erfassen.
+  4. Zertifikat, Kette und strikte CA-/Namensprüfung gesondert bewerten.
+  5. Bericht in neue XML-Datei schreiben und übersprungene Gruppen markieren.
+  6. Nach eigener Änderung mit gleichen Parametern erneut prüfen.
+  7. Nur überprüfte Differenzen zur Serverpolicy bewerten; Anwendung separat testen.
+
+GRENZEN:
+  Aktive Vielzahl von Handshakes, keine passive Statusabfrage.
+  Kein vollständiges Anwendungsaudit und kein Dauer- oder Durchsatztest.
+  Cipher-Unterstützung ist keine Garantie, dass reale Clients dieselbe Auswahl treffen.
+  Toolausgabe/Farben sind keine automatische Sicherheitsabnahme.
+  Keine Schlüssel, Kennwörter oder echten Clientzertifikate in öffentliche Berichte
+  geben.
+
+HILFE:
+  # Lokale Flags und versionsabhängige Prüfumfänge ansehen.
+  $ sslscan --help
+  # Programm- und Bibliotheksversion notieren.
+  $ sslscan --version
+
+QUELLEN:
+  https://www.kali.org/tools/sslscan/
+  https://github.com/rbsec/sslscan/blob/master/sslscan.1
+Geprüft: 2026-10-23

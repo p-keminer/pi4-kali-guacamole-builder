@@ -1,0 +1,212 @@
+TOOL: d2j-dex2jar – DEX-Dateien eigener Apps in JAR umwandeln
+KATEGORIE: Android-Analyse
+
+ZWECK:
+Android-DEX-Bytecode in Java-Class-/JAR-Strukturen übersetzen,
+damit zusätzliche Javawerkzeuge statisch darauf arbeiten können.
+dex2jar erzeugt nicht automatisch ursprünglichen Java-Quelltext.
+
+VORAUSSETZUNGEN:
+dex2jar-Toolfamilie mit Java-Laufzeit.
+Der übliche Kali-Befehl lautet d2j-dex2jar; der alte Name dex2jar ist
+nicht die verlässlichste Startanleitung.
+Eigene freigegebene APK oder DEX-Kopie.
+# Eigenes Labor anlegen
+  $ mkdir -p ~/lab/dex2jar
+# Eigene APK kopieren
+  $ cp ~/lab/eigene-app.apk ~/lab/dex2jar/eingabe.apk
+# Labor öffnen
+  $ cd ~/lab/dex2jar
+# Originalbezug speichern
+  $ sha256sum eingabe.apk > eingabe.sha256
+# Tatsächliche Translatorhilfe lesen
+  $ d2j-dex2jar -h
+Keine erzeugte JAR mit java -jar starten.
+
+GRUNDLAGEN:
+DEX ist Androids Registerbytecodeformat.
+.class ist Java-Class-Bytecode für die JVM.
+JAR ist ein ZIP-basiertes Bündel von Klassen und weiteren Dateien.
+Übersetzung zwischen Bytecodeformaten benötigt Rekonstruktion von
+Kontrollfluss, Registern und Exceptions.
+
+Grundform: d2j-dex2jar OPTIONEN EINGABE
+-o benennt eine neue JAR-Ausgabe.
+Ohne -o erzeugt das Tool einen abgeleiteten Standardnamen.
+Mehrere Eingaben können unterschiedliche Ausgabeartefakte bedeuten;
+für nachvollziehbare Befunde zunächst einzeln arbeiten.
+
+Ein erfolgreicher Übersetzungslauf beweist keine identische Semantik
+in allen Randfällen und keine vollständige Wiederherstellung.
+Die JAR benötigt Android-APIs und ist gewöhnlich nicht als normales
+Desktopprogramm sinnvoll ausführbar.
+Für Quelltextansicht ist ein zusätzlicher Decompiler nötig.
+
+PLATZHALTER:
+eingabe.apk: eigene unveränderte APK.
+classes.dex: exakt ausgewähltes eigenes APK-Mitglied.
+uebersetzt.jar: neues Analyseartefakt.
+fehler.zip: eigenes Diagnosedossier, kann Bytecodeausschnitte enthalten.
+KLASSE: tatsächlicher vollqualifizierter Klassenname, etwa lab.demo.MainActivity.
+
+SCHNELLSTART:
+# APK-Mitglieder vor Auswahl lesen
+  $ unzip -l eingabe.apk
+# Eigene APK in neuen JAR-Namen übersetzen
+  $ d2j-dex2jar -o uebersetzt.jar eingabe.apk
+# Erzeugte JAR-Mitglieder nur auflisten
+  $ jar tf uebersetzt.jar
+# Originalhash nach Übersetzung prüfen
+  $ sha256sum -c eingabe.sha256
+Der jar-Aufruf listet, er startet keine Klassen.
+
+BEISPIELE:
+1. Eigene einzelne DEX-Datei auswählen.
+# Exakt das eigene classes.dex-Mitglied in neue Datei schreiben
+  $ unzip -p eingabe.apk classes.dex > classes.dex
+# Nur diesen DEX-Bestand übersetzen
+  $ d2j-dex2jar -o haupt-dex.jar classes.dex
+Bei Multidex ist das ausdrücklich nur ein Teil der App.
+
+2. Debuginformationen soweit möglich übertragen.
+# Eigene Debugvariante der Übersetzung erzeugen
+  $ d2j-dex2jar -d -o mit-debug.jar classes.dex
+
+3. Fehlerberichte getrennt benennen.
+# Diagnosedossier bei Übersetzungsproblemen in eigene Datei leiten
+  $ d2j-dex2jar -e uebersetzungsfehler.zip -o diagnose.jar classes.dex
+Ein vorhandenes fehler.zip ist kein vollständiger Erfolgshinweis.
+
+4. Klassenstruktur ohne Methodencode übersetzen.
+# Nur Metadatenansicht als eigenes Artefakt erzeugen
+  $ d2j-dex2jar -nc -o struktur.jar classes.dex
+
+5. Bytecode des übersetzten eigenen Klassennamens lesen.
+javap ist ein JDK-Werkzeug und benötigt keine Programmausführung.
+# Nur die tatsächlich vorhandene eigene Klasse disassemblieren
+  $ javap -classpath uebersetzt.jar -c -p lab.demo.MainActivity
+Den Klassennamen vorher mit jar tf bestimmen.
+
+6. DEX in Smali als unabhängige Vergleichsebene darstellen.
+# Eigenen DEX-Bestand in neues Smaliverzeichnis zerlegen
+  $ d2j-baksmali -o smali classes.dex
+Smali und javap zeigen unterschiedliche Bytecodeebenen.
+
+FORTGESCHRITTEN:
+Multidex:
+classes.dex, classes2.dex usw. einzeln inventarisieren.
+Nicht aus einer erfolgreich übersetzten Hauptdatei auf die ganze App schließen.
+Klassenlisten vor/nach Übersetzung vergleichen und Lücken dokumentieren.
+Neue Dateinamen je DEX verwenden, damit sich Ausgaben nicht verdrängen.
+
+Kontrollfluss:
+Registerwiederverwendung und Exceptiontabellen können für Decompiler
+schwierige Konstrukte erzeugen.
+-r beeinflusst Registerwiederverwendung bei Classerzeugung.
+-p schreibt Zwischenrepräsentation auf stdout und kann sehr umfangreich werden.
+Nur an einer kleinen eigenen Datei gezielt nutzen.
+# Eigene IR-Diagnose mit getrenntem JAR-Ziel speichern
+  $ d2j-dex2jar -p -o ir-demo.jar classes.dex > ir.txt
+
+--skip-exceptions und -n verändern Fehler-/Exceptionbehandlung.
+Sie sind keine generische Heilung beschädigter Dateien.
+Aus einer damit erzeugten Datei keine uneingeschränkte Semantikgleichheit
+oder Laufzeitverträglichkeit ableiten.
+
+JAR-Verifikation:
+d2j-asm-verify prüft geeignete Classstrukturen.
+Das ist keine Android-Funktionalitätsprüfung und lädt kein vollständiges
+Laufzeitmodell der Original-App.
+# Eigenes neues JAR statisch verifizieren
+  $ d2j-asm-verify -d uebersetzt.jar
+Fehlende Androidtypen können je Verfahren weitere Einordnung erfordern.
+
+Die Toolfamilie enthält auch Remapper, Signierer und Deobfuscationhelfer.
+Nicht alle Namen sind rein lesend.
+Besonders Stringentschlüsselungs-/Transformationshelfer können andere
+Ausführungs- oder Umbaumechanismen haben.
+Für diese Referenz bei statischer Übersetzung/Inspektion bleiben.
+
+OPTIONEN:
+-o DATEI                  Neues JAR-Ziel.
+-d / --debug-info         Debuginformationen übertragen.
+-e DATEI                  Eigene Fehlerdetaildatei.
+-nc / --no-code           Classstruktur ohne normalen Methodencode.
+-p / --print-ir           Zwischenrepräsentation ausgeben.
+-r / --reuse-reg          Registerwiederverwendung bei Codeerzeugung.
+-ts / --topological-sort Kontrollflussblöcke entsprechend ordnen.
+-f / --force              Existierende Ausgabe überschreiben, hier vermeiden.
+-n / --not-handle-exception Interne Exceptions anders behandeln.
+--skip-exceptions         Exceptionbehandlung verändern.
+-h / --help               Lokale Translatorhilfe.
+
+-s ist in dieser Familie nicht identisch mit Apktool/JADX -s.
+-h gehört zum konkret aufgerufenen Unterwerkzeug.
+Eine .jar-Dateiendung sagt nichts über Vollständigkeit oder Ausführbarkeit.
+
+AUSGABEN LESEN:
+jar tf kann lab/demo/MainActivity.class anzeigen.
+Dieser Pfad entspricht dem Klassennamen lab.demo.MainActivity.
+javap -c zeigt JVM-Instruktionen, nicht DEX-Registerinstruktionen.
+SourceFile-/Zeilennummern sind nur so vollständig wie vorhandene Debugmetadaten.
+
+Ein Methodenfehler kann neben anderen erfolgreich übersetzten Klassen bestehen.
+Ein ZIP mit Fehlerdetails ist zur Diagnose aufzubewahren.
+Eine leere/verkleinerte Ausgabe bei -nc ist absichtlich nicht die vollständige
+Programmlogik.
+
+Neue Hashes identifizieren neue Analyseartefakte.
+Sie sind nicht mit dem Original-APK-Hash gleichzusetzen.
+Ein erfolgreicher ASM-Check ist kein Malware-/Sicherheitsurteil.
+
+FEHLERDIAGNOSE:
+Befehl dex2jar fehlt:
+d2j-dex2jar und lokale Pakethilfe prüfen, keine zufälligen Skripte nachladen.
+
+Ausgabe existiert:
+Neuen Namen wählen statt -f über früheren Befund zu setzen.
+
+Klasse fehlt:
+Alle DEX-Dateien und tatsächliche Klassenliste lesen.
+Obfuskierte Namen unterscheiden sich von Entwicklernamen.
+
+VerifyError/Übersetzungsfehler:
+Originalformat, Toolversion und Fehlerdossier prüfen.
+Mit Smali derselben Methode vergleichen.
+
+JAR kann nicht laufen:
+Das ist für Androidbytecodeübersetzung erwartbar.
+Keine java -jar-Ausführung als notwendigen Analyseschritt hinzufügen.
+
+Fehlerbericht enthält sensible Inhalte:
+Eigene Quell-/Bytecodeausschnitte vor Weitergabe prüfen.
+
+ARBEITSABLAUF:
+1. Eigene APK und Hash sichern.
+2. Alle DEX-Mitglieder inventarisieren.
+3. Zunächst eine Datei in neues JAR übersetzen.
+4. Klassenliste und etwaige Methodenfehler lesen.
+5. Eigene Methode mit javap/Smali vergleichen.
+6. Bei Bedarf Debug-/IR-Ansicht separat erzeugen.
+7. Grenzen pro DEX/Methode dokumentieren.
+8. Keine erzeugte Klasse/JAR ausführen, Originalhash kontrollieren.
+
+# Originalkopie abschließend prüfen
+  $ sha256sum -c eingabe.sha256
+
+GRENZEN:
+Bytecodetranslation ist keine Originalquelltextwiedergewinnung.
+Androidlaufzeit, native Bibliotheken und dynamische Nachladung bleiben gesondert.
+Kein dokumentierter Aufruf wurde ausgeführt.
+
+HILFE:
+# Haupttranslatorhilfe lesen
+  $ d2j-dex2jar -h
+# Statische Classverifikationshilfe lesen
+  $ d2j-asm-verify -h
+# Smalivergleichshilfe lesen
+  $ d2j-baksmali -h
+
+QUELLEN:
+https://www.kali.org/tools/dex2jar/
+Geprüft: 2026-10-23

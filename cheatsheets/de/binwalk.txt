@@ -1,0 +1,142 @@
+TOOL: binwalk – Firmware strukturiert untersuchen und eingebettete Inhalte lösen
+KATEGORIE: Forensik und Dateien
+
+ZWECK:
+Binwalk sucht in einer Datei nach bekannten Signaturen, z.B. komprimierten
+Daten, Dateisystemen oder eingebetteten Bildern. Aus den Positionen lässt sich
+eine erste Karte des Aufbaus einer eigenen Firmware erstellen.
+Signatursuche, Entropieanalyse und Extraktion sind getrennte Arbeitsschritte.
+
+VORAUSSETZUNGEN:
+Diese Aufrufe beziehen sich auf Binwalk 2.x, wie in der Kali-Toolreferenz
+dokumentiert. Binwalk 3 ist ein anderes Programm mit teilweise anderer CLI.
+Vor Übernahme von Optionen die tatsächlich installierte Version prüfen.
+Eigene Firmwarekopie, Arbeitsordner und Platz für extrahierte Daten bereitstellen.
+Entpackprogramme sind zusätzliche Abhängigkeiten und Parser.
+
+GRUNDLAGEN:
+Aufbau: binwalk [OPTIONEN] firmware.bin
+Ein Signaturtreffer besteht aus Offset und Beschreibung. Der Offset zeigt die
+Byteposition des vermuteten Beginns, nicht automatisch die exakte Inhaltslänge.
+Ein Treffer innerhalb komprimierter Daten kann ein Zufall oder ein inneres Objekt sein.
+
+Carving schneidet Rohdaten aus. Extraktion verarbeitet diese Daten zusätzlich
+mit einem Entpacker. Rekursive Extraktion wiederholt die Suche in Ergebnissen.
+Mit jeder Stufe wächst der Umfang; sie sollten daher bewusst gewählt werden.
+
+Entropie ist ein statistisches Maß. Hohe Werte passen u.a. zu Kompression,
+Verschlüsselung oder Zufallsdaten. Niedrige Werte können z.B. Nullfüllung sein.
+Entropie beweist weder Verschlüsselung noch einen bestimmten Algorithmus.
+
+PLATZHALTER:
+firmware.bin ist die eigene lesbare Analysekopie. lab-binwalk/ ist der eigene
+Arbeitsordner, lab-carving/ bzw. lab-extraktion/ sind neue Ausgabeziele.
+Offsets im Bericht gehören zur angegebenen Eingabe; bei inneren Dateien kann
+ein späterer Bericht eine andere, lokale Offsetbasis haben.
+
+SCHNELLSTART:
+  # Eigene Kopie identifizieren und Ausgangsprüfsumme speichern
+  $ sha256sum firmware.bin > firmware.sha256
+  # Zunächst ausschließlich die Signaturen lesen
+  $ binwalk -B firmware.bin
+  # Den Signaturbericht für spätere Zuordnung sichern
+  $ binwalk -B -f lab-binwalk-signaturen.txt firmware.bin
+Noch keine Extraktion starten. Auffällige Positionen zuerst im Hexdump und
+gegebenenfalls anhand des erwarteten Firmwareformats prüfen.
+
+BEISPIELE:
+  # Signaturbeschreibungen auf gzip-Hinweise eingrenzen
+  $ binwalk -B -y gzip firmware.bin
+  # Nur einen bekannten Bereich der Eingabe untersuchen
+  $ binwalk -B -o 4096 -l 65536 firmware.bin
+  # Entropie ohne grafisches Fenster berechnen
+  $ binwalk -E -N firmware.bin
+  # Im eigenen Labor nur ausschneiden, keine externen Entpacker starten
+  $ binwalk -e -z -C lab-carving firmware.bin
+  # Erkannte unterstützte Inhalte in einen getrennten Ordner entpacken
+  $ binwalk -e -C lab-extraktion firmware.bin
+-e ohne -z darf externe Extraktionsprogramme starten. Das ist eine andere
+Operation als die reine Signatursuche. Nicht mit root ausführen, nur um eine
+Entpackerwarnung zu übergehen; eine getrennte Analyseumgebung verwenden.
+
+FORTGESCHRITTEN:
+  # Eine äußere und ihre extrahierten inneren Schichten rekursiv untersuchen
+  $ binwalk -e -M -d 2 -C lab-rekursiv firmware.bin
+  # Einen bekannten Bereich mit dem Hexdump gegenprüfen
+  $ xxd -g 1 -s 4096 -l 128 firmware.bin
+  # Eigenschaften der tatsächlich erzeugten Dateien nachlesen
+  $ find lab-extraktion -type f -exec file -- {} +
+  # Sicherstellen, dass die Eingabekopie bei den Prüfungen unverändert blieb
+  $ sha256sum -c firmware.sha256
+-d begrenzt hier die Rekursionstiefe der 2.x-Fassung, nicht die Downloaddauer.
+Die Zahl ist eine bewusste Laborwahl; mehr Ebenen können sinnvoll sein, müssen
+aber anhand des realen Formats und des Platzverbrauchs beurteilt werden.
+
+OPTIONEN:
+  -B: bekannte Binärsignaturen suchen.
+  -y REGEX: passende Beschreibungen einschließen.
+  -x REGEX: passende Beschreibungen aus der Anzeige/Suche ausschließen.
+  -o N: Startoffset in der Eingabe.
+  -l N: Länge des zu untersuchenden Bereichs.
+  -f DATEI: Bericht protokollieren.
+  -E: Entropieanalyse.
+  -N: Entropiegrafik nicht anzeigen.
+  -J: Entropiediagramm als PNG sichern, sofern die nötigen Bibliotheken vorliegen.
+  -e: automatische Extraktion nach Regeln aktivieren.
+  -z: nur carven, dabei keine Extraktionskommandos ausführen.
+  -C ORDNER: Ausgabeziel wählen.
+  -M: rekursive Matroschka-Analyse extrahierter Dateien.
+  -d N: Rekursionstiefe bei dieser 2.x-CLI wählen.
+  -V: Extraktionen in Unterordnern mit Offsetbezug ablegen.
+Keine Flagliste blind auf Binwalk 3 übertragen; insbesondere Extraktions- und
+Entropiemodi anhand dessen eigener Hilfe abgleichen.
+
+AUSGABEN LESEN:
+Illustrativ, die konkreten Werte sind keine Messung deiner Firmware:
+  DECIMAL       HEXADECIMAL     DESCRIPTION
+  4096          0x1000          gzip compressed data, ...
+  131072        0x20000         Squashfs filesystem, ...
+Die ersten zwei Spalten sind derselbe Offset in zwei Zahlensystemen.
+Eine Description ist ein Formatverdacht, kein automatischer Nachweis, dass ein
+vollständiges, unbeschädigtes und korrekt begrenztes Objekt vorhanden ist.
+Extraktionsordner, innere Dateinamen und Berichte zusammen aufbewahren.
+
+FEHLERDIAGNOSE:
+Treffer, aber keine extrahierte Datei:
+  Prüfen, ob -e gewählt, eine passende Regel vorhanden und der Entpacker installiert ist.
+  Ein Signaturtreffer allein enthält keine Extraktionsgarantie.
+Andere Optionen als in der Anleitung:
+  Hauptversion klären; Rust-Binwalk 3 ist kein CLI-identischer Ersatz für 2.x.
+Sehr viele verdächtige Treffer:
+  Dateiformat, Offsetumgebung und Entropie vergleichen, dann einzelne Objekte validieren.
+Ausgabe wächst stark oder wiederholt sich:
+  Rekursionstiefe und innere Container ansehen, -M nicht pauschal aktivieren.
+Permission denied oder unsicherer Extraktionsmodus:
+  Zielrechte prüfen und unter normalem Analysebenutzer arbeiten; keine root-Umgehung.
+Keine sinnvolle Signatur:
+  Verschlüsselung, unüblicher Container oder beschädigter Header sind Möglichkeiten,
+  aber erst andere Formatmerkmale untersuchen, nicht sofort eine Ursache behaupten.
+
+ARBEITSABLAUF:
+1. Kopie, Größe, Hash und Herkunft festhalten.
+2. Signaturbericht ohne Extraktion erstellen.
+3. Interessante Offsets mit xxd und Hersteller-/Formatspezifikation abgleichen.
+4. Bei Bedarf zuerst carven, dann ausgewählte Inhalte getrennt entpacken.
+5. Innere Dateien neu identifizieren und ihre lokale Position zur äußeren zuordnen.
+6. Rekursion erst erweitern, wenn die bisherigen Ebenen nachvollzogen sind.
+7. Originalhash erneut prüfen und alle Befunde einschließlich Fehlversuchen erhalten.
+
+GRENZEN:
+Binwalk ist weder ein Firmwareemulator noch ein vollständiger Sicherheitsprüfer.
+Ein erfolgreich extrahiertes Dateisystem sagt nichts über die Laufzeitfähigkeit
+oder Schwachstellen der enthaltenen Programme aus.
+
+HILFE:
+  # Installierte Syntax und verfügbares Modulangebot lesen
+  $ binwalk -h
+  # Lokales Handbuch zu der installierten Fassung öffnen
+  $ man binwalk
+QUELLEN:
+https://www.kali.org/tools/binwalk/
+https://github.com/ReFirmLabs/binwalk/wiki/Usage
+Geprüft: 2026-10-23

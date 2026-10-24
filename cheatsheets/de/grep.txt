@@ -1,0 +1,198 @@
+TOOL: grep – Text anhand von Mustern filtern
+KATEGORIE: Linux und Text
+
+ZWECK:
+Zeilen mit bestimmten Zeichenketten oder regulären Ausdrücken finden.
+grep ist ein Textfilter: Es kann Dateien lesen oder Daten aus einer Pipeline
+übernehmen. Die folgende Übung führt von einer wörtlichen Suche zu Kontext,
+Dateiauswahl, logischen Tests und reproduzierbarer Fehlerauswertung.
+
+VORAUSSETZUNGEN:
+GNU grep und Bash; eigene Textdaten unter ~/lab/grep.
+Das Beispielprotokoll ist absichtlich klein und enthält keine echten Zugänge.
+Binärdateien, JSON, XML und CSV mit eingebetteten Trennzeichen benötigen bei
+strukturellen Fragen einen passenden Parser statt alleiniger Regex.
+
+GRUNDLAGEN:
+Grundform:
+  grep OPTIONEN MUSTER DATEI...
+  PRODUZENT | grep OPTIONEN MUSTER
+
+Ein Muster ist ohne -F ein regulärer Ausdruck. Ein Punkt bedeutet dann
+"ein beliebiges Zeichen"; '1.2' ist daher nicht zwingend die Zeichenfolge 1.2.
+-F macht das Muster wörtlich. Für Logmeldungen und Dateinamen ist das oft richtig.
+-E aktiviert erweiterte Regex mit Alternativen und Gruppen, etwa 'WARN|ERROR'.
+
+Die Shell verarbeitet Anführungszeichen vor grep. Einfache Anführungszeichen
+schützen Muster einschließlich Dollarzeichen vor Shell-Expansion.
+-- beendet die Optionen: Danach kann ein Muster auch mit einem Minus beginnen.
+Ein Treffer betrifft normalerweise eine ganze Zeile, ausgegeben wird diese Zeile.
+-o ändert das: Es gibt nur passende Teilstücke aus.
+
+PLATZHALTER:
+~/lab/grep/app.log: Übungsprotokoll.
+INFO, WARN, ERROR: selbst definierte Meldungsstufen.
+^[[:space:]]*: Zeilenanfang und beliebig viele Leerraumzeichen.
+APP-ID: wörtlicher Text, kein ausgeführter Anwendungsbefehl.
+
+SCHNELLSTART:
+# Eigenen Übungsordner bereitstellen
+  $ mkdir -p "$HOME/lab/grep"
+
+# Ein kleines Protokoll mit vier Zeilen erstellen
+  $ printf '%s\n' 'INFO Start APP-ID=7' 'WARN DNS langsam' 'ERROR Port 8443 belegt' 'INFO Ende' > "$HOME/lab/grep/app.log"
+
+# Einen festen Text mit Zeilennummer finden
+  $ grep -nF -- 'ERROR' "$HOME/lab/grep/app.log"
+
+Illustrativ:
+  3:ERROR Port 8443 belegt
+Die 3 ist die Eingabezeile; sie ist keine Fehleranzahl.
+
+BEISPIELE:
+# Bei der wörtlichen Suche Groß-/Kleinschreibung ignorieren
+  $ grep -niF -- 'dns' "$HOME/lab/grep/app.log"
+
+# Zwei Muster als ODER auswählen
+  $ grep -nE -- 'WARN|ERROR' "$HOME/lab/grep/app.log"
+
+# Nur Zeilen mit der Meldungsstufe INFO am Anfang auswählen
+  $ grep -nE -- '^INFO[[:space:]]' "$HOME/lab/grep/app.log"
+
+# Auswahl umkehren und INFO-Zeilen ausblenden
+  $ grep -vE -- '^INFO[[:space:]]' "$HOME/lab/grep/app.log"
+
+# Je eine Kontextzeile vor und nach ERROR mit ausgeben
+  $ grep -n -C 1 -F -- 'ERROR' "$HOME/lab/grep/app.log"
+
+# Nur die Anzahl passender Zeilen ausgeben
+  $ grep -cE -- 'WARN|ERROR' "$HOME/lab/grep/app.log"
+
+# Nur den passenden Porttext als Teiltreffer ausgeben
+  $ grep -oE -- 'Port[[:space:]]+[0-9]+' "$HOME/lab/grep/app.log"
+
+# Wörtliche Alternativen mit wiederholtem -e übergeben
+  $ grep -nF -e 'DNS' -e 'Port' -- "$HOME/lab/grep/app.log"
+
+# Exakt eine ganze Zeile statt eines Teilstrings verlangen
+  $ grep -xF -- 'INFO Ende' "$HOME/lab/grep/app.log"
+
+FORTGESCHRITTEN:
+Dateiauswahl vor dem inhaltlichen Vergleich einschränken.
+-r folgt gefundenen Verzeichnis-Symlinks nicht; -R würde ihnen folgen.
+--include und --exclude beziehen sich auf Dateinamenmuster, nicht auf Regex.
+
+# Nur .log-Dateien im eigenen Baum durchsuchen
+  $ grep -rnF --include='*.log' -- 'ERROR' "$HOME/lab/grep"
+
+# Einen ausdrücklich benannten Cache-Unterbaum ausnehmen
+  $ grep -rnF --include='*.log' --exclude-dir=cache -- 'ERROR' "$HOME/lab/grep"
+
+# Nur die Namen der Dateien mit Treffern NUL-getrennt weitergeben
+  $ grep -rlZF -- 'ERROR' "$HOME/lab/grep" | xargs -0 -r wc -l --
+
+# Ohne Ausgabe prüfen, ob irgendein Treffer existiert
+  $ grep -qF -- 'ERROR' "$HOME/lab/grep/app.log"
+
+# Direkt nach der Prüfung den Rückgabecode ablesen
+  $ printf 'Status: %s\n' "$?"
+
+Status unmittelbar sichern: Jeder weitere Shellbefehl ersetzt den Wert.
+Bei einer Pipeline liefert die Shell normalerweise nur den Status des letzten
+Befehls. Bash pipefail oder die einzelnen PIPESTATUS-Werte sind für robuste
+Automatisierung wichtig. Ein downstream erfolgreiches wc beweist keinen
+erfolgreichen grep-Dateizugriff.
+
+GNU -z behandelt NUL statt Zeilenumbruch als Datensatzende.
+Das kann für Mehrzeilensuchen nützlich sein, aber große ganze Dateien in
+einen Datensatz verwandeln und entsprechend viel Speicher verlangen.
+Für eine einfache Logsuche bleibt der normale Zeilenmodus übersichtlicher.
+
+OPTIONEN:
+Muster:
+  -F wörtliche Zeichenfolgen; -E erweiterte Regex; -G normale Basis-Regex.
+  -e MUSTER ist wiederholbar und verbindet die Muster durch ODER.
+  -f DATEI liest ein Muster pro Zeile; eine leere Musterzeile trifft jede Zeile.
+  -i ignoriert Groß-/Kleinschreibung entsprechend dem aktuellen Gebietsschema.
+  -w verlangt Wortgrenzen, -x Gleichheit der ganzen Zeile.
+
+Ausgabe:
+  -n Zeilennummern; -H Dateinamen auch bei nur einer Datei.
+  -o nur passende Teilstrings; -c Anzahl passender Zeilen, nicht Teiltreffer.
+  -A N/-B N/-C N Kontext nach/vor/beidseitig.
+  -l nur Namen mit Treffern, -L nur Namen ohne Treffer, -Z NUL nach Namen.
+  -q unterdrückt die Ausgabe für eine Statusprüfung.
+
+Umfang:
+  -r rekursiv; --include='*.log' wählt Dateinamen.
+  --exclude-dir=NAME vermeidet entsprechende Unterverzeichnisse.
+  -I behandelt binär erkannte Dateien als nicht passende Eingaben.
+  -v kehrt die Auswahl um; bei mehreren -e-Mustern wird das gesamte ODER negiert.
+
+AUSGABEN LESEN:
+Mit Dateiname und Nummer:
+  /home/user/lab/grep/app.log:3:ERROR Port 8443 belegt
+
+Trefferzeilen benutzen bei Kontextansichten normalerweise Doppelpunkttrenner.
+Reine Kontextzeilen benutzen Bindestriche; getrennte Blöcke können -- zeigen.
+Diese Darstellung ist für Menschen, nicht als robustes Dateinamenformat gedacht.
+
+Rückgabecodes:
+  0: mindestens eine ausgewählte Zeile.
+  1: keine ausgewählte Zeile.
+  2: Fehler, zum Beispiel ein unlesbarer Pfad oder eine ungültige Regex.
+Mit -q kann ein bereits gefundener Treffer spätere Fehler verdecken; für ein
+vollständiges Inventar Ausgabe und Fehlerstatus ohne solche Abkürzung prüfen.
+
+FEHLERDIAGNOSE:
+Keine Treffer trotz sichtbarem Wort:
+  -i probieren, Dateipfad prüfen und zunächst -F verwenden.
+  CRLF kann bei verankerten Mustern wie 'Ende$' ein zusätzliches CR hinterlassen.
+
+"Invalid regular expression":
+  Regex enthält etwa eine offene Klammer. Mit -F entfällt Regex-Auswertung.
+  Für erweiterte Gruppen -E benutzen; Muster vollständig quotieren.
+
+"Binary file ... matches":
+  Eingabe ist binär erkannt. Erst Dateityp bestimmen; nicht blind mit -a
+  Binärbytes direkt ins Terminal schreiben.
+
+Zu viele Treffer:
+  Punkt, Stern oder Klammer war ein Regex-Zeichen. -F verwenden oder gezielt
+  maskieren. Wort- und Zeilengrenzen sind unterschiedliche Anforderungen.
+
+Dateinamen mit Leerzeichen brechen die Weitergabe:
+  Nicht mit unquotierter Kommandoersetzung arbeiten. -lZ mit xargs -0 kombinieren.
+
+Rekursiver Lauf dauert sehr lange:
+  Startbaum und Endungen einschränken, Archive/Cacheordner ausnehmen.
+  Nicht sämtliche Dateisysteme durchsuchen, wenn die relevante Logdatei bekannt ist.
+
+ARBEITSABLAUF:
+1. Eigenes Protokoll zunächst mit less oder head ansehen.
+2. Eine konkrete Zeichenfolge mit -nF suchen.
+3. Bei Bedarf Kontext ergänzen, ohne gleich den Suchbaum zu vergrößern.
+4. Erst danach Regex oder mehrere Alternativen hinzufügen.
+5. Bei mehreren Dateien Dateiauswahl und Symlinkverhalten festlegen.
+6. Zeilentreffer, Teiltreffer und betroffene Dateien getrennt zählen.
+7. Rückgabecode und stderr lesen; Treffer sind kein Beweis vollständigen Lesens.
+8. Für strukturierte Felder anschließend awk/jq oder einen passenden Parser nutzen.
+9. Suchausdruck samt Zeitraum/Dateiversion festhalten, damit der Befund wiederholbar
+   bleibt; eine sich weiterfüllende Logdatei kann andere Zeilennummern haben.
+
+GRENZEN:
+grep kennt keine semantische Bedeutung einer Meldung und keinen Dienstzustand.
+Ein Text "ERROR" kann ein Beispiel sein; das Fehlen dieses Worts bedeutet keine
+Fehlerfreiheit. UTF-8, Locale und Regex-Dialekt beeinflussen Vergleiche.
+Keine Passwortlisten, privaten Logs oder binären Steuerzeichen unüberlegt teilen.
+
+HILFE:
+# Lokale Optionen anzeigen
+  $ grep --help
+
+# Regex- und Rückgabecode-Regeln nachlesen
+  $ man grep
+
+QUELLEN:
+https://www.gnu.org/s/grep/manual/grep.html
+Geprüft: 2026-10-23

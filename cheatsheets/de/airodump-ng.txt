@@ -1,0 +1,214 @@
+TOOL: airodump-ng – Eigenes Funklabor aufnehmen und offline auswerten
+KATEGORIE: WLAN und Funkanalyse
+
+ZWECK:
+Eigene 802.11-Beobachtungen nach AP-, Kanal- und Namensmerkmalen auswerten.
+Dateianalyse und bewusst gewählte passive Aufnahme im eigenen Labor unterscheiden.
+
+VORAUSSETZUNGEN:
+Installiertes airodump-ng und eigener freigegebener 802.11-PCAP-Mitschnitt.
+ausgabe/ besteht. Steuernetz und Funkmodul nicht umschalten.
+
+GRUNDLAGEN:
+802.11-Aufnahmen enthalten Funkrahmen statt bloßer Ethernetpakete.
+Beacons kündigen Eigenschaften eines AP an.
+Daten-, Verwaltungs- und Kontrollrahmen haben unterschiedliche Aufgaben.
+Airodump fasst daraus AP- und Stationsbeobachtungen zusammen.
+
+SSID ist der Netzname; BSSID die AP-Funkschnittstelle.
+Eine Station kann als Client beobachtet werden, ohne ihre Identität zu bestätigen.
+Signalwerte sind relative Beobachtungen dieses Adapters, keine garantierte Entfernung.
+Kanalhopping beobachtet zeitweise verschiedene Kanäle und kann dabei Pakete verpassen.
+Eine kanalgebundene Aufnahme ist für den einzelnen eigenen AP besser nachvollziehbar.
+
+-r liest eine bestehende Datei, ohne Funkadapter zu öffnen.
+Eine Liveaufnahme benötigt einen separat freigegebenen Monitoradapter.
+Sein physisches Funkmodul darf weder ctrl0 noch den aktuellen Steuer-/Uplinkzugang
+tragen.
+Den Ausgangszustand vor jeder Adapteränderung notieren.
+Funkname verborgen bedeutet weiterhin Beaconverkehr und keine Funkstille.
+Ein Mitschnitt ist keine Freigabe zum Entschlüsseln fremder Nutzdaten.
+
+PLATZHALTER:
+lab/wlan.cap: eigener WLAN-Mitschnitt, kein Ethernet-PCAP.
+LabNet: synthetische SSID; 02:00:00:00:00:10: synthetische Labor-BSSID.
+
+SCHNELLSTART:
+1. Zuerst vorhandene eigene Datei mit -r offline lesen.
+2. Bekannte BSSID und SSID mit dem eigenen Laborbestand abgleichen.
+3. AP- und Clientzeilen auseinanderhalten.
+4. Für eine neue Aufnahme separat freigegebenen Monitoradapter identifizieren.
+5. Kanal und BSSID des eigenen AP ausdrücklich setzen.
+6. Kurz passiv aufnehmen, regulär beenden und Datei offline nachprüfen.
+7. Geänderten Adapterzustand anschließend über den Airmon-Ablauf zurücknehmen.
+
+BEISPIELE:
+# Eine vorhandene WLAN-Aufzeichnung offline ansehen.
+  $ airodump-ng -r lab/wlan.cap
+
+# Nur den eigenen Labor-AP aus der Datei anzeigen.
+  $ airodump-ng -r lab/wlan.cap --bssid 02:00:00:00:00:10
+
+# Einen eigenen Netznamen als Filter verwenden.
+  $ airodump-ng -r lab/wlan.cap --essid LabNet
+
+# WPS-Merkmale aus bereits enthaltenen Beacons anzeigen.
+  $ airodump-ng -r lab/wlan.cap --wps
+
+# Offline-Auswertung zusätzlich als CSV-Dateien schreiben.
+  $ airodump-ng -r lab/wlan.cap --output-format csv -w ausgabe/wlan
+
+FORTGESCHRITTEN:
+Passive Laboraufnahme:
+Voraussetzung ist ein tatsächlich vorhandener separater Monitoradapter wlan_labmon.
+Das zugehörige PHY muss von ctrl0 und aktiven Zugängen getrennt sein.
+Den Monitorbetrieb nur im vorher ausdrücklich vorbereiteten Labor verwenden.
+Keine aktive Deauthentifizierung, Injection oder Probe-Erzeugung ergänzen.
+
+# Auf dem eigenen AP-Kanal passiv aufnehmen und AP-Ausgabe eingrenzen.
+  $ sudo airodump-ng --channel 6 --bssid 02:00:00:00:00:10 \
+    --write ausgabe/labor --output-format pcap,csv wlan_labmon
+
+Mit Strg+C regulär beenden, bevor Dateien exportiert oder kopiert werden.
+Der Ausgabeprefix erhält automatisch zusätzliche Nummern und Endungen.
+Der BSSIDfilter begrenzt nicht zwingend jeden zufällig empfangenen fremden Funkrahmen.
+Aufnahmen können daher trotz Fokus Daten Dritter enthalten und bleiben privat.
+
+Offline-Gegenprobe:
+Die tatsächlich erzeugte .cap-Datei erneut mit -r lesen.
+Keine neue Livequelle starten, nur um einen vorhandenen Feldwert nachzusehen.
+CSV ist eine Zusammenfassung und enthält nicht alle ursprünglichen Frames.
+
+# Bekannte BSSID aus der bereits gespeicherten Labordatei erneut auswerten.
+  $ airodump-ng -r lab/wlan.cap --bssid 02:00:00:00:00:10 --wps
+
+Zeitverlauf:
+-T kann die zeitliche Ankunft einer Datei nachbilden.
+Das ist Wiedergabetempo, keine neue Funkaufnahme.
+Bei schneller Dateiauswertung können Beobachtungswerte anders wirken als live.
+
+# Eigenen Mitschnitt mit angenähertem Zeitverlauf lesen.
+  $ airodump-ng -r lab/wlan.cap -T
+
+Hersteller und versteckte Namen:
+--manufacturer nutzt lokale OUI-Daten und ist kein sicherer Gerätebeweis.
+Leerer oder verborgener ESSID-Wert darf nicht mit fehlenden Beacons verwechselt werden.
+
+AP- und Stationstabelle unterscheiden:
+Die AP-Tabelle beschreibt beobachtete Access Points anhand ihrer BSSID.
+Die Stationstabelle beschreibt beobachtete Clients und mögliche Zuordnungen.
+Eine Station kann als nicht zugeordnet erscheinen, ohne dass sie offline ist.
+Eine Zuordnung kann veraltet oder wegen unvollständiger Aufnahme unklar sein.
+Private beziehungsweise wechselnde MAC-Adressen erschweren langfristige Identifikation.
+Eine MAC-Adresse ist kein verlässlicher Personenbeweis.
+
+Wichtige AP-Felder:
+CH ist der beobachtete Kanal, ESSID der sichtbare Netzwerkname.
+Beacons sind regelmäßig gesendete Ankündigungen des Access Points.
+#Data zählt erfasste Datenframes, nicht die Zahl erfolgreicher Browserhandlungen.
+ENC, CIPHER und AUTH beschreiben beobachtete Sicherheitsmerkmale.
+Diese Werte mit der eigenen AP-Konfiguration abgleichen.
+Ein Beacon kann Sicherheit ankündigen, beweist aber keinen erfolgreichen Clientzugang.
+PWR ist treiberabhängiger Empfangswert und keine kalibrierte Entfernung.
+
+Kanalstrategie:
+Ein einzelner Adapter hört nicht gleichzeitig lückenlos auf allen Kanälen.
+Hopping verteilt Beobachtungszeit und kann kurze Austausche verpassen.
+Für einen eigenen bekannten AP ist dessen fester Laborkanal nachvollziehbarer.
+Breitere Kanäle, Frequenzband und Adapterfähigkeit beeinflussen den Empfang.
+Der Beispielkanal 6 ist keine pauschale Einstellung für jedes eigene Netz.
+Nur tatsächlich vorbereiteten Laboradapter benutzen; Steuer-PHY bleibt unangetastet.
+
+Zeit und Handshakehinweise:
+Eine Handshakeanzeige bedeutet einen erkannten Paketbezug in dieser Aufnahme.
+Sie beweist weder ein bekanntes Passwort noch eine ausnutzbare Schwachstelle.
+Die eigene normale Verbindung kann im Mitschnitt nur teilweise angekommen sein.
+Nicht mit aktiver Störung versuchen, eine fehlende Beobachtung zu erzwingen.
+Dateizeit, Beobachtungszeit und späterer Offline-Lesezeitpunkt getrennt halten.
+Eine historische Aufnahme sagt nichts über die heutige AP-Konfiguration aus.
+
+Wahl der Ausgabedatei:
+-w verwendet einen Präfix; Laufnummern verhindern häufig einfache Dateikollisionen.
+Die konkrete erzeugte Datei vor weiteren Offlineaufrufen im Ausgabeordner lesen.
+PCAP hält Frames, CSV eine tabellarische Zusammenfassung.
+CSV enthält AP- und Stationsbereiche mit unterschiedlicher Spaltenbedeutung.
+Nicht die gesamte Datei ohne Prüfung als eine einzige gleichförmige Tabelle importieren.
+Mitschnitte enthalten möglicherweise fremde zufällig empfangene Identifikatoren.
+Für Weitergabe kleine fachlich erklärte, redigierte Auszüge statt Rohdaten verwenden.
+
+OPTIONEN:
+-r DATEI          Pakete aus Datei lesen, keine Funkquelle öffnen.
+--bssid MAC       AP nach BSSID filtern.
+--essid NAME      AP nach genauem Netznamen filtern.
+--wps             Enthaltene WPS-Merkmale anzeigen.
+--manufacturer    Herstellerhinweis aus lokaler OUI-Liste ergänzen.
+--output-format   Ausgabeformate auswählen, beispielsweise csv.
+-w PRÄFIX         Dateien mit dem angegebenen Präfix schreiben.
+
+AUSGABEN LESEN:
+Illustrative eigene AP-Zeile:
+  BSSID 02:00:00:00:00:10 | CH 6 | ENC WPA2 | ESSID LabNet
+CH ist der beobachtete Kanal, ENC eine aus Rahmen abgeleitete Kennzeichnung.
+PWR ist ein Adaptermesswert und kein belastbarer Meterwert.
+Beacons zählt empfangene Ankündigungen im Aufnahmekontext.
+Client-/Stationszeilen stehen in einem anderen Tabellenbereich.
+Eine Handshakeanzeige allein ersetzt keine sorgfältige Paketprüfung.
+Die Beispielwerte sind synthetisch und keine tatsächliche Funkmessung.
+
+FEHLERDIAGNOSE:
+Datei kann nicht gelesen werden:
+Linktyp und vollständigen PCAP-Header prüfen.
+Ethernetmitschnitt ist keine 802.11-Monitoraufnahme.
+
+Keine eigenen AP-Zeilen:
+BSSID, Kanal, Abstand und tatsächlich vorhandene Beacons prüfen.
+Offline kann die Datei schlicht keine passenden Frames enthalten.
+
+Interface not found:
+Den realen erzeugten Monitornamen mit iw dev prüfen.
+Nicht blind ctrl0 oder irgendein wlan0 einsetzen.
+
+Kanal stimmt nicht:
+Gemeinsam genutztes PHY oder andere Verwaltung kann den Zustand verändern.
+Steuerfunk nicht mit umschalten; separaten Adapter verwenden.
+
+Ausgabedatei anders benannt:
+-w ist ein Präfix, keine exakte einzelne Dateiangabe.
+Nummer und Endung im Ausgabeordner prüfen.
+
+Verborgener Name erscheint leer:
+Das kann erwartetes SSID-Verbergen sein.
+Es beweist weder Funkstille noch fehlende Wiederverbindung.
+
+Station erscheint bei falschem AP:
+Zeitpunkt, tatsächlich erfasste Zuordnungsframes und mögliche Roamingvorgänge prüfen.
+Eine Momentansicht nicht als dauerhafte Clientbeziehung ausgeben.
+
+CSV-Import verschiebt Spalten:
+AP- und Stationsabschnitt sowie Leertrennzeile separat behandeln.
+Ein einziger Spaltensatz passt nicht zu beiden Tabellen.
+
+ARBEITSABLAUF:
+1. Eigene BSSID, Kanal und erlaubten Aufnahmebereich festlegen.
+2. Zuerst bestehende Datei verstehen.
+3. Nur separat vorbereitete eigene Funkquelle benutzen.
+4. Kurz passiv und kanalgebunden aufnehmen.
+5. Regulär stoppen und Originaldatei unverändert sichern.
+6. AP-/Stationstabellen und Paketinhalt offline prüfen.
+7. Zusammenfassung und ursprüngliche Frames getrennt aufbewahren.
+8. Adapterzustand zurücknehmen und Steuerzugang überprüfen.
+9. Aus den Beobachtungen keine fremde Identität oder automatische Freigabe ableiten.
+
+GRENZEN:
+Capturequalität, Radiotap-Daten und Paketauswahl begrenzen die Aussage.
+Verborgener Name bedeutet keine Funkstille. Herstellerzuordnung anhand einer
+MAC ist kein Identitätsbeweis. Keine schaltenden Adapterbefehle oder
+Handshakerzeugung aus dieser Offline-Auswertung ableiten.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ airodump-ng --help
+
+QUELLEN:
+https://www.aircrack-ng.org/doku.php?id=airodump-ng
+Geprüft: 2026-10-23

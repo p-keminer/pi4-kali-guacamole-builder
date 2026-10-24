@@ -1,4 +1,7 @@
 * text=auto
+/cheatsheets/de/*.txt text eol=lf
+/cheatsheets/manifest.json text eol=lf
+/deployment/components/pi4-desktop-help text eol=lf
 .gitattributes text eol=lf
 .gitignore text eol=lf
 *.md text eol=lf

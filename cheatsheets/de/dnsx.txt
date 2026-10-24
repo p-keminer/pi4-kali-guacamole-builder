@@ -1,0 +1,196 @@
+TOOL: dnsx – Eigene DNS-Namenslisten auflösen und Antworten auswerten
+KATEGORIE: Netzwerk
+ZWECK:
+  Eine überschaubare Liste eigener Labornamen mit festgelegtem Resolver prüfen
+  und Namen, Datensatztypen, Antworten und Fehlercodes nachvollziehbar erfassen.
+
+VORAUSSETZUNGEN:
+  ProjectDiscovery dnsx und ein eigener erreichbarer DNS-Resolver.
+  Kein sudo nötig. DNS-Zone und alle Eingaben müssen im eigenen Prüfbereich liegen.
+  Das Werkzeug ist nicht mit dem gleichnamigen DNS-Dienst anderer Projekte
+  gleichzusetzen; lokale Hilfe vor der ersten Verwendung lesen.
+
+GRUNDLAGEN:
+  -l liest bereits vollständige Namen aus einer Datei oder aus stdin.
+  -d plus -w erzeugt dagegen Kandidaten aus Domain und Namensbestandteilen.
+  Diese beiden Eingabemodi nicht miteinander verwechseln.
+  Ohne Typflag wird A abgefragt. AAAA, MX, NS, TXT und weitere Typen müssen
+  ausdrücklich gewählt werden, wenn genau diese Frage beantwortet werden soll.
+  Ohne -r verwendet dnsx öffentliche Standardresolver. Für die private
+  Laborzone deshalb IMMER den eigenen Resolver angeben.
+  -duc deaktiviert den automatischen Updatecheck. Es aktualisiert das Programm
+  nicht und verändert keine DNS-Antworten.
+  -t ist Parallelität, -rl eine Anfragenrate. Beide begrenzen unterschiedliche
+  Dinge: Hier ein Worker und höchstens eine DNS-Anfrage pro Sekunde.
+  -retry ist die Anzahl der Versuche, nicht bloß zusätzliche Wiederholungen.
+  Die Ergebnisanzeige kann Namen ohne passenden Treffer auslassen. Eine kurze
+  Trefferliste ist deshalb kein vollständiges Erfolgs-/Fehlerjournal.
+  Eine DNS-Antwort belegt Namensdaten, keine aktive Webseite oder offenen Port.
+
+PLATZHALTER:
+  192.0.2.10 ist der eigene DNS-Resolver für die eigene Zone lab.example.test.
+  www.lab.example.test und mail.lab.example.test sind bekannte eigene Namen.
+  lab-dns-names.txt enthält genau diese FQDNs, keine URLs.
+  lab-dns-a.jsonl ist ein neuer Ergebnisbericht mit einer JSON-Struktur pro Zeile.
+  lab-dns-ips.txt ist eine abgeleitete Adressliste; der Namensbezug geht dabei verloren.
+
+SCHNELLSTART:
+  # Eine kleine explizite Liste bereits vollständiger eigener Namen anlegen.
+  $ printf '%s\n' 'www.lab.example.test' 'mail.lab.example.test' \
+      > lab-dns-names.txt
+  # IPv4-Antworten mit Namen am eigenen Resolver langsam ausgeben.
+  $ dnsx -duc -l lab-dns-names.txt -r 192.0.2.10 \
+      -t 1 -rl 1 -retry 1 -a -resp
+  -resp erhält den Namen neben der Antwort. Ohne -resp bleibt eine positive
+  Namensliste leicht mit einer vollständigen Antwortliste verwechselbar.
+
+BEISPIELE:
+  1. IPv6 gesondert prüfen
+  # Nur AAAA-Antworten derselben eigenen Namen abfragen.
+  $ dnsx -duc -l lab-dns-names.txt -r 192.0.2.10 \
+      -t 1 -rl 1 -retry 1 -aaaa -resp
+  Keine AAAA-Ausgabe bedeutet nicht automatisch "Name fehlt": Der A-Typ kann
+  existieren, während AAAA fehlt. Einen Zweifelsfall mit dig vollständig lesen.
+
+  2. Aliasbeziehungen sichtbar machen
+  # CNAME-Datensätze statt Adressen abfragen.
+  $ dnsx -duc -l lab-dns-names.txt -r 192.0.2.10 \
+      -t 1 -rl 1 -retry 1 -cname -resp
+  Ein CNAME-Ziel kann außerhalb der Zone liegen. Ein solcher DNS-Verweis
+  erweitert den Prüfauftrag für nachfolgende aktive Dienste nicht.
+
+  3. MX für die Zone selbst abfragen
+  # Den Zonen-Apex ausdrücklich als einzelne stdin-Eingabe verwenden.
+  $ printf '%s\n' 'lab.example.test' | dnsx -duc -r 192.0.2.10 \
+      -t 1 -rl 1 -retry 1 -mx -resp
+  MX-Daten beziehen sich hier auf die Zone; mail.lab.example.test als Eingabe
+  wäre eine andere Frage, auch wenn es als MX-Ziel vorkommt.
+
+  4. JSONL für spätere Verarbeitung sichern
+  # Namen und IPv4-Befunde strukturiert in eine neue Datei schreiben.
+  $ dnsx -duc -l lab-dns-names.txt -r 192.0.2.10 \
+      -t 1 -rl 1 -retry 1 -a -j -o lab-dns-a.jsonl
+  JSONL ist nicht ein einziges JSON-Array. Jede nichtleere Zeile enthält ein
+  eigenes Objekt. Feldnamen mit der tatsächlichen Version prüfen.
+
+  5. Nur Adressen für einen getrennten Auswerteschritt gewinnen
+  # Bewusst den Namensbezug aus der einfachen Textausgabe entfernen.
+  $ dnsx -duc -l lab-dns-names.txt -r 192.0.2.10 \
+      -t 1 -rl 1 -retry 1 -a -resp-only -silent > lab-dns-ips.txt
+  Mehrere Namen können dieselbe Adresse liefern und ein Name mehrere Adressen.
+  Eine Adressliste ist keine Liste verschiedener Server und keine Scanfreigabe.
+
+  6. Gewünschte DNS-Statuscodes untersuchen
+  # NOERROR, SERVFAIL und REFUSED ausdrücklich als Ergebnisfilter auswählen.
+  $ dnsx -duc -l lab-dns-names.txt -r 192.0.2.10 \
+      -t 1 -rl 1 -retry 1 -rcode noerror,servfail,refused
+  Ein Filter zeigt nur die gewählten Codes; andere Fälle wie NXDOMAIN sowie
+  reine Transporttimeouts bleiben davon verschieden.
+
+FORTGESCHRITTEN:
+  UDP und TCP mit gleichem eigenen Resolver vergleichen
+  # Den eigenen Resolver über TCP statt über den Standard-UDP-Weg ansprechen.
+  $ dnsx -duc -l lab-dns-names.txt -r tcp:192.0.2.10 \
+      -t 1 -rl 1 -retry 1 -a -resp
+  Transportpräfixe gehören zur Resolverangabe, nicht zu den Namenseingaben.
+  TCP- und UDP-Unterschiede können auf Firewall oder Antwortgrößen hinweisen.
+
+  Einen einzelnen eigenen Reverse-Namen prüfen
+  # Nur die eigene Adresse per PTR prüfen, ohne einen Bereich zu expandieren.
+  $ printf '%s\n' '192.0.2.10' | dnsx -duc -r 192.0.2.10 \
+      -t 1 -rl 1 -retry 1 -ptr -resp
+  PTR wird aus der Reverse-Zone beantwortet. Ein PTR-Name muss nicht dieselbe
+  Vorwärtsadresse haben; beides getrennt kontrollieren.
+
+  Eingaben bereinigen, ohne den Umfang zu erweitern
+  # Doppelte vollständige Namen lokal entfernen.
+  $ sort -u lab-dns-names.txt > lab-dns-unique.txt
+  # Die bereinigte Liste vor einem weiteren Lauf vollständig lesen.
+  $ cat lab-dns-unique.txt
+  Kein HTTP-Pfad, Portsuffix oder Leerzeichen gehört in eine normale FQDN-Liste.
+
+  Wildcard-Fälle
+  Viele Treffer auf dieselbe IP können eine Wildcard oder legitimes Shared
+  Hosting sein. -wd wählt einen besonderen Wildcard-Filtermodus; dabei sind
+  Datensatztypflags nicht kombinierbar und andere Flags können anders wirken.
+  Für den Einstieg zuerst mit dig einen ausdrücklich nicht angelegten eigenen
+  Namen gegen denselben Resolver prüfen. Einen Filter nicht als Beweis für
+  das Fehlen aller gleich adressierten legitimen Namen ausgeben.
+  -stream deaktiviert unter anderem Wildcard-/Resume-Funktionen; nicht
+  unbemerkt mit dem gewöhnlichen Listenlauf gleichsetzen.
+
+OPTIONEN:
+  -l DATEI         Vollständige Namen zeilenweise; ohne -l ist stdin möglich.
+  -r RESOLVER      Eigener Resolver oder Resolverliste, auch tcp:IP bzw. udp:IP.
+  -a / -aaaa       IPv4- bzw. IPv6-Adressdatensätze.
+  -cname/-mx/-ns/-txt/-srv/-soa  Den gewünschten Datensatztyp ausdrücklich wählen.
+  -resp            Namen zusammen mit DNS-Antworten anzeigen.
+  -resp-only       Nur Antworten; Namenszuordnung geht in der Textausgabe verloren.
+  -rcode CODES     Auf genannte DNS-Statuscodes filtern.
+  -t N             Zahl paralleler Worker, Standard deutlich höher als hier.
+  -rl N            Maximale DNS-Anfragen pro Sekunde.
+  -retry N         Gesamtzahl der DNS-Versuche, mindestens 1.
+  -j / -o DATEI    JSONL-Ausgabe bzw. Ausgabedatei.
+  -silent          Nur Resultate, weniger Konsolenrahmen.
+  -debug           Rohe DNS-Antworten zur gezielten Diagnose.
+  -duc             Automatischen Updatecheck unterdrücken.
+  -up              Programmupdate; nicht Teil eines reproduzierbaren Prüflaufs.
+  -asn/-cdn        Zusätzliche Einordnung, für diese DNS-Fragen nicht erforderlich.
+  -d/-w            Kandidatenmodus; nicht mit dem -l-Auflösungsmodus mischen.
+
+AUSGABEN LESEN:
+  Illustrativ, keine tatsächlich ausgeführten DNS-Abfragen:
+    www.lab.example.test [192.0.2.10]
+    mail.lab.example.test [NOERROR]
+  Die erste Zeile zeigt eine Antwortadresse, die zweite einen gewählten Codefilter.
+  NOERROR allein bedeutet nicht, dass der gewünschte Datensatztyp vorhanden ist.
+  Ein Name kann existieren, aber nur andere Typen besitzen.
+  SERVFAIL ist ein Verarbeitungsfehler, REFUSED eine Verweigerung.
+  Fehlende Zeile kann aus Ergebnisfilter, fehlendem Typ oder Transportfehler
+  stammen. Für die genaue Unterscheidung eine vollständige Einzelantwort lesen.
+  Bei JSONL zuerst ein tatsächliches Objekt betrachten, bevor Felder automatisiert
+  ausgelesen werden; das Schema nicht aus dem Textformat erraten.
+
+FEHLERDIAGNOSE:
+  Private Namen werden extern oder gar nicht aufgelöst:
+    -r prüfen. Die Standardresolver des Werkzeugs kennen die private Zone nicht.
+  Automatischer Versionskontakt unerwünscht:
+    -duc in der aufgerufenen Befehlszeile prüfen; kein -up verwenden.
+    Das unterdrückt den Updatecheck, nicht die ausdrücklich gewünschte DNS-Anfrage.
+  A vorhanden, AAAA leer:
+    Das ist möglicherweise korrektes NODATA. Mit dig AAAA und Status/Authority
+    prüfen, statt "Host ausgefallen" zu melden.
+  JSON-Datei lässt sich nicht als Array einlesen:
+    JSONL zeilenweise verarbeiten; jede Zeile ist ein eigenes Objekt.
+  Timeout bei höherer Last:
+    Zunächst einen Namen mit -t 1 -rl 1 -retry 1 gegenprüfen, Resolverpfad lesen.
+    Nicht durch zusätzliche Worker oder öffentliche Ersatzresolver verdecken.
+  Alle Namen zeigen dieselbe IP:
+    Wildcard, CNAME und gemeinsame Adresse prüfen; keine automatische Aussage
+    über die Zahl tatsächlich verschiedener Geräte ableiten.
+
+ARBEITSABLAUF:
+  1. Eigene Zone und genau einen eigenen Resolver festlegen.
+  2. Zwei vollständige Namen in eine neue Datei schreiben und alle Zeilen lesen.
+  3. A mit -resp, einem Worker, einer Anfrage pro Sekunde und -duc abfragen.
+  4. AAAA bzw. den fachlich benötigten Typ separat erfassen.
+  5. Negative/unklare Fälle mit vollständiger Einzelantwort desselben Resolvers prüfen.
+  6. JSONL als Hauptbefund speichern; abgeleitete IP-Listen getrennt kennzeichnen.
+  7. Version, Resolver, Typ, Zeit, Rate und mögliche Filter/Fehler dokumentieren.
+
+GRENZEN:
+  Kein vollständiges DNS-Inventar und kein Nachweis einer erreichbaren Anwendung.
+  Split-DNS, Cache, Wildcards und CNAME-Verweise beeinflussen die sichtbaren Daten.
+  Keine API-/Cloud-, Update- oder Uploadschritte sind für diese Beispiele nötig.
+  Die installierte Version und ihre tatsächlichen JSON-Felder separat feststellen.
+
+HILFE:
+  # Lokale Optionen ohne automatischen Updatecheck lesen.
+  $ dnsx -duc -h
+  # Die vorhandene Programmversion ohne Updatecheck anzeigen.
+  $ dnsx -duc -version
+
+QUELLEN:
+  https://docs.projectdiscovery.io/opensource/dnsx/usage
+  https://docs.projectdiscovery.io/opensource/dnsx/running
+Geprüft: 2026-10-23

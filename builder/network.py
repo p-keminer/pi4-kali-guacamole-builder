@@ -1,5 +1,6 @@
 """Render standard Linux configuration. No custom runtime network daemon."""
 from hashlib import pbkdf2_hmac
+import os
 from pathlib import Path
 from .config import Configuration
 
@@ -8,6 +9,20 @@ CONTROL_IP = "10.78.0.1"
 CONTROL_HOST = "pi4"
 COUNTRY = "DE"
 CHANNEL = 6
+
+
+def prepare_ssh_alias(root: Path) -> None:
+    """Replace only the distro alias before separately masking both names."""
+    alias = root / "etc/systemd/system/sshd.service"
+    if alias.is_symlink():
+        target = os.readlink(alias)
+        if target == "/dev/null":
+            return
+        if target not in {"/usr/lib/systemd/system/ssh.service", "/lib/systemd/system/ssh.service", "ssh.service"}:
+            raise RuntimeError("Unbekannter SSH-Dienstalias; keine Änderung.")
+        alias.unlink()
+    elif alias.exists():
+        raise RuntimeError("Eigener sshd.service gefunden; keine Änderung.")
 
 
 def prepare_base(root: Path) -> None:
@@ -23,6 +38,33 @@ def prepare_base(root: Path) -> None:
     # ifupdown's auto and hotplug jobs otherwise contend for the same lock
     # without a cable. Removing only auto leaves hotplug and NM exclusion active.
     profile.unlink()
+
+
+def prepare_unused_sslh_generator(root: Path) -> bool:
+    """Keep the unused stock port multiplexer out of our separate SSH/TLS layout."""
+    vendor = root / "usr/lib/systemd/system-generators/systemd-sslh-generator"
+    if not vendor.exists():
+        return False
+    if vendor.is_symlink() or not vendor.is_file():
+        raise RuntimeError("Unerwarteter sslh-Generator; keine Änderung.")
+    configuration = root / "etc/sslh"
+    legacy = root / "etc/sslh.cfg"
+    if legacy.exists() or legacy.is_symlink() or configuration.is_symlink() or (
+            configuration.exists() and (not configuration.is_dir() or any(configuration.iterdir()))):
+        raise RuntimeError("Vorhandene sslh-Konfiguration; Portbelegung vor Imageänderung prüfen.")
+    directory = root / "etc/systemd/system-generators"
+    if directory.is_symlink() or (directory.exists() and not directory.is_dir()):
+        raise RuntimeError("Unerwartetes Generatorverzeichnis; keine Änderung.")
+    target = directory / "systemd-sslh-generator"
+    if target.is_symlink():
+        if os.readlink(target) == "/dev/null":
+            return False
+        raise RuntimeError("Eigener sslh-Generatoroverride; keine Änderung.")
+    if target.exists():
+        raise RuntimeError("Eigener sslh-Generatoroverride; keine Änderung.")
+    directory.mkdir(mode=0o755, parents=True, exist_ok=True)
+    target.symlink_to("/dev/null")
+    return True
 
 
 def render(config: Configuration) -> dict[str, tuple[int, str]]:

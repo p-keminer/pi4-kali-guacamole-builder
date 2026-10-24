@@ -1,0 +1,241 @@
+TOOL: radare2 – Binärdateien statisch untersuchen
+KATEGORIE: Reverse Engineering
+
+ZWECK:
+Binärdateien interaktiv untersuchen: Dateiformat, Strings, Funktionen,
+Disassemblierung und Querverweise. Dieses Blatt beginnt statisch mit
+einem eigenen kleinen Programm und trennt Analyse von Debugausführung.
+
+VORAUSSETZUNGEN:
+radare2, für das eigene Lehrprogramm ein C-Compiler.
+Nur eigene Laborkopien verwenden. Analyse startet die Datei normalerweise
+nicht; -d würde dagegen Debugausführung/Attach aktivieren.
+# Eigenes Labor anlegen
+  $ mkdir -p ~/lab/radare2
+# Labor öffnen
+  $ cd ~/lab/radare2
+# Eigenen harmlosen C-Quelltext erzeugen
+  $ printf '#include <stdio.h>\nint doppelt(int x){return x*2;}\nint main(void){printf("Laborwert: %%d\\n",doppelt(7));return 0;}\n' > demo.c
+# Nur das eigene Lehrprogramm mit Symbolen kompilieren
+  $ cc -g -O0 -o demo demo.c
+# Hash des zu untersuchenden eigenen Programms notieren
+  $ sha256sum demo
+Unbekannte Dateien nicht zur Bequemlichkeit ausführen oder im Debugger starten.
+
+GRUNDLAGEN:
+Eine Binärdatei enthält Header, Code und Daten.
+Eine Datei-Offsetposition zählt Bytes in der Datei.
+Eine virtuelle Adresse bezeichnet die vom Loader gedachte Speicherposition.
+PIE/ASLR können die tatsächliche Laufzeitbasis zusätzlich verschieben.
+
+radare2 hat eine eigene Kommandozeile, keine normale Shell.
+Ein Shellstart mit r2 öffnet den Analysezustand.
+Befehle im r2-Prompt sind unten als r2> gekennzeichnet, nicht mit $.
+? öffnet die Haupthilfe; ein Fragezeichen hinter einer Befehlsfamilie
+zeigt deren Unterbefehle, etwa i? und af?.
+
+i: Dateiinformation.
+s: aktuelle Analyseposition setzen (seek).
+p: Daten anzeigen/formatieren.
+a: Analyse, etwa Funktionen und Referenzen.
+f: benannte Adressmarken (Flags).
+q: Sitzung verlassen.
+
+Analyse erzeugt Hypothesen über Codegrenzen und Funktionen.
+Mehr Analyse ist nicht automatisch bessere Wahrheit.
+Ein als Code interpretierter Datenbereich kann plausible, aber falsche
+Assemblerbefehle ergeben.
+
+PLATZHALTER:
+demo: selbst kompiliertes Lehrprogramm.
+sym.main / sym.doppelt: erkannte Symbolnamen; zuerst mit afl/is prüfen.
+ADRESSE: konkrete virtuelle Adresse aus dieser Datei, nicht aus einem Beispiel.
+r2>: Befehle nur im radare2-Prompt eingeben.
+JSON-Ausgabe: für Skripte geeigneter als farbige menschenlesbare Ansicht.
+
+SCHNELLSTART:
+# Eigene Datei ohne Benutzerstartskripte statisch öffnen
+  $ r2 -N -e scr.color=0 demo
+Im r2-Prompt:
+r2> iI
+  Grundformat, Architektur und Bitbreite lesen.
+r2> is
+  Bekannte Symbole anzeigen.
+r2> aaa
+  Standardanalyse bekannter Code-/Referenzbeziehungen durchführen.
+r2> afl
+  Erkannte Funktionen auflisten.
+r2> s sym.main
+  Zu main wechseln, wenn der Name in der eigenen Symbolausgabe existiert.
+r2> pdf
+  Aktuelle Funktion disassemblieren.
+r2> q
+  Zur Shell zurückkehren.
+
+BEISPIELE:
+1. Informationen als abgeschlossenen Shellaufruf gewinnen.
+-q plus -c führt Befehle aus und beendet danach die Sitzung.
+# Allgemeine Metadaten des eigenen Programms als JSON speichern
+  $ r2 -N -q -c 'ij' demo > info.json
+
+2. Importierte Bibliotheksfunktionen lesen.
+# Importe und Strings statisch ausgeben
+  $ r2 -N -q -c 'ii;iz' demo
+printf als Import sagt, dass ein solcher externer Name referenziert wird.
+Es beweist nicht, dass jeder Lauf diesen Aufruf erreicht.
+
+3. Analyse und Funktionsliste getrennt von der GUI lesen.
+# Erkannte Funktionen als JSON ausgeben
+  $ r2 -N -q -c 'aaa;aflj' demo > funktionen.json
+
+4. Eigene Funktion gezielt verfolgen.
+# Nur den bekannten eigenen Funktionskörper disassemblieren
+  $ r2 -N -q -c 'aaa;pdf @ sym.doppelt' demo
+
+5. Einen begrenzten Hexausschnitt lesen.
+# 32 Bytes ab dem erkannten Programmeinstieg anzeigen
+  $ r2 -N -q -c 'px 32 @ entry0' demo
+entry0 ist ein erkannter Startpunkt, nicht zwangsläufig main.
+iI/ie und die Sektionen liefern den Adresskontext.
+
+6. Strings und ihre Verwendungen verbinden.
+Im r2-Prompt:
+r2> iz
+  Adresse der eigenen Zeichenkette Laborwert suchen.
+r2> axt @ ADRESSE
+  Querverweise auf die konkret gefundene Stringadresse lesen.
+r2> s sym.main
+  Im eigenen Aufrufer prüfen, ob eine Referenz plausibel ist.
+r2> pdf
+  Aufrufumgebung und Argumentvorbereitung lesen.
+
+FORTGESCHRITTEN:
+Funktionen bestehen aus Basisblöcken und Kontrollflusskanten.
+Ein bedingter Sprung verzweigt, ein call ruft eine Funktion auf,
+ein ret kehrt auf vielen Architekturen zurück.
+ARM64 und x86 haben andere Register und Aufrufkonventionen.
+
+Im r2-Prompt:
+r2> s sym.main
+r2> agf
+  Textuelle Graphansicht der aktuellen Funktion ansehen.
+r2> VV
+  Visuelle Panel-/Graphansicht betreten, Verfügbarkeit per Hilfe prüfen.
+r2> q
+  Visuelle Ansicht verlassen; ein weiteres q beendet gegebenenfalls die Sitzung.
+
+Einen Arbeitsnamen und Kommentar auf der eigenen Analyse vergeben:
+r2> s sym.doppelt
+r2> afn labor_doppelt
+r2> CC liefert den doppelten Eingabewert
+r2> pdf
+Diese Metadaten betreffen den Analysezustand, nicht automatisch die Datei.
+Symbolnamen unterscheiden sich nach Compiler, Plattform und Stripstatus.
+
+Befehlsfamilien besitzen häufig eine j-Variante für JSON, etwa aflj/axtj.
+Struktur und Version vor eigener Automatisierung prüfen.
+# Referenzen zur eigenen Funktion strukturiert lesen
+  $ r2 -N -q -c 'aaa;axtj @ sym.doppelt' demo > referenzen.json
+
+Bei rohen Firmwaredaten fehlen Header. Architektur, Bits, Endianness
+und Basisadresse müssen aus belastbaren Angaben stammen.
+-a/-b/-m/-B nicht willkürlich raten und den ersten plausiblen Text übernehmen.
+Eine negative Stringsuche kann UTF-16, komprimierte oder erzeugte Strings übersehen.
+
+Schreibmodus -w sowie wx/wa verändern Bytes; Debugmodus -d startet/attachiert.
+Sie sind getrennte Arbeitsweisen und für diese statische Übung nicht nötig.
+Emulation kann Nebenwirkungen innerhalb des Analysemodells und Ressourcenbedarf
+haben; sie ist kein Beweis tatsächlicher Systemausführung.
+
+Projekte und Skripte können ausführbare Konfiguration enthalten.
+Nur eigene vertrauenswürdige Analyseprojekte laden.
+-N unterbindet Benutzerstartskripte, ersetzt aber keine Betriebssystemisolation.
+
+OPTIONEN:
+-N                 Benutzerkonfiguration und Startskripte nicht laden.
+-NN                Auch Skript-/Pluginladen weiter einschränken; lokal prüfen.
+-q                 Ruhiger Modus und nach -c/-i beenden.
+-c 'BEFEHLE'       r2-Befehle ausführen; Semikolon trennt r2-Befehle.
+-e KEY=VALUE       Analyse-/Darstellungskonfiguration setzen.
+-A                 Direkt aaa-Analyse durchführen.
+-a ARCH / -b BITS  Architektur / Bitbreite ausdrücklich setzen.
+-B BASIS           Basisadresse geeigneter Binärformate überschreiben.
+-s ADRESSE         Anfangsposition wählen.
+-w                 Schreibmodus aktivieren, nicht bloß ausführlicher lesen.
+-d                 Debugger aktivieren, kann die Datei ausführen.
+-i DATEI           r2-Skript ausführen, daher nur eigene vertrauenswürdige Quelle.
+
+Häufige interne Befehle:
+iI / iS / ii / is / iz: Format / Sektionen / Importe / Symbole / Strings.
+aaa / afl / pdf: Analyse / Funktionsliste / Funktion anzeigen.
+s / px / pd N: Position / Hexansicht / N Instruktionen.
+axt / axf: Referenzen zum / vom Ziel.
+CC / afn: Kommentar / Funktionsname im Analysezustand.
+
+AUSGABEN LESEN:
+Eine Funktion kann als sym.doppelt bei Adresse 0x... erscheinen.
+Adresse, Größe, Name und Anzahl der Basisblöcke sind Analyseergebnisse.
+Ein str.*-Flag markiert häufig eine erkannte Zeichenkette.
+sym.imp.printf ist ein Import-/Trampolinbezug, nicht der Quelltext von libc.
+
+pdf zeigt Instruktionsadressen und gegebenenfalls Bytes/Kommentare.
+Ein call zu doppelt verbindet die statische Referenz mit der Lehrfunktion.
+Ein Sprungziel außerhalb einer vermeintlichen Funktion kann auf falsche Grenzen
+oder Tailcalls hindeuten.
+Eine genaue Interpretation benötigt die passende Architektur und ABI.
+
+Leere afl-Ausgabe kann fehlende Analyse bedeuten.
+Viele Funktionen nach aggressiver Analyse sind kein Qualitätsbeweis.
+JSON liefert strukturierte Daten, aber keine verifizierte Semantik.
+
+FEHLERDIAGNOSE:
+"Cannot find function":
+aaa ausführen und afl lesen; Name kann main statt sym.main heißen
+oder nach Strip ganz fehlen. Mit der tatsächlichen Adresse arbeiten.
+
+Unlesbare Instruktionen:
+Format, Architektur, Bitbreite, Endianness und Basis prüfen.
+Keinen x86-Syntaxschalter auf ARM64 übertragen.
+
+String da, aber kein Querverweis:
+Referenzen können indirekt berechnet oder Analysegrenzen falsch sein.
+Den aufrufenden Code unabhängig prüfen.
+
+Sehr langer Analyselauf:
+Große/gepackte Datei, zu breite Analyse oder Ressourcenbedarf.
+Zunächst nur Header/Sektionen/Strings und begrenzte Funktionen lesen.
+
+Ergebnis nach Neustart weg:
+Kommentare/Renames waren nur im Arbeitsspeicher; ein eigenes Projekt
+oder ein transparentes eigenes Befehlsskript geplant speichern.
+Unbekannte Projekte nicht wegen vermeintlicher "nur Metadaten" blind laden.
+
+ARBEITSABLAUF:
+1. Eigene Quelle erzeugen, mit -g -O0 kompilieren und Hash notieren.
+2. Statisch ohne -d/-w öffnen, Format und Architektur lesen.
+3. Strings, Importe und Symbole sichten.
+4. Standardanalyse starten und Funktionsgrenzen plausibilisieren.
+5. main zu doppelt verfolgen, Argument und Ergebnis im Code nachvollziehen.
+6. Stringreferenz zurück zur Ausgabe verfolgen.
+7. Eigene Kommentare/Namen mit Originalsymbolen dokumentieren.
+8. Hash nach statischer Untersuchung mit vorherigem Wert vergleichen.
+9. Mit q beenden; es läuft kein Zielprozess, der beendet werden müsste.
+
+# Eigenen Dateihash abschließend erneut lesen
+  $ sha256sum demo
+
+GRENZEN:
+Disassemblierung/Decompilation sind Rekonstruktionen, keine Originalquelle.
+Plugins und Parser können bei untrusted Inputs selbst Fehler besitzen.
+Das eigene Lehrprogramm und alle Beispiele wurden hier nur dokumentiert,
+nicht kompiliert oder ausgeführt.
+
+HILFE:
+# Lokale Startoptionen anzeigen
+  $ r2 -h
+Im Prompt: ?, i?, a?, af?, p?, s? für kontextbezogene Hilfe.
+Das offizielle Buch erklärt weiterführende Graph-/Analysearbeitsweisen.
+
+QUELLEN:
+https://book.rada.re/first_steps/commandline_flags.html
+Geprüft: 2026-10-23

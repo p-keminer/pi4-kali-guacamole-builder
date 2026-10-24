@@ -1,0 +1,161 @@
+TOOL: bettercap – Eigene Pakete mit net.sniff ansehen
+KATEGORIE: Netzwerk
+
+ZWECK:
+Einzelne Module in einer interaktiven Konsole steuern. Hier wird der Sniffer
+an eigenen Aufnahmen bzw. ausschließlich am lokalen Laborserver verwendet.
+
+VORAUSSETZUNGEN:
+Bettercap, eigene PCAP-Datei oder eigener HTTP-Laborserver auf Loopback-Port 8080.
+Die Sitzung bleibt offen; nach der Beobachtung net.sniff off und quit eingeben.
+
+GRUNDLAGEN:
+Bettercap besitzt eine eigene Konsole mit unabhängig schaltbaren Modulen.
+Ein Modul kann nur beobachten oder aktiv Verkehr verändern.
+Der Name des Frameworks sagt daher wenig über die Nebenwirkungen eines Befehls.
+Hier werden eigener Loopbackverkehr und vorhandene eigene PCAPs als Übung verwendet.
+
+-iface bestimmt die Sitzungsschnittstelle.
+net.sniff.source kann stattdessen eine gespeicherte Paketquelle für den Sniffer wählen.
+Ein Paketfilter entscheidet, welche Pakete untersucht werden.
+Er ist kein Ersatz für die korrekte Quellenauswahl.
+net.sniff.local nimmt eigenen Hostverkehr in die Sicht auf.
+
+-eval erhält Bettercap-Kommandos mit Semikolontrennern.
+Die einfachen Anführungszeichen schützen den Text vor der äußeren Shell.
+Befehle innerhalb des Texts gehören zur Bettercap-Konsole.
+Ein Start mit net.sniff on bleibt offen, bis bewusst gestoppt und beendet wird.
+Dateiquellen können schneller fertig gelesen sein als die erste Statusabfrage.
+Ein leerer späterer Zähler ist deshalb im Zeitkontext zu beurteilen.
+
+PLATZHALTER:
+lab/http.pcap ist eine eigene Aufnahme. lo ist die Linux-Loopback-Schnittstelle.
+Die Texte in -eval sind Bettercap-Kommandos, keine einzelnen Shellbefehle.
+
+SCHNELLSTART:
+1. Eine eigene PCAP-Datei mit bekanntem HTTP-Laborrequest auswählen.
+2. Nur Loopback als Sitzungsinterface festlegen.
+3. Dateiquelle und passenden BPF-Filter vor net.sniff on setzen.
+4. Beobachtung gegen den erwarteten Request vergleichen.
+5. net.sniff stats in derselben Konsole lesen.
+6. net.sniff off und quit ausdrücklich eingeben.
+7. Erst danach eigenen Live-Loopbackverkehr als separaten Versuch beobachten.
+
+BEISPIELE:
+  # Eigene PCAP statt einer physischen Netzschnittstelle auswerten
+  $ sudo bettercap -iface lo -eval 'set net.sniff.source lab/http.pcap; set net.sniff.local true; net.sniff on'
+  # In derselben eigenen PCAP nur HTTP-Laborverkehr berücksichtigen
+  $ sudo bettercap -iface lo -eval 'set net.sniff.source lab/http.pcap; set net.sniff.filter tcp port 8080; set net.sniff.local true; net.sniff on'
+  # Nur eigenen laufenden Loopback-HTTP-Verkehr beobachten
+  $ sudo bettercap -iface lo -eval 'set net.sniff.filter tcp port 8080; set net.sniff.local true; net.sniff on'
+  # Startoptionen ohne Sitzung lesen
+  $ bettercap -h
+
+FORTGESCHRITTEN:
+BPF verstehen:
+tcp port 8080 begrenzt auf TCP-Pakete mit entsprechendem Quell-/Zielport.
+Das ist nicht dasselbe wie ein Filter nur auf vollständige HTTP-Anfragen.
+Ein TLS-Flow auf diesem Port bleibt verschlüsselt.
+Loopback kann abhängig von Captureweg dieselbe Kommunikation mehrfach darstellen.
+
+Expliziter Startzustand:
+-autostart '' verhindert automatisch gewählte Startmodule.
+Vor Aktivierung active lesen und unerwartete Module nicht ignorieren.
+
+# Eigene Paketdatei mit ausdrücklich leerem Autostart öffnen.
+  $ sudo bettercap -iface lo -autostart '' -eval \
+    'set net.sniff.source lab/http.pcap; set net.sniff.local true; net.sniff on'
+
+Nach dem Lesen im Prompt net.sniff stats und danach net.sniff off eingeben.
+Nicht sofort quit an denselben Startaufruf hängen, wenn erst die Beobachtung nötig ist.
+Ein zu frühes Beenden kann die Dateiverarbeitung abschneiden.
+
+Eigener Livefall:
+Die HTTP-Laborapp darf bereits auf Loopback-Port 8080 laufen.
+In einem zweiten eigenen Terminal oder Browser genau eine harmlose Seite abrufen.
+Kein ARP-/DNS-Spoofing, keine Umleitung anderer Clients ist dafür erforderlich.
+
+# Nur eigenen Loopback-TCP-Verkehr des Laborports beobachten.
+  $ sudo bettercap -iface lo -autostart '' -eval \
+    'set net.sniff.filter tcp port 8080; set net.sniff.local true; net.sniff on'
+
+Konsolenfolge für Abschluss:
+  active
+  net.sniff stats
+  net.sniff off
+  quit
+
+Eine Caplet-Datei enthält ausführbare Konsolenaktionen.
+Für diese Übung ist keine unbekannte Caplet und kein Session-Script nötig.
+Gefundene HTTP-Nutzdaten privat behandeln; Filter schützt nicht vor Inhaltsgeheimnissen.
+
+OPTIONEN:
+  -iface IF: Schnittstelle der Sitzung ausdrücklich wählen.
+  -eval TEXT: Semikolon-getrennte Bettercap-Kommandos zu Beginn ausführen.
+  net.sniff.source: PCAP-Datei als Quelle statt Live-Schnittstelle.
+  net.sniff.filter: BPF-Filter festlegen.
+  net.sniff.local: auch Pakete dieses Rechners berücksichtigen.
+  net.sniff on / off: Sniffer starten bzw. stoppen.
+  net.sniff stats: aktuellen Zustand und Zähler in der Konsole lesen.
+  quit: Bettercap-Sitzung beenden.
+
+AUSGABEN LESEN:
+Illustrative eigene Beobachtung:
+  eigener HTTP-Request an 127.0.0.1:8080
+Eine Paketmeldung ist ein beobachteter Datenanteil, kein vollständiger Appablauf.
+net.sniff stats beschreibt den Modul-/Zählerzustand der laufenden Sitzung.
+active zeigt, welche Module tatsächlich aktiv sind.
+Eine Dateiquelle kann beim Ablesen bereits abgearbeitet sein.
+Verschlüsselte Nutzdaten werden durch einen Portfilter nicht lesbar.
+Doppelte Loopbackframes sind keine zweite unabhängige Clienthandlung.
+Die Darstellung hier ist kein tatsächlich ausgeführter Mitschnitt.
+
+FEHLERDIAGNOSE:
+Keine Pakete:
+Dateipfad, Linktyp und tatsächlichen Inhalt kontrollieren.
+Bei Livequelle eigene harmlose Anfrage erst nach Snifferstart erzeugen.
+
+Eigener Verkehr fehlt:
+net.sniff.local und gewähltes lo-Interface prüfen.
+Nicht auf ein fremdes physisches Interface ausweichen.
+
+Filter ungültig:
+BPF-Syntax mit einfacher Portbedingung beginnen.
+BPF ist nicht Bettercap- oder Shellsyntax.
+
+Permission denied:
+Captureberechtigung der lokalen Umgebung prüfen.
+Nicht andere Systemschutzfunktionen global abschalten.
+
+stats wird erst nach EOF gelesen:
+Datei kann bereits vollständig verarbeitet sein.
+Frühe Meldungen und Dauer zusammen auswerten.
+
+Unerwartete aktive Module:
+Startkonfiguration und -autostart prüfen.
+Keine Spoofing-/Probe-Module als notwendige Diagnose akzeptieren.
+
+ARBEITSABLAUF:
+1. Eigene Quelle und erwarteten Request definieren.
+2. Leeren Modulstart und richtige Schnittstelle wählen.
+3. Dateiquelle mit engem Filter verstehen.
+4. Ausgabe gegen bekannten Paketinhalt prüfen.
+5. Separaten eigenen Live-Loopbackfall durchführen.
+6. Status während der offenen Sitzung lesen.
+7. Sniffer ausdrücklich stoppen und Sitzung beenden.
+8. Belege privat sichern und Paketbeobachtung von Fachfunktion trennen.
+
+GRENZEN:
+Diese Beispiele aktivieren keine Spoofing- oder Fuzzing-Module. Andere Module
+können Verkehr verändern. Ein Filter ersetzt keine Auswahl der richtigen Quelle.
+HTTP-Inhalte und Sitzungsdaten aus eigenen PCAPs nicht öffentlich weitergeben.
+Bei Dateiquellen kann die Aufnahme schon vor dem ersten stats-Aufruf fertig sein.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ bettercap -h
+In der Bettercap-Konsole: help beziehungsweise help net.sniff.
+QUELLEN:
+https://www.kali.org/tools/bettercap/
+https://www.bettercap.org/modules/ethernet/netsniff/
+Geprüft: 2026-10-23

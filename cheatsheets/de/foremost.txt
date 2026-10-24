@@ -1,0 +1,135 @@
+TOOL: foremost – Signaturbasierte Datenrettung nachvollziehbar durchführen
+KATEGORIE: Forensik und Dateien
+
+ZWECK:
+Foremost sucht bekannte Dateianfänge und passende Struktur-/Endmerkmale in
+einer Bytequelle. Es kann Inhalte retten, obwohl Dateinamen oder Verzeichnisse
+des ursprünglichen Dateisystems fehlen. Dieses Verfahren heißt Carving.
+
+VORAUSSETZUNGEN:
+Foremost, eine eigene Imagekopie und ausreichend Platz auf einem getrennten Ziel.
+Das Ausgabeziel muss zum gewählten Lauf passen und üblicherweise leer bzw. neu sein.
+Eine fehlerhafte Originalplatte zuerst mit ddrescue sichern; Foremost repariert
+keine Lesefehler und sollte nicht unnötig oft am defekten Original lesen.
+
+GRUNDLAGEN:
+Aufbau: foremost -i QUELLE -o AUSGABE [OPTIONEN]
+Ein Carver kennt nicht zwingend die ursprüngliche Dateisystemzuordnung. Er
+prüft Rohbytes auf Signaturen, mögliche Länge und weitere konfigurierte Merkmale.
+Deshalb entstehen generische Fundnamen statt ursprünglicher Pfade.
+
+Eine fragmentierte Datei kann aus nicht zusammenhängenden Bereichen bestehen.
+Ein signaturbasiert ausgeschnittener zusammenhängender Bereich enthält dann
+möglicherweise falsche oder fehlende Teile. Auch bereits gelöschte, aber
+überschriebene Bytes lassen sich nicht aus einer bloßen Signatur zurückgewinnen.
+
+Foremost erstellt audit.txt und typbezogene Ausgabeordner. Der Auditbericht ist
+Teil des Ergebnisses: Er hilft, Funde später der untersuchten Quelle zuzuordnen.
+Ein Dateitypfilter verringert den Umfang, verändert aber nicht die Eingabe.
+
+PLATZHALTER:
+lab.img ist eine eigene, möglichst schreibgeschützte Analysekopie.
+lab-foremost-audit/, lab-foremost-bilder/ und lab-foremost-voll/ sind neue Ziele.
+Eine vorhandene Ordnerstruktur nicht mit einem neuen Versuch vermischen.
+
+SCHNELLSTART:
+  # Prüfsumme der lesbaren Eingabekopie festhalten
+  $ sha256sum lab.img > lab.img.sha256
+  # Zunächst nur einen Auditlauf ohne gerettete Dateiinhalte durchführen
+  $ foremost -w -i lab.img -o lab-foremost-audit
+  # Den dazugehörigen Auditbericht lesen
+  $ less lab-foremost-audit/audit.txt
+-w ist kein Integritätsnachweis und keine Garantie niedriger Laufzeit: Die
+Quelle muss weiterhin durchsucht werden, nur die Funddateien werden nicht geschrieben.
+
+BEISPIELE:
+  # Nur JPEG und PDF in einen neuen Ausgabeordner retten
+  $ foremost -i lab.img -o lab-foremost-bilder -t jpg,pdf
+  # PNG-Inhalte separat untersuchen
+  $ foremost -i lab.img -o lab-foremost-png -t png
+  # Alle standardmäßig unterstützten Typen mit ausführlicher Anzeige suchen
+  $ foremost -v -i lab.img -o lab-foremost-voll
+  # Einen Zeitstempel zur Unterscheidung neuer Ausgabeläufe verwenden
+  $ foremost -T -i lab.img -o lab-foremost-lauf -t jpg
+  # Gerettete Dateien anschließend unabhängig klassifizieren
+  $ find lab-foremost-bilder -type f -exec file -- {} +
+Die in der lokalen Konfiguration bzw. Hilfe benannten Typkürzel sind maßgeblich.
+Ein Parser, der einen geretteten Inhalt öffnen kann, bestätigt mehr als nur
+eine Dateiendung, aber noch nicht die Vollständigkeit jedes ursprünglichen Bytes.
+
+FORTGESCHRITTEN:
+  # Eigene geprüfte Signatur-/Längenregeln aus einer Labkonfiguration nutzen
+  $ foremost -c lab-foremost.conf -i lab.img -o lab-foremost-regeln
+  # Ein JPEG-Ergebnis anhand seines Headers zusätzlich ansehen
+  $ xxd -g 1 -l 64 lab-foremost-bilder/jpg/00000000.jpg
+  # Alle Ergebnisdateien mit NUL-sicherer Namensübergabe hashen
+  $ find lab-foremost-bilder -type f -exec sha256sum -- {} +
+  # Den ursprünglichen Inhalt nach der Untersuchung erneut prüfen
+  $ sha256sum -c lab.img.sha256
+Der Beispiel-Fundname ist durch den tatsächlich gemeldeten Namen zu ersetzen.
+Eigene foremost.conf-Regeln enthalten u.a. Typname, maximale Länge und Header/
+Footer. Zu großzügige Längen oder mehrdeutige Header produzieren große Fehlfunde.
+Die ausgelieferte Konfiguration als Ausgangspunkt lesen statt blind zu übernehmen.
+
+OPTIONEN:
+  -i DATEI: Quelle; ohne Angabe kann stdin verwendet werden.
+  -o ORDNER: eigenes Ausgabeziel für diesen Lauf.
+  -t TYPEN: gesuchte Typen, durch Kommas getrennt.
+  -w: nur Auditdatei schreiben, keine gefundenen Inhalte ausgeben.
+  -v: ausführliche Fortschritts-/Diagnosemeldungen.
+  -Q: ruhigere Anzeige, Ergebnis-/Auditprüfung bleibt trotzdem nötig.
+  -T: Zeitstempel an das Ausgabeziel anhängen.
+  -c DATEI: eigene geprüfte Konfiguration verwenden.
+  -q: Quick-Modus, sucht nur an bestimmten Blockgrenzen; kann Treffer übersehen.
+  -a: alle Header schreiben, Fehlerprüfung reduzieren; erhöht mögliche Fehlfunde.
+  -h / -V: lokale Hilfe bzw. Versionsinformationen lesen.
+-q ist kein beliebig beschleunigter vollständiger Scan. Für eine belastbare
+Ergebnisaussage dokumentieren, dass manche Positionen damit nicht geprüft wurden.
+
+AUSGABEN LESEN:
+Illustrativ enthält audit.txt eine Dateiliste mit Fundnummer, Name, Größe und
+Quellposition. Die konkrete Einheit der ausgewiesenen Position steht im Bericht
+und ist vor Übernahme in xxd zu prüfen; nicht automatisch als Sektorzahl lesen.
+Generische Zahlen im Fundnamen sind keine ursprünglichen Namen oder Zeitstempel.
+
+Mehrere Dateien können Duplikate oder überlappende Interpretationen sein.
+Ein gefundenes JPEG kann nur eine Vorschau innerhalb eines größeren Dokuments
+darstellen. Funde daher inhaltlich klassifizieren und identische Hashes gruppieren.
+
+FEHLERDIAGNOSE:
+Ausgabeordner wird abgelehnt:
+  Einen neuen Zielnamen verwenden; alte Ergebnisse nicht löschen, um einen Lauf
+  unbemerkt darüberzuschreiben. -T kann Läufe trennen.
+Keine Funde trotz erwarteter Datei:
+  Typfilter, unterstützte Signatur und Header der Kopie prüfen. Kompression,
+  Verschlüsselung, Fragmentierung oder Überschreiben können den Fund verhindern.
+Sehr viele beschädigte Dateien:
+  Auditpositionen und Konfigurationslängen ansehen; mit einem Formatparser prüfen.
+Ziel läuft voll:
+  Freien Platz und Typumfang vorab kontrollieren; Bericht behalten und Umfang begründen.
+Lesefehler an der Quelle:
+  Zuerst Rettungskopie und Hardwarezustand klären; nicht dieselbe Platte wiederholt scannen.
+
+ARBEITSABLAUF:
+1. Original sichern, Kopie und Hash benennen.
+2. Prüfen, welche Typen zur Fragestellung gehören.
+3. Auditlauf in eigenem Ordner lesen, danach einen passenden Carvinglauf planen.
+4. Funde über audit.txt den Quellpositionen zuordnen.
+5. Mit file und formatspezifischen Werkzeugen validieren; Duplikate kennzeichnen.
+6. Beschädigte/fragmentierte Funde als solche erhalten, nicht als vollständige Rettung melden.
+7. Eingabehash erneut kontrollieren und alle Parameter mit dem Bericht aufbewahren.
+
+GRENZEN:
+Carving ersetzt keine Dateisystemrekonstruktion. Ursprüngliche Namen, Rechte,
+Verzeichnisse und Löschzeiten fehlen häufig. Für diese Fragen Sleuth Kit oder
+TestDisk ergänzend an der Kopie verwenden.
+
+HILFE:
+  # Unterstützte Typen und lokale Aufrufoptionen lesen
+  $ foremost -h
+  # Konfigurations- und Verfahrensdetails nachschlagen
+  $ man foremost
+QUELLEN:
+https://www.kali.org/tools/foremost/
+https://manpages.debian.org/trixie/foremost/foremost.8.en.html
+Geprüft: 2026-10-23

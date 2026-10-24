@@ -1,0 +1,20 @@
+Tor Project archive signing public key
+
+Repository: https://deb.torproject.org/torproject.org
+Scope: trixie/main, arm64; optional tor-control component only.
+Primary fingerprint: A3C4F0F979CAA22CDBA8F512EE8CBC9E886DDD89
+Key SHA-256: f2d60f042bae9da3f4857a0a7ce36ea7c945e2cc725c283ae579eb526c844f05
+Reviewed Tor Debian package version: 0.4.9.14-1~d13.trixie+1
+
+tor-archive-keyring.gpg is the unchanged public archive key independently
+verified before vendoring. It contains no private key or user credentials.
+Its bytes are pinned by provider.lock.json and builder/tor_provider.py.
+The key is used through the repository's scoped Signed-By option, never as
+a global APT trust key. Other packages from this provider are excluded.
+Provider source, preference and key files are temporary build-copy files;
+offline package installation does not activate or contact the repository.
+
+This verification material identifies The Tor Project's package publisher.
+It is not an endorsement of this independent Builder, and is not relicensed
+as original MIT project code. Downloaded Tor packages retain their own
+copyright and license notices, including /usr/share/doc/tor/copyright.

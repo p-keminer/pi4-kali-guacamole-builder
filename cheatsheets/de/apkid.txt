@@ -1,0 +1,212 @@
+TOOL: apkid – Compiler- und Schutzmerkmale eigener APKs erkennen
+KATEGORIE: Android-Analyse
+
+ZWECK:
+Compiler-, Packer-, Schutz- und Obfuskationsmerkmale in eigenen
+Androiddateien erkennen. APKiD unterstützt die Wahl der nächsten Analyse,
+liefert aber keine automatische Gut-/Bösartigentscheidung.
+
+VORAUSSETZUNGEN:
+Bereits vorhandenes APKiD mit geeigneter YARA-/DEX-Unterstützung.
+Upstreaminstallation, Paketverfügbarkeit und ARM64-Funktionsumfang sind
+nicht allein durch dieses Blatt zugesagt.
+Eigene freigegebene APK-/DEX-Kopie.
+# Eigenes Labor anlegen
+  $ mkdir -p ~/lab/apkid/berichte
+# Eigene APK kopieren
+  $ cp ~/lab/eigene-app.apk ~/lab/apkid/eingabe.apk
+# Labor öffnen
+  $ cd ~/lab/apkid
+# Eingabehash speichern
+  $ sha256sum eingabe.apk > eingabe.sha256
+# Lokale CLI und Versionseinordnung lesen
+  $ apkid --help
+Keine APK-Ausführung oder Geräteinstallation ist für diese Arbeit nötig.
+
+GRUNDLAGEN:
+APK ist ein ZIPcontainer mit DEX, Manifest, Ressourcen und optional nativen
+Bibliotheken. Merkmale können auf einzelnen Mitgliedern liegen.
+APKiD vergleicht Daten mit Regeln, unter anderem anhand von Dateistruktur
+und charakteristischen Mustern.
+
+Ein Match ist ein Regelbefund.
+Compilerkennung kann die Buildtoolkette beschreiben.
+Obfuscator-/Packerkennung beschreibt beobachtete Merkmale.
+Anti-debug-/Anti-VM-Merkmale können auch in legitimen Schutzprodukten vorkommen.
+Keine dieser Kategorien ist allein ein Verhaltenstest.
+
+Regelversion und Toolversion beeinflussen die Ergebnisse.
+Ein neuer Regelbestand kann bei derselben Datei andere Treffer liefern.
+Für Vergleiche Hash, Version und relevante Scanoptionen dokumentieren.
+
+Verschachtelte ZIPs und große Einträge benötigen Grenzen.
+Ein Scan mit Grenzwerten kann vollständig innerhalb dieser Grenzen sein,
+aber Teile des Containers ausgelassen haben.
+Keine Treffer nach Timeout/Skip als "sauber" melden.
+
+PLATZHALTER:
+eingabe.apk: eigene unveränderte Datei.
+berichte: neuer eigener Ergebnisordner.
+N: begrenzte Verschachtelungstiefe.
+BYTES: maximale zu untersuchende ZIP-Eintragsgröße.
+REGEL: konkret gelesener Regelname für Ausgabeauswahl.
+Aktuelle Upstreamflags vor Nutzung mit lokaler --help abgleichen.
+
+SCHNELLSTART:
+# Eigene APK mit Standardregeln untersuchen
+  $ apkid eingabe.apk
+# Maschinenlesbares Ergebnis in neuer Datei speichern
+  $ apkid -j eingabe.apk > berichte/ergebnis.json
+# JSONstruktur zunächst ohne Schemaannahmen lesen
+  $ jq keys berichte/ergebnis.json
+# Original nach Untersuchung kontrollieren
+  $ sha256sum -c eingabe.sha256
+
+BEISPIELE:
+1. Scanzeit pro passender Prüfung begrenzen.
+# Eigene Datei mit ausdrücklicher YARA-Wartezeit untersuchen
+  $ apkid -t60 eingabe.apk
+Timeout belegt eine Grenze, keine negative Erkennung.
+
+2. Containerumfang explizit setzen.
+# Nur überschaubare Verschachtelung und Eintragsgrößen zulassen
+  $ apkid --scan-depth 2 --entry-max-scan-size 16777216 -j eingabe.apk > berichte/begrenzt.json
+0 für die Größenbegrenzung bedeutet je aktueller Hilfe keine Grenze.
+Ein Limit sollte zum eigenen APKbestand passen.
+
+3. Dateitypinformationen ergänzen.
+# Typen zu gefundenen Mitgliedern in Ergebnisdaten aufnehmen
+  $ apkid --include-types -j eingabe.apk > berichte/typen.json
+
+4. Konkrete Regelbelege für einen Match lesen.
+-m kann passende Strings/Regeldetails zeigen und die Ausgabe vergrößern.
+# Eigene Datei mit sichtbaren Matchdetails untersuchen
+  $ apkid -m eingabe.apk > berichte/matches.txt
+Nur eigene Daten weitergeben; eingebettete Pfade/Strings können sensibel sein.
+
+5. Mehrere eigene Dateien getrennt ablegen.
+# Ergebnisse je Datei in eigenem Ordner speichern
+  $ apkid -o berichte/einzel eingabe.apk
+-o impliziert in der aktuellen Upstreamhilfe JSON.
+
+6. Ausschließlich einen kleinen eigenen Eingabebaum rekursiv wählen.
+# Kleinen eigenen APKbestand mit begrenzter Tiefe analysieren
+  $ apkid -r --scan-depth 2 ~/lab/apkid/eigene-eingaben
+Verzeichnis vorher mit eigener Dateiliste inventarisieren, keine fremden
+Systempfade automatisch einbeziehen.
+
+FORTGESCHRITTEN:
+Typing:
+--typing magic verwendet Formatmerkmale.
+--typing filename verwendet Namen/Erweiterung.
+--typing none verändert die Vorselektion.
+Eine falsche Erweiterung kann die namensbasierte Auswahl täuschen.
+Kein einzelner Typingmodus ist ein vollständiger Containerparserbeweis.
+# Eigene Vergleichsansicht mit ausdrücklicher Typprüfung erzeugen
+  $ apkid --typing magic -j eingabe.apk > berichte/magic.json
+
+Trackererkennung:
+-st/--scan-trackers ist eine eigene optionale Regelgruppe.
+Ein Treffer beschreibt enthaltene Trackermerkmale, nicht zwingend tatsächlich
+erfolgte Kommunikation oder Einwilligungslage.
+# Optionale Trackermerkmale der eigenen APK untersuchen
+  $ apkid --scan-trackers -j eingabe.apk > berichte/tracker.json
+
+Befundverfolgung:
+1. Trefferdatei im APK identifizieren, etwa classes2.dex.
+2. Kategorie und Regelname getrennt notieren.
+3. Matchdetails lesen und mit unveränderter Datei verknüpfen.
+4. DEX mit JADX/Apktool oder native Bibliothek mit ELFwerkzeug weiter prüfen.
+5. Erst danach eine fachliche Aussage formulieren.
+APKiD ersetzt weder Codeanalyse noch Laufzeitbeobachtung.
+
+Differenz zweier eigener Builds:
+Originalhashes getrennt halten, dieselben Regeln/Optionen verwenden.
+Ein neuer Packer-/Compilerbefund kann aus Buildtoolwechsel statt
+aus schädlicher Funktion folgen.
+Ein verschwundener Treffer kann Regel-/Limitänderung bedeuten.
+
+Keine ungeprüften YARAregeln oder Plugins nachladen.
+Regeln sind Teil der Analyselogik; komplexe Patterns können Ressourcen verbrauchen.
+Bei einem Parser-/Regelfehler Ergebnis als unvollständig kennzeichnen.
+
+OPTIONEN:
+-j / --json              Strukturierte Ausgabe.
+-o VERZEICHNIS           Einzelberichte, impliziert je Version JSON.
+-m / --print-matches     Regel-/Stringdetails anzeigen.
+--print-filter REGELN    Gedruckte Details eingrenzen, lokale Syntax prüfen.
+--include-types          Dateitypinformationen ergänzen.
+-t N / --timeout N      YARAzeitlimit in Sekunden.
+-r / --recursive         Eigene Unterverzeichnisse einbeziehen.
+--scan-depth N           Tiefe verschachtelter ZIPs.
+--entry-max-scan-size N  Byteobergrenze je passendem Eintrag.
+--typing MODUS           magic, filename oder none nach lokaler Hilfe.
+--scan-trackers          Optionale Trackererkennung.
+-v                       Diagnosedetails.
+
+Ausgabefilter und tatsächlich untersuchter Umfang sind verschiedene Ebenen.
+--scan-depth ist keine Netzwerk-/Rekursionstiefe in einer Appausführung.
+-t begrenzt nicht zwangsläufig jede Parserarbeit des gesamten Prozesses.
+
+AUSGABEN LESEN:
+Ein Ergebnis kann eine Mitgliedsdatei und mehrere Kategorien nennen:
+classes.dex -> compiler -> erkannter Compilerhinweis
+classes2.dex -> obfuscator -> erkannter Schutzmechanismus
+
+Das ist eine illustrative Struktur, kein hier gewonnener Livebefund.
+Mehrere Treffer können denselben Schutz beschreiben.
+Ein "packer"-Treffer bedeutet nicht, dass die Nutzlogik bereits entpackt wurde.
+Ein "anti_vm"-Treffer beweist keine erfolgreiche Sandboxerkennung im Lauf.
+
+JSONschema vor Verarbeitung lesen; Feldnamen können zwischen Versionen variieren.
+Leere matches zusammen mit Timeout ist ein eingeschränkter Befund.
+Regelname, Eingabehash und Mitgliederpfad gemeinsam berichten.
+
+FEHLERDIAGNOSE:
+Import-/YARA-/DEX-Erweiterungsfehler:
+Installations-/Versionskontext lesen, keine Architekturunterstützung behaupten.
+
+Keine Treffer:
+Typing, Datei-/Containerumfang, Limits und Warnungen prüfen.
+Danach nur "keine Treffer unter diesen Bedingungen" sagen.
+
+Timeout:
+Grenze dokumentieren, konkrete eigene Datei eingrenzen.
+Zeitlimit nicht pauschal unbegrenzt setzen.
+
+ZIP-Eintrag übersprungen:
+Größen-/Tiefenlimit prüfen und bewusst über weiteren eigenen Teilbestand entscheiden.
+
+Treffer nicht mit dekompiliertem Text sichtbar:
+Regel kann Bytes/Struktur statt lesbaren Text verwenden.
+Mit Matchbeleg und passendem niedrigeren Datenformat gegenprüfen.
+
+Ergebnisvergleich schwankt:
+Regel-/Toolversion und Optionen unterscheiden, bevor Dateiveränderung vermutet wird.
+
+ARBEITSABLAUF:
+1. Eigene APK und Hash sichern.
+2. Hilfe/Regelversion und Scanumfang festlegen.
+3. Standard-/JSONbefund erzeugen.
+4. Warnungen, Mitgliedspfade und Kategorien lesen.
+5. Einen konkreten Match mit Details verfolgen.
+6. Entsprechende Datei statisch weiter analysieren.
+7. Ergebnis mit Limits und Unsicherheiten dokumentieren.
+8. Originalhash erneut prüfen.
+
+# Eingabeintegrität abschließend kontrollieren
+  $ sha256sum -c eingabe.sha256
+
+GRENZEN:
+Fingerprinting ist keine vollständige Sicherheitsanalyse und kein
+Ausführungsnachweis. Keine Vorinstallations- oder ARM64-Zusage.
+Kein APKiDaufruf wurde hier tatsächlich ausgeführt.
+
+HILFE:
+# Lokale Optionen und Versionskontext lesen
+  $ apkid --help
+Die offizielle UpstreamREADME dokumentiert aktuelle Flags und Grenzen.
+
+QUELLEN:
+https://raw.githubusercontent.com/rednaga/APKiD/master/README.md
+Geprüft: 2026-10-23

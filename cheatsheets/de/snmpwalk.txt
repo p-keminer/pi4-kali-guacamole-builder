@@ -1,0 +1,189 @@
+TOOL: snmpwalk – SNMP-Teilbäume, OIDs und Gerätewerte verstehen
+KATEGORIE: Netzwerk
+ZWECK:
+  Managementwerte eines eigenen SNMP-Agenten gezielt lesen und die Struktur
+  von Systeminformationen, Schnittstellentabellen und Zählern nachvollziehen.
+
+VORAUSSETZUNGEN:
+  Net-SNMP-Client und ein eigener erreichbarer Agent, normalerweise UDP 161.
+  Kein sudo nötig. Ein berechtigter SNMPv3-Benutzer mit passender Leseansicht.
+  Authentisierungs-/Verschlüsselungsprotokolle und Geheimnisse sind bereits
+  geschützt in der persönlichen ~/.snmp/snmp.conf eingerichtet.
+
+GRUNDLAGEN:
+  Ein Agent stellt Werte bereit, der Manager fragt sie ab. Ein OID ist die
+  numerische Adresse eines Objekts im Managementbaum, kein IP-Endpunkt.
+  snmpwalk läuft mit GETNEXT schrittweise durch einen gewählten Teilbaum.
+  Ohne ausdrücklich angegebenen Teilbaum kann der Umfang erheblich wachsen.
+  Eine MIB beschreibt Namen, Typen und Bedeutung der OIDs. Lokale fehlende
+  MIB-Dateien bedeuten nicht, dass der Agent die numerischen OIDs nicht besitzt.
+  Skalare haben meist die Instanz .0; Tabellen hängen einen Index an eine
+  Spalten-OID. Derselbe Index verbindet mehrere Spalten derselben Tabelle.
+  SNMPv1/v2c senden Community-Zugangsmittel unverschlüsselt. Hier wird SNMPv3
+  authPriv verwendet: Authentisierung und verschlüsselte Nutzdaten.
+  -u und -l allein reichen nicht: Die passenden Protokolle und Geheimnisse
+  müssen in der geschützten Clientkonfiguration und beim Agenten vorhanden sein.
+  Kein -A/-X mit echten Geheimnissen in Shellverlauf oder Prozessliste schreiben.
+  Eine SNMP-Leseansicht kann nur einen Teilbaum erlauben. "Nicht sichtbar" und
+  "auf dem Gerät nicht vorhanden" sind deshalb verschiedene Befunde.
+
+PLATZHALTER:
+  192.0.2.10 ist der eigene SNMP-Laboragent, labuser sein berechtigter v3-Benutzer.
+  udp:192.0.2.10:161 gibt Transport, Adresse und Zielport ausdrücklich an.
+  lab-system.txt und lab-ifdescr.txt sind neue lokale Ergebnisdateien.
+  Wichtige numerische Teilbäume:
+    1.3.6.1.2.1.1           system: Beschreibung, Name, Laufzeit.
+    1.3.6.1.2.1.2.2.1.2     ifDescr: Schnittstellenbeschreibungen.
+    1.3.6.1.2.1.2.2.1.8     ifOperStatus: Betriebszustände.
+    1.3.6.1.2.1.31.1.1.1.6  ifHCInOctets: 64-Bit-Eingangszähler.
+
+SCHNELLSTART:
+  # Nur den Systemteilbaum mit vorhandener geschützter v3-Konfiguration lesen.
+  $ snmpwalk -v3 -l authPriv -u labuser -t 2 -r 1 \
+      udp:192.0.2.10:161 1.3.6.1.2.1.1
+  # Dieselben OIDs numerisch ausgeben, unabhängig von lokalen MIB-Namen.
+  $ snmpwalk -v3 -l authPriv -u labuser -On -t 2 -r 1 \
+      udp:192.0.2.10:161 1.3.6.1.2.1.1
+  -r 1 bedeutet eine Wiederholung je Anfrage, nicht nur eine Anfrage insgesamt.
+  Der Walk besteht aus mehreren aufeinanderfolgenden Anfragen.
+
+BEISPIELE:
+  1. Schnittstellenbeschreibungen zuordnen
+  # Nur die ifDescr-Spalte lesen, nicht den gesamten MIB-Baum.
+  $ snmpwalk -v3 -l authPriv -u labuser -On -t 2 -r 1 \
+      udp:192.0.2.10:161 1.3.6.1.2.1.2.2.1.2
+  Die letzte OID-Zahl ist hier der Schnittstellenindex. Nicht annehmen, dass
+  er nach einem Gerätetausch oder Neustart unverändert bleibt.
+
+  2. Statusspalte separat lesen
+  # Die Betriebszustände im selben Agenten-/Kontext erfassen.
+  $ snmpwalk -v3 -l authPriv -u labuser -On -t 2 -r 1 \
+      udp:192.0.2.10:161 1.3.6.1.2.1.2.2.1.8
+  Beschreibungen und Status nur über den Index verbinden, nicht über die
+  zufällige Zeilenposition zweier Ausgaben.
+
+  3. Ein dokumentierbares kleines Inventar speichern
+  # Numerische OIDs und Datentypen für die spätere Zuordnung erhalten.
+  $ snmpwalk -v3 -l authPriv -u labuser -On -t 2 -r 1 \
+      udp:192.0.2.10:161 1.3.6.1.2.1.1 > lab-system.txt
+  # Die Schnittstellenbezeichnungen in einer getrennten Datei erfassen.
+  $ snmpwalk -v3 -l authPriv -u labuser -On -t 2 -r 1 \
+      udp:192.0.2.10:161 1.3.6.1.2.1.2.2.1.2 > lab-ifdescr.txt
+  > überschreibt vorhandene Dateien. Fehler auf stderr separat beachten.
+  Zeit, Agent und verwendeten Kontext zusätzlich zum Ergebnis notieren.
+
+  4. Sichtbare Variablen zählen und Abfragezeit messen
+  # Den begrenzten Systemteilbaum mit Anzahl und Sammelzeit ausgeben.
+  $ snmpwalk -v3 -l authPriv -u labuser -Cp -Ct -t 2 -r 1 \
+      udp:192.0.2.10:161 1.3.6.1.2.1.1
+  -Ct misst die Datensammlung, nicht die gesamte Prozesslaufzeit einschließlich
+  Bibliotheksstart. Zusatzzeilen nicht als OID-Datensätze parsen.
+
+  5. Werteausgabe bewusst reduzieren
+  # Nur Werte ausgeben, wenn OID-Zuordnung und Datentyp separat gesichert sind.
+  $ snmpwalk -v3 -l authPriv -u labuser -Oqv -t 2 -r 1 \
+      udp:192.0.2.10:161 1.3.6.1.2.1.2.2.1.2
+  Praktisch für Menschen und kleine Skripte; für ein dauerhaftes Inventar sind
+  numerische OIDs samt Typen meist sicherer als positionsabhängige Wertelisten.
+
+FORTGESCHRITTEN:
+  Einen Walk vor einer nachfolgenden Tabelle beenden
+  # Im Systembaum vor sysORTable stoppen; nur den davor liegenden Bereich lesen.
+  $ snmpwalk -v3 -l authPriv -u labuser -On \
+      -CE 1.3.6.1.2.1.1.9 -t 2 -r 1 \
+      udp:192.0.2.10:161 1.3.6.1.2.1.1
+  -CE ist eine End-OID, keine Anzahl der gewünschten Zeilen.
+  Ein Endpunkt außerhalb des beabsichtigten Bereichs kann den Umfang verändern.
+
+  64-Bit-Zähler lesen
+  # Nur Eingangszähler der Schnittstellen lesen, sofern die Leseansicht sie erlaubt.
+  $ snmpwalk -v3 -l authPriv -u labuser -On -t 2 -r 1 \
+      udp:192.0.2.10:161 1.3.6.1.2.1.31.1.1.1.6
+  Counter64 zählt Oktette, nicht Bit/s. Für eine Rate zwei zeitlich getrennte
+  Werte desselben Index und die tatsächliche Zeitdifferenz verwenden.
+  Illustrativ: 1.000.000 zusätzliche Oktette in 10 s entsprechen 800.000 bit/s.
+  Neustart, Zählerrücksetzung und Schnittstellenwechsel machen einfache
+  Differenzen ungültig. Ein Walk liefert keinen atomaren Gesamtsnapshot.
+
+  Benannten SNMPv3-Kontext verwenden
+  # Nur wenn der eigene Agent ausdrücklich den Kontext lab bereitstellt.
+  $ snmpwalk -v3 -l authPriv -u labuser -n lab -On -t 2 -r 1 \
+      udp:192.0.2.10:161 1.3.6.1.2.1.1
+  Ein Kontext ist eine andere Managementsicht und kein zusätzlicher Benutzer.
+
+OPTIONEN:
+  -v3             Protokollversion ausdrücklich setzen.
+  -l authPriv     Authentisierte und verschlüsselte SNMPv3-Nutzdaten.
+  -u NAME         Berechtigter SNMPv3-Sicherheitsname.
+  -t SEK          Wartezeit pro Anfrage vor Wiederholung.
+  -r ANZAHL       Zusätzliche Wiederholungen pro Anfrage.
+  -On             Numerische OIDs; hilft bei fehlenden lokalen MIBs.
+  -Oqv            Nur Werte; OID und Typ können als Zuordnung verloren gehen.
+  -m MODUL        Lokales MIB-Modul laden; erweitert keine Agentenberechtigung.
+  -n KONTEXT      SNMPv3-Managementkontext auswählen.
+  -CE OID         Endgrenze des Walks.
+  -Cp / -Ct       Gefundene Variablen zählen bzw. Sammelzeit anzeigen.
+  -Ci             Start-OID selbst einbeziehen, wenn sie eine gültige Instanz ist.
+  -Cc             OID-Ordnungsprüfung abschalten; nicht als Standardlösung
+                  verwenden, da defekte Agenten Endlosschleifen auslösen können.
+
+AUSGABEN LESEN:
+  Illustrativ, keine gemessene Hardwareausgabe:
+    .1.3.6.1.2.1.1.5.0 = STRING: lab-switch
+    .1.3.6.1.2.1.2.2.1.2.3 = STRING: eth_lab
+    .1.3.6.1.2.1.2.2.1.8.3 = INTEGER: up(1)
+    .1.3.6.1.2.1.31.1.1.1.6.3 = Counter64: 1234567
+  .0 gehört zum skalaren sysName, .3 ist hier der Tabellenindex.
+  up(1) ist ein gemeldeter Betriebsstatus, kein Nachweis für Internetzugang.
+  Timeticks sind Hundertstelsekunden; Counter32/64 sind kumulative Zähler.
+  End of MIB kann ein reguläres Walk-Ende sein. Timeout ist ein anderer Befund.
+
+FEHLERDIAGNOSE:
+  Timeout:
+    UDP-Route, Agent, Firewall, Leseansicht und v3-Anmeldung prüfen. Eine falsche
+    Community bei v2c kann ebenfalls einfach ohne Antwort bleiben.
+  Unknown user / Authentication failure:
+    v3-Benutzer, Auth-Protokoll und geschützte Konfiguration abgleichen.
+    Nicht mit einer Passwortliste wiederholen oder auf noAuthNoPriv ausweichen.
+  Unknown Object Identifier:
+    Zunächst die numerische OID versuchen. Funktioniert sie, fehlt die lokale
+    MIB-Auflösung; der Agent muss nicht repariert werden.
+  No Such Object / keine zugänglichen Werte:
+    OID, Instanz, Kontext und View prüfen. Fehlende Leserechte können die Sicht
+    begrenzen, ohne dass das Objekt im Gerät fehlt.
+  OID not increasing:
+    Agentenfehler und genaue Folge dokumentieren. -Cc nicht blind hinzufügen;
+    der Schutz verhindert unter anderem nicht endende Walks.
+  Zählerdifferenz negativ:
+    Neustart, Reset, Zählerbreite und Indexwechsel prüfen, bevor eine Rate
+    berechnet wird.
+
+ARBEITSABLAUF:
+  1. Eigenen Agenten, v3-Lesekonto, Schutzprotokolle und View festlegen.
+  2. Persönliche Konfiguration mit Geheimnissen nur für den eigenen Benutzer
+     lesbar halten; keine Passphrasen in Befehle oder Berichte schreiben.
+  3. Systemteilbaum numerisch lesen und Identität/Laufzeit prüfen.
+  4. ifDescr und ifOperStatus getrennt erfassen, über den Index zuordnen.
+  5. Nur bei einer Ratenfrage passende Counter64-Spalte zweimal lesen.
+  6. Zeitpunkte, Kontext, Fehler und mögliche Neustarts zum Bericht ergänzen.
+  7. Für große Tabellen bei v2c/v3 snmpbulkwalk mit kleiner Bulk-Größe erwägen.
+
+GRENZEN:
+  Das ist lesende Telemetrie, kein vollständiger Sicherheits- oder Firmwarecheck.
+  Eine View ist absichtlich unvollständig. Gerätezähler haben Herstellervarianten.
+  Die Net-SNMP-Webmanpages sind teils älter; aktuelle Kryptoalgorithmen anhand
+  lokaler Hilfe und gemeinsam konfigurierter Agentenfähigkeiten auswählen.
+
+HILFE:
+  # Optionen der lokalen Net-SNMP-Version ansehen.
+  $ snmpwalk --help
+  # Verstandene Konfigurationstoken anzeigen, ohne eine Agentenabfrage zu senden.
+  $ snmpwalk -H
+  # Lokale Version feststellen.
+  $ snmpwalk --version
+
+QUELLEN:
+  https://www.net-snmp.org/docs/man/snmpwalk.html
+  https://www.net-snmp.org/docs/man/snmpcmd.html
+  https://www.net-snmp.org/docs/man/snmp.conf.html
+Geprüft: 2026-10-23

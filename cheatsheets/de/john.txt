@@ -1,0 +1,155 @@
+TOOL: john – Eigene Passwort-Hashes testen, Ergebnisse lesen und Läufe fortsetzen
+KATEGORIE: Passwort- und Protokollprüfung
+
+ZWECK:
+John the Ripper vergleicht erzeugte Passwortkandidaten mit gespeicherten Hashes.
+Die hier gezeigte Offline-Prüfung führt keine Anmeldung an einem Server aus.
+Sie eignet sich für eigene Testdaten und zur Bewertung selbst verwalteter
+Passwortregeln. Ein gefundenes Passwort ist ein vertrauliches Ergebnis.
+
+VORAUSSETZUNGEN:
+Die Beispiele beziehen sich auf die unter Kali übliche Jumbo-Fassung.
+Die kleinere Core-Fassung unterstützt nicht alle Formate und --list-Optionen.
+Eigene Hashdatei, bekanntes Hashformat und separates Arbeitsverzeichnis verwenden.
+Die Labormethode raw-md5 ist absichtlich schwach und kein empfohlenes Passwortspeicherformat.
+
+GRUNDLAGEN:
+Aufbau: john [OPTIONEN] HASHDATEI
+Die Hashdatei enthält Prüfdaten. Die Wortliste enthält Klartextkandidaten.
+John berechnet aus einem Kandidaten den passenden Hash und vergleicht ihn.
+Ein Hash kann einen Algorithmus, Salt und weitere Parameter benötigen.
+
+--format wählt das Verfahren, nicht das Format der Ergebnisanzeige.
+Die Länge einer Hexzeichenfolge allein beweist keinen bestimmten Algorithmus.
+Manche Container brauchen eine separate, passende Umwandlung in Johns Eingabeformat;
+ein zufälliges PDF oder ZIP ist nicht automatisch eine verwendbare rohe Hashzeile.
+
+Die Potdatei hält bereits gefundene Ergebnisse fest. Eine Session hält dagegen
+den Zustand eines noch laufenden bzw. unterbrochenen Suchlaufs fest. Das sind
+verschiedene Aufgaben. Eine leere neue Session löscht keine alten Pot-Treffer.
+
+PLATZHALTER:
+lab-hash.txt und lab-woerter.txt werden hier selbst erzeugt.
+lab-john.pot ist eine getrennte Ergebnisdatei; lab-john ist der Sessionname.
+LabPasswort9! und die spätere vierstellige PIN sind ausschließlich bekannte
+synthetische Lernwerte, keine produktiven Zugangsdaten.
+
+SCHNELLSTART:
+  # Eigenen Arbeitsordner anlegen und in ihn wechseln
+  $ mkdir -p lab-john-arbeit
+  # Alle folgenden relativen Dateien auf diesen Laborordner beziehen
+  $ cd lab-john-arbeit
+  # Eine kleine bekannte Kandidatenliste erzeugen
+  $ printf '%s\n' 'falsch' 'LabPasswort9!' > lab-woerter.txt
+  # Den bekannten Text ohne zusätzliche Newline als reinen MD5-Testhash speichern
+  $ printf '%s' 'LabPasswort9!' | md5sum | cut -d ' ' -f 1 > lab-hash.txt
+  # Nur diese eigene Wortliste gegen den ausdrücklich gewählten Testhash prüfen
+  $ john --format=raw-md5 --wordlist=lab-woerter.txt --pot=lab-john.pot --session=lab-john lab-hash.txt
+  # Ergebnis aus derselben Potdatei anzeigen
+  $ john --show --format=raw-md5 --pot=lab-john.pot lab-hash.txt
+Der bekannte Kandidat sollte gefunden werden. Ein Test mit nur falsch enthält
+dagegen absichtlich keinen Treffer. So werden Format und Arbeitsweg kontrollierbar.
+
+BEISPIELE:
+  # Unterstützte Formate der eigenen Jumbo-Installation ansehen
+  $ john --list=formats
+  # Eine vorhandene eigene Hashliste mit einer eigenen Wortliste untersuchen
+  $ john --format=raw-md5 --wordlist=lab-woerter.txt --pot=lab-zweiter.pot --session=lab-zweiter lab-hash.txt
+  # Wortmutationen vor einem eigentlichen Lauf nur als Kandidaten ansehen
+  $ john --wordlist=lab-woerter.txt --rules --stdout | head -n 20
+  # Einen neuen Lauf mit vorhandenen Standard-Wortregeln durchführen
+  $ john --format=raw-md5 --wordlist=lab-woerter.txt --rules --pot=lab-regeln.pot --session=lab-regeln lab-hash.txt
+  # Trefferzahl und Klartextzuordnung aus dem passenden Ergebnisbestand lesen
+  $ john --show --format=raw-md5 --pot=lab-regeln.pot lab-hash.txt
+Regeln sind Kandidatentransformationen, z.B. Änderung von Groß-/Kleinschreibung
+oder Anhänge. Welche Regeln --rules auswählt, steht in der konkreten Konfiguration.
+Eine Regelprüfung erweitert den Suchraum; sie ist nicht gleich der bloßen Wortliste.
+
+FORTGESCHRITTEN:
+  # Einen bewusst kurzen numerischen Testhash selbst erzeugen
+  $ printf '%s' '4826' | md5sum | cut -d ' ' -f 1 > lab-pin.hash
+  # Genau vier Ziffern des eigenen Testfalls als begrenzten Kandidatenraum prüfen
+  $ john --format=raw-md5 --incremental=Digits --min-length=4 --max-length=4 --pot=lab-pin.pot --session=lab-pin lab-pin.hash
+  # Zustand einer tatsächlich noch vorhandenen Session lesen
+  $ john --status=lab-pin
+  # Eine zuvor regulär unterbrochene, noch bestehende Session fortsetzen
+  $ john --restore=lab-pin
+Die Vier-Ziffern-Wahl definiert hier die bekannte Laboraufgabe, keine universelle
+Beschränkung von John. Ein abgeschlossener Lauf hat eventuell keine restaurierbare
+Session mehr. --restore nutzt gespeicherte Optionen statt eines neuen Suchplans.
+
+Interaktiv:
+  Während eines laufenden Konsolenjobs zeigt eine Taste je nach Modus Status.
+  Reguläres Ctrl+C beendet kontrolliert mit Wiederaufnahmedaten; bei sehr kurzen
+  eigenen Testlisten ist der Lauf oft bereits beendet, bevor du reagieren kannst.
+  Keine künstlich lange Last nur zum Erzeugen einer Restore-Datei nötig.
+
+OPTIONEN:
+  --format=NAME: tatsächliches Hashverfahren auswählen.
+  --wordlist=DATEI: Kandidaten aus einer eigenen Liste lesen.
+  --rules: passende Wordlist-Regeln aus der Konfiguration anwenden.
+  --stdout: Kandidaten ausgeben statt gegen Hashdateien zu prüfen.
+  --incremental=MODE: konfigurierten inkrementellen Zeichenvorrat verwenden.
+  --min-length=N / --max-length=N: Jumbo-Kandidatenlängen bewusst wählen.
+  --session=NAME: neuen wiederaufnehmbaren Lauf eindeutig benennen.
+  --status=NAME: Status einer passenden Session lesen.
+  --restore=NAME: gespeicherten Suchzustand fortsetzen.
+  --pot=DATEI: eigene Ergebnisdatei statt gemeinsamer Standarddatei verwenden.
+  --show: bereits gefundene Ergebnisse mit der Hashliste abgleichen.
+  --list=formats: Formatangebot der Jumbo-Fassung.
+Nicht alle --list- oder Längenoptionen existieren in jedem Core-Build.
+Sessionname und Potdatei machen einen Lauf nachvollziehbar, ersetzen aber kein Protokoll.
+
+AUSGABEN LESEN:
+Illustratives Schema:
+  Loaded 1 password hash (...)
+  LabPasswort9! (...)
+  1 password hash cracked, 0 left
+Loaded bestätigt zunächst, dass eine Zeile interpretiert wurde. Die genaue
+Algorithmuszeile prüfen. Die Schlusszahl ist relativ zu dieser Hashliste und
+Potdatei, nicht zu allen Passwörtern eines Systems.
+
+Keine Kandidaten mehr bedeutet: Der gewählte Raum wurde abgearbeitet.
+Es bedeutet nicht, dass das Passwort allgemein stark oder unmöglich wiederzufinden ist.
+Eine Anzeige already cracked kann aus einer vorhandenen Potdatei stammen.
+
+FEHLERDIAGNOSE:
+No password hashes loaded:
+  Formatname, Zeilenstruktur und tatsächliche Hashdatei prüfen. Keine beliebige
+  Binärdatei direkt als raw-md5 interpretieren.
+Format unbekannt:
+  Jumbo-/Core-Unterschied und lokales --list=formats prüfen.
+Bekannter Lernwert wird nicht gefunden:
+  Newline bei Hashherstellung, Wortlistenencoding, Format und Regeln kontrollieren.
+John startet keinen neuen Suchlauf:
+  Mit --show prüfen, ob der Hash schon in der angegebenen Potdatei gelöst ist.
+Restore-Datei fehlt:
+  Falscher Arbeitsordner/Sessionname oder bereits fertig. Vorhandene Dateien lesen,
+  keinen neuen Lauf als tatsächliche Fortsetzung ausgeben.
+Fortschritt lässt sich zwischen Modi nicht vergleichen:
+  Kandidatenraum, Regeln und Hashkosten unterscheiden; reine Zeitangaben sind kein Qualitätsmaß.
+
+ARBEITSABLAUF:
+1. Mit selbst bekanntem Positiv-/Negativfall Eingabeformat und Arbeitsweg bestätigen.
+2. Für die eigentliche eigene Aufgabe Hashherkunft, Format und Parameter dokumentieren.
+3. Kleine begründete Wortliste testen, dann sinnvolle Regeln/Zeichenräume erweitern.
+4. Eigene Session und Potdatei getrennt führen.
+5. Treffer mit --show prüfen; nicht gefundene Werte als Suchraumgrenze beschreiben.
+6. Ergebnisse vertraulich sichern und daraus konkrete eigene Passwortverbesserungen ableiten.
+
+GRENZEN:
+Dieses Verfahren ist eine Offline-Kandidatenprüfung, keine Online-Anmeldung.
+Rechenzeit hängt stark vom tatsächlichen Hashverfahren ab. Einen schnellen MD5-
+Lernversuch nicht als Laufzeitprognose für Argon2, bcrypt oder andere Verfahren verwenden.
+
+HILFE:
+  # Lokale Kurzreferenz und verfügbare Jumbo-Optionen lesen
+  $ john
+  # Passende Modusbeschreibung im Paket-Handbuch nachlesen
+  $ man john
+QUELLEN:
+https://www.openwall.com/john/doc/OPTIONS.shtml
+https://www.openwall.com/john/doc/MODES.shtml
+https://github.com/openwall/john/blob/bleeding-jumbo/doc/OPTIONS
+https://www.kali.org/tools/john/
+Geprüft: 2026-10-23

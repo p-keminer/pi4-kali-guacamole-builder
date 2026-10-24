@@ -1,0 +1,168 @@
+TOOL: yara – Lokale Dateien mit überprüften Erkennungsregeln vergleichen
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+Text- und Binärmuster in vorhandenen Dateien erkennen.
+Die untersuchten Dateien werden dabei nicht als Programme ausgeführt.
+
+VORAUSSETZUNGEN:
+Installiertes YARA und eigene oder fachlich geprüfte lokale Regeln.
+Nur harmlose eigene Beispieldateien verwenden; keine Prozess-PIDs angeben.
+
+GRUNDLAGEN:
+YARA beschreibt Muster und logische Bedingungen für Dateiinhalte.
+Die Regeldatei ist Text; die zu untersuchende Datei bleibt Dateneingabe.
+Ein Treffer benennt eine Regel, nicht automatisch eine Malwarefamilie.
+Keine Datei muss für diese Art Prüfung gestartet werden.
+
+Eine Regel besitzt Namen, optional Metadaten, strings und condition.
+Textmuster, Hexmuster und reguläre Ausdrücke haben verschiedene Syntax.
+$a ist innerhalb der Regel eine Zeichenkettenkennung.
+$a in condition fragt, ob dieses Muster in der Datei vorkommt.
+any of them und all of them verknüpfen die definierten Muster.
+
+Textregeln und kompilierte Regeln sind verschiedene Eingabeformen.
+yarac erzeugt eine kompilierte Datei; yara -C lädt sie.
+Nur eigene oder geprüfte Regeln verwenden.
+Prozessspeicheranalyse über PID ist ein anderer Umfang und hier nicht erforderlich.
+Für den Einstieg harmlose Textdateien mit und ohne eindeutigem Demo-Marker nutzen.
+
+PLATZHALTER:
+lab/regel.yar: eigene Textregel, etwa zur Erkennung eines Demo-Markers.
+lab/probe.bin: harmlose eigene Testdatei; lab/dateien/: eigener Beispieldateibaum.
+
+SCHNELLSTART:
+1. Eigene Regel mit einem eindeutigen ungefährlichen Textmarker schreiben.
+2. Zwei eigene Dateien anlegen: eine mit Marker, eine ohne.
+3. Beide einzeln prüfen.
+4. Passende Stelle mit -s und Regelmetadaten mit -m ansehen.
+5. Danach denselben kleinen Ordner rekursiv ohne Symlinkfolge prüfen.
+6. Erst nach bestandenem Vergleich die Regel kompilieren.
+
+BEISPIELE:
+# Eine eigene Datei gegen die lokale Regel prüfen.
+  $ yara lab/regel.yar lab/probe.bin
+
+# Passende Textstellen und Metadaten zur Nachprüfung anzeigen.
+  $ yara -s -m lab/regel.yar lab/probe.bin
+
+# Eigenen Dateibaum ohne Folgen von Symlinks rekursiv untersuchen.
+  $ yara -r -N lab/regel.yar lab/dateien
+
+# Nur die Anzahl passender Regeln ausgeben.
+  $ yara -c lab/regel.yar lab/probe.bin
+
+# Regeldatei für wiederholte lokale Verwendung kompilieren.
+  $ yarac lab/regel.yar lab/regel.yarc
+
+FORTGESCHRITTEN:
+Eigene harmlose Regel:
+lab/regel.yar kann folgende eigene Struktur enthalten.
+
+  rule Labor_Marker {
+    meta:
+      beschreibung = "Eigener Testmarker"
+    strings:
+      $a = "LAB_MARKER_23"
+    condition:
+      $a
+  }
+
+Die Textdatei mit Marker ist der Positivfall.
+Ein beliebiger anderer Text ist der Negativfall.
+Mit nocase ließe sich die Groß-/Kleinschreibung ändern; das wäre ein eigener Fall.
+ASCII- und UTF-16-Darstellungen benötigen passende Modifikatoren, nicht bloß andere
+Namen.
+
+# Eine harmlose eigene Positivdatei erzeugen.
+  $ printf '%s\n' LAB_MARKER_23 > lab/positiv.txt
+
+# Eine harmlose eigene Negativdatei erzeugen.
+  $ printf '%s\n' anderer-text > lab/negativ.txt
+
+# Positiven Kontrollfall mit sichtbarer Fundstelle prüfen.
+  $ yara -s -m lab/regel.yar lab/positiv.txt
+
+# Negativen Kontrollfall mit demselben Regelbestand prüfen.
+  $ yara -s -m lab/regel.yar lab/negativ.txt
+
+Kompilierte Regeln:
+Nach dem Kompilieren dieselben Kontrollen mit -C wiederholen.
+Kompiliertes Format kann versionsabhängig sein.
+Eine unbekannte kompilierte Datei besitzt weniger leicht prüfbaren Regeltext.
+Quelle und Textfassung deshalb zusammen erhalten.
+
+# Eigenen kompilierten Regelbestand gegen den Positivfall prüfen.
+  $ yara -C lab/regel.yarc lab/positiv.txt
+
+Fortgeschrittene Eingrenzung:
+Dateigröße, Header und mehrere charakteristische Muster können Fehlalarme reduzieren.
+Eine zu enge Bedingung kann Varianten übersehen.
+Mit Positiv- und Negativsammlung jede Präzisierung begründen.
+-a begrenzt Rechenzeit; Abbruch ist kein fehlender Treffer.
+
+OPTIONEN:
+-s        Passende Zeichenketten anzeigen.
+-m        Regelmetadaten ausgeben.
+-r        Verzeichnisse rekursiv durchsuchen.
+-N        Symlinks beim Durchsuchen nicht folgen.
+-c        Trefferzahl statt normaler Trefferliste ausgeben.
+-C        Bereits kompilierte Regeln laden.
+-a N      Prüfzeit in Sekunden begrenzen.
+-v        Version anzeigen.
+
+AUSGABEN LESEN:
+Illustrative eigene Ausgabe:
+  Labor_Marker lab/positiv.txt
+  0x0:$a: LAB_MARKER_23
+Regelname und Dateipfad ordnen den Treffer zu.
+Offset 0x0 ist der Beginn dieses synthetischen Beispiels.
+Mehrere Strings können zu genau einer passenden Regel gehören.
+-c zählt passende Regeln, nicht jedes einzelne Bytevorkommen.
+Ein leeres Ergebnis auf negativ.txt ist der erwartete Kontrollfall.
+Keine Ausgabe bei Parsefehler oder Timeout ist dagegen kein sauberer Negativfall.
+
+FEHLERDIAGNOSE:
+syntax error:
+Benannte Zeile, geschweifte Klammern und Abschnittssyntax prüfen.
+Textregel zuerst einzeln statt in großer Sammlung kompilieren.
+
+Unknown identifier:
+Strings brauchen Kennungen und passende Verweise in condition.
+Regelvariablen nicht mit Shellvariablen verwechseln.
+
+Nicht erwarteter Treffer:
+Fundstelle und Kodierung mit -s prüfen.
+Ein zu generischer Textmarker kann auch in harmlosen Dateien stehen.
+
+Kompilierte Regel nicht lesbar:
+-C und Format-/Versionskompatibilität kontrollieren.
+Textquelle statt fremder Binärregel verwenden.
+
+Dateibaum sehr groß:
+Rekursion, Symlinks, Größen-/Zeitgrenzen kontrollieren.
+Übersprungene Dateien und Abbrüche ausdrücklich dokumentieren.
+
+ARBEITSABLAUF:
+1. Konkretes Erkennungsmerkmal definieren.
+2. Harmlosen positiven und negativen Übungsfall anlegen.
+3. Regeltext prüfen und beide Kontrollen auswerten.
+4. Fundstellen und Metadaten nachlesen.
+5. Muster gezielt präzisieren und Kontrollen erhalten.
+6. Auf kleinen eigenen Dateibaum anwenden.
+7. Text- und kompilierte Variante gegeneinander vergleichen.
+8. Regelversion, Dateihashes und Grenzen dokumentieren.
+
+GRENZEN:
+Ein Treffer ist nur so belastbar wie Regel, Kontext und Dateizustand.
+Kein Treffer beweist keine Unbedenklichkeit. Unbekannte kompilierte Regeln
+nicht blind laden. Für reproduzierbare Befunde Regelversion, Dateihash und
+Werkzeugversion zusammen dokumentieren; Dateien nicht zur Prüfung ausführen.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ yara --help
+
+QUELLEN:
+https://www.kali.org/tools/yara/
+Geprüft: 2026-10-23

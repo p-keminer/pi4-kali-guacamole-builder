@@ -25,7 +25,6 @@ def main():
     archive = ZipFile(args.war)
     manifest = json.loads((RESOURCES / "guac-manifest.json").read_text("utf-8"))
     fragments = [(RESOURCES / name).read_text("utf-8") for name in manifest["html"]]
-    javascript = (RESOURCES / "pi4.js").read_bytes()
 
     class Handler(BaseHTTPRequestHandler):
         def send(self, body, mime="application/json", status=200):
@@ -77,6 +76,22 @@ def main():
                     '<p class="fixture-label">Native mobile Bedienleiste</p><div class="text-input-container fixture-keys"><guac-text-input></guac-text-input></div>'
                     '<p class="fixture-label" role="status">{{fixtureMessage}}</p>' + scripts + '<script src="/_controls.js"></script></body></html>')
                 self.send(markup.encode(), "text/html")
+            elif name in {"_credentials", "_shell-layout"}:
+                # Native viewport/modal/form without a tunnel. This isolates
+                # keyboard-sized layout checks from the user's live desktop.
+                index = archive.read("index.html").decode()
+                head = re.search(r"<head>(.*?)</head>", index).group(1)
+                scripts = "".join(re.findall(r"<script[^>]*>.*?</script>", index))
+                content = ('<div class="client-status-modal shown"><guac-modal>'
+                    '<guac-notification notification="parameters"></guac-notification>'
+                    '</guac-modal></div>') if name == "_credentials" else '<p>Layoutfixture · keine SSH-Verbindung</p>'
+                bottom = '' if name == "_credentials" else '<div class="text-input-container"><guac-text-input></guac-text-input></div>'
+                markup = ('<!doctype html><html ng-app="index"><head>' + head + '</head>'
+                    '<body class="client" ng-controller="pi4ControlsFixture" ng-cloak>'
+                    '<guac-viewport><div class="client-view"><div class="client-view-content" pi4-desktop-viewport>'
+                    '<div class="client-body">' + content + '</div><div class="client-bottom">' + bottom + '</div>'
+                    '</div></div></guac-viewport>' + scripts + '<script src="/_controls.js"></script></body></html>')
+                self.send(markup.encode(), "text/html")
             elif name == "_controls.js":
                 self.send(Path(__file__).with_name("preview-controls.js").read_bytes(), "application/javascript")
             elif name == "api/languages":
@@ -95,9 +110,9 @@ def main():
             elif name.startswith("api/"):
                 self.send({} if name.endswith("activeConnections") else [])
             elif name == "app.js":
-                self.send(javascript, "application/javascript")
+                self.send(b"\n".join((RESOURCES / item).read_bytes() for item in manifest["js"]), "application/javascript")
             elif name == "app.css":
-                self.send((RESOURCES / "pi4.css").read_bytes(), "text/css")
+                self.send(b"\n".join((RESOURCES / item).read_bytes() for item in manifest["css"]), "text/css")
             elif name.startswith("app/ext/pi4/"):
                 relative = name.removeprefix("app/ext/pi4/")
                 if relative not in manifest["resources"]:

@@ -1,0 +1,6 @@
+{
+  "guacamoleVersion": "1.6.0",
+  "name": "Pi4 persistent sessions",
+  "namespace": "pi4-sessions",
+  "authProviders": ["org.pi4.guacamole.Pi4SessionAuthenticationProvider"]
+}

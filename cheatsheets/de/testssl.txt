@@ -1,0 +1,201 @@
+TOOL: testssl – TLS-Protokolle, Zertifikate und HTTPS-Einstellungen prüfen
+KATEGORIE: Netzwerk
+ZWECK:
+  Einen eigenen TLS-Dienst mit ausgewählten Prüfgruppen untersuchen und
+  Transportfähigkeit, Zertifikatvertrauen und HTTP-Einstellungen unterscheiden.
+
+VORAUSSETZUNGEN:
+  In Kali heißt das Paket testssl.sh, der aufrufbare Befehl testssl.
+  Bash, OpenSSL und die Paketabhängigkeiten müssen vorhanden sein.
+  Kein sudo nötig. Eigener erreichbarer TLS-Dienst und vereinbarter Prüfzeitraum.
+  Für private Zertifikate die eigene CA-Datei vorher auf vertrauenswürdigem Weg
+  beziehen.
+
+GRUNDLAGEN:
+  TLS schützt einen Transport; HTTPS kombiniert HTTP mit TLS.
+  Protokollversion, Cipher Suite, Zertifikat und Anwendung sind getrennte Ebenen.
+  Ein erfolgreicher TLS-Handshake ist noch kein erfolgreicher HTTP-Aufruf.
+  Grundform: testssl [OPTIONEN] HOST:PORT oder HTTPS-URL.
+  Das Ziel muss am Ende stehen. Ohne Auswahl startet ein umfangreicher
+  Standardlauf mit vielen Verbindungen und weiteren Sicherheitsprüfungen.
+  Für einen Einstieg eine konkrete Gruppe wie --protocols oder
+  --server-defaults wählen, statt unbeabsichtigt das gesamte Programm aufzurufen.
+  SNI nennt den gewünschten virtuellen Host im TLS-Handshake. Bei einem
+  IP-Ziel ohne richtigen Namen kann ein anderes Zertifikat erscheinen.
+  --ip legt die Zieladresse fest, während der URI-Name für den Dienst erhalten
+  bleibt. Damit lassen sich verschiedene eigene Backends desselben Namens prüfen.
+  Eine CA-Datei schafft Vertrauen nur, wenn sie selbst vertrauenswürdig beschafft
+  wurde. Ein vom fraglichen Server heruntergeladenes Zertifikat blind zu
+  vertrauen würde die eigentliche Identitätsfrage umgehen.
+  Bewertung/Farbe ist eine Hilfestellung, kein automatischer Freigabebeschluss.
+  Das Ergebnis hängt auch von Werkzeugversion, eingebauten Listen und Client ab.
+
+PLATZHALTER:
+  lab.example.test ist der eigene HTTPS-Name auf 192.0.2.10:443.
+  198.51.100.10 ist ein zweites eigenes Backend desselben Namens.
+  lab-ca.pem ist die bereits vertrauenswürdig vorhandene private Root-CA.
+  lab-tls-protocols.json und lab-tls-defaults.json sind neue lokale Berichte.
+  SMTP-Beispiel nur, wenn derselbe eigene Lab-Server auf Port 587 STARTTLS anbietet.
+  Dokumentationsadressen durch die tatsächlichen eigenen Laborwerte ersetzen.
+
+SCHNELLSTART:
+  # Nur Protokollunterstützung des eigenen benannten Endpunkts prüfen.
+  $ testssl --color 0 --protocols --connect-timeout 5 \
+      --openssl-timeout 5 --ip 192.0.2.10 --nodns none \
+      https://lab.example.test
+  # Die Standardauswahl und Zertifikatinformationen als getrennte Gruppe lesen.
+  $ testssl --color 0 --server-defaults --connect-timeout 5 \
+      --openssl-timeout 5 --ip 192.0.2.10 --nodns none \
+      https://lab.example.test
+  --nodns none vermeidet ergänzende DNS-Abfragen bei bereits festgelegter IP.
+  Die Fristen gelten einzelnen Verbindungs-/OpenSSL-Schritten, nicht dem Gesamtlauf.
+
+BEISPIELE:
+  1. Einen Protokollbericht schreiben
+  # Für den ausgewählten Prüfumfang eine neue flache JSON-Datei erzeugen.
+  $ testssl --color 0 --protocols --connect-timeout 5 \
+      --openssl-timeout 5 --jsonfile lab-tls-protocols.json \
+      --ip 192.0.2.10 --nodns none https://lab.example.test
+  JSON speichert Befunde derselben Prüfung, keine unabhängige Gegenprobe.
+  Dateinamen nicht über mehrere Konfigurationen hinweg unbemerkt wiederverwenden.
+
+  2. Private CA gezielt einbeziehen
+  # Nur die vorhandene eigene CA zur Vertrauensprüfung ergänzen.
+  $ testssl --color 0 --server-defaults --add-ca lab-ca.pem \
+      --connect-timeout 5 --openssl-timeout 5 \
+      --ip 192.0.2.10 --nodns none https://lab.example.test
+  Die CA-Erweiterung behebt weder einen falschen Namen noch ein abgelaufenes
+  Zertifikat. Zertifikatkette und Zeit weiterhin getrennt lesen.
+
+  3. HTTPS-Header für die eigene Anwendung ansehen
+  # Nur die Header-Prüfgruppe am eigenen HTTPS-Dienst ausführen.
+  $ testssl --color 0 --headers --connect-timeout 5 \
+      --openssl-timeout 5 --ip 192.0.2.10 --nodns none \
+      https://lab.example.test
+  Header wie HSTS betreffen die HTTP-Anwendung. Ein Nicht-HTTP-TLS-Dienst
+  benötigt diese Prüfung nicht; --assume-http nicht blind erzwingen.
+  Der konkrete Antwortpfad und Weiterleitungen beeinflussen den sichtbaren Befund.
+
+  4. Forward-Secrecy-Gruppe gesondert prüfen
+  # Nur die passende Prüfgruppe statt eines pauschalen Vollscans auswählen.
+  $ testssl --color 0 --forward-secrecy --connect-timeout 5 \
+      --openssl-timeout 5 --ip 192.0.2.10 --nodns none \
+      https://lab.example.test
+  Unterstützte Schlüsselaustauschverfahren sind ein Teil der Transportpolicy.
+  Daraus folgt keine Aussage über sichere Sitzungsverwaltung der Webanwendung.
+
+  5. STARTTLS statt direktem TLS verwenden
+  # Nur für den eigenen ausdrücklich STARTTLS-fähigen SMTP-Dienst auf 587.
+  $ testssl --color 0 --starttls smtp --server-defaults \
+      --connect-timeout 5 --openssl-timeout 5 \
+      --ip 192.0.2.10 --nodns none lab.example.test:587
+  STARTTLS beginnt mit einem Anwendungsprotokoll und wechselt dann zu TLS.
+  Port 465 mit direktem TLS wäre ein anderer Ablauf; nicht vertauschen.
+
+FORTGESCHRITTEN:
+  Mehrere eigene Backends mit identischem SNI vergleichen
+  # Den gleichen Namen/Prüfumfang gezielt am zweiten eigenen Backend testen.
+  $ testssl --color 0 --server-defaults --add-ca lab-ca.pem \
+      --jsonfile lab-tls-backend2.json --connect-timeout 5 \
+      --openssl-timeout 5 --ip 198.51.100.10 --nodns none \
+      https://lab.example.test
+  Gleiches SNI und gleiche CA halten die Vergleichsfrage konstant.
+  Unterschiedliche Zertifikate können gewollt sein; SAN, Ablauf und Kette lesen.
+  Eine einzelne IP-Probe beschreibt nicht alle Standorte eines verteilten Diensts.
+
+  Mit strikter Namens-/CA-Prüfung gegenlesen
+  # Einen einzelnen Handshake mit expliziter CA und Hostnamenprüfung durchführen.
+  $ openssl s_client -connect 192.0.2.10:443 -servername lab.example.test \
+      -verify_hostname lab.example.test -verify_return_error \
+      -CAfile lab-ca.pem < /dev/null
+  Das ist ein anderer, engerer Prüfzweck als die Cipher-Aufzählung.
+  Nachfolgende EOF-/Shutdownmeldungen separat von der Zertifikatprüfung lesen.
+  Keine -k-/Vertrauen-abschalten-Option als vermeintlichen Erfolgsnachweis nutzen.
+
+  Berichte versionsbewusst verarbeiten
+  --jsonfile ist flaches, --jsonfile-pretty strukturierteres JSON.
+  Tatsächliche IDs und Felder derselben Toolversion prüfen, bevor ein Parser
+  daraus eine feste Policyentscheidung trifft.
+  --severity kann niedrigere Befunde aus JSON/CSV herausfiltern. Ein gefilterter
+  Bericht ist absichtlich unvollständig und kein Nachweis "keine weiteren Funde".
+  --append/--overwrite verändern bestehende Dateien. Für Konfigurationsvergleiche
+  getrennte neue Dateinamen wählen.
+
+OPTIONEN:
+  --protocols       Unterstützte SSL-/TLS-Protokolle und verwandte Aushandlung.
+  --server-defaults Standardauswahl, TLS-Erweiterungen und Zertifikatinformationen.
+  --headers         HTTP-Header-Prüfgruppe, nur für HTTP sinnvoll.
+  --forward-secrecy  Schlüsselaustausch-/Forward-Secrecy-Einstellungen.
+  --starttls TYP    Protokollgerechter Wechsel zu TLS, z.B. smtp oder imap.
+  --ip IP           Verbindungsadresse bei erhaltenem URI-Namen.
+  --nodns none      Ergänzende DNS-Abfragen unterdrücken; Ziel-IP bereitstellen.
+  --add-ca DATEI    Vertrauenswürdig vorhandene zusätzliche private CA.
+  --connect-timeout SEK  Frist für einzelne TCP-Verbindungsversuche.
+  --openssl-timeout SEK  Frist für entsprechende OpenSSL-Aufrufe.
+  --color 0         Keine Farb-/Steuercodes in Konsolenausgabe.
+  --jsonfile DATEI  Zusätzliche flache JSON-Befunde.
+  --jsonfile-pretty DATEI  Strukturierte JSON-Befunde.
+  --phone-out       Erlaubt zusätzliche CRL-/OCSP-Kontakte; nicht standardmäßig
+                    für die hier gezeigte interne Prüfung einschalten.
+  --file DATEI      Mehrziel-/Massenmodus; nicht für eine einzelne Laborfrage nötig.
+  --full/-U         Umfangreichere Prüfungen, keine Abkürzung für den Schnellstart.
+
+AUSGABEN LESEN:
+  Illustrative Kurzformen, keine tatsächliche Serverprüfung:
+    TLS 1.2   offered
+    TLS 1.3   offered
+    Certificate expiration ... 30 days
+    Chain of trust ... not trusted
+  offered bedeutet, dass die Probe diesen Protokollweg erfolgreich sah.
+  not offered kann eine Client-/Pfadgrenze haben; Fehlermeldungen dazu lesen.
+  "Nicht vertraut" bei privater CA ist zunächst eine Truststore-Frage,
+  kein automatischer Beleg für ein manipuliertes Zertifikat.
+  Zertifikatlaufzeit und Hostnamensbindung müssen trotzdem stimmen.
+  Ein grüner Teilbefund sagt nichts über ausgelassene Gruppen aus.
+  Toolwarnung "Prüfung nicht möglich" ist kein bestandener Sicherheitstest.
+
+FEHLERDIAGNOSE:
+  Verbindung läuft aus:
+    Richtige IP, Port und TLS-/STARTTLS-Betriebsart prüfen. Fristen nicht als
+    Gesamtlaufzeit interpretieren; viele einzelne Proben benötigen länger.
+  Falsches Zertifikat:
+    SNI/URI-Name und --ip prüfen. IP als URL kann den falschen virtuellen Host wählen.
+  Private Kette nicht vertraut:
+    Vorhandene CA-Datei aus verlässlicher Quelle und vollständige Serverkette prüfen.
+    Eine neue fremde CA nicht nur zum Erzeugen einer grünen Anzeige übernehmen.
+  Headerprüfung scheitert:
+    Prüfen, ob der Dienst wirklich HTTPS und der gewählte Pfad erreichbar ist.
+    Ein SMTP-TLS-Dienst ist kein fehlerhafter Webserver.
+  Ein Check wird übersprungen:
+    Werkzeug-/OpenSSL-Fähigkeiten und Prüfgruppe lesen; als ungetestet dokumentieren.
+  Berichte nicht vergleichbar:
+    Version, Ziel-IP, SNI, Uhrzeit, CA, Umfang und Filter abgleichen.
+    Unterschiedliche Backends oder Konfigurationen können legitime Differenzen liefern.
+
+ARBEITSABLAUF:
+  1. Eigenen Namen, IP, Port, CA und direkte TLS-/STARTTLS-Betriebsart festlegen.
+  2. Version notieren, zunächst nur --protocols ausführen.
+  3. --server-defaults mit der eigenen CA ergänzen und Namen/Laufzeit/Kette lesen.
+  4. Nur fachlich benötigte Gruppe wie --headers oder --forward-secrecy hinzufügen.
+  5. Pro Zustand neue Berichte schreiben; ausgelassene/fehlgeschlagene Checks markieren.
+  6. Auffällige Identitätsprüfung mit dem strikten Einzelhandshake gegenlesen.
+  7. Nach einer eigenen Serveränderung denselben Umfang/Endpunkt erneut vergleichen.
+  Es wird hier keine Serverkonfiguration automatisch verändert.
+
+GRENZEN:
+  Viele aktive TLS-Verbindungen; auch ausgewählte Gruppen sind keine Einzelanfrage.
+  Kein vollständiges Webanwendungs-, Konten- oder VPN-Audit.
+  Ohne --phone-out keine vollständige Online-Sperrstatusprüfung behaupten.
+  Mitgelieferte Einstufungen und Listen altern; Version und Prüfumfang angeben.
+  Die Beispiele werden durch dieses Dokument nicht ausgeführt.
+
+HILFE:
+  # Lokale Gruppen und Optionen des Kali-Befehls lesen.
+  $ testssl --help
+  # Version und verwendete Hilfsprogramme anzeigen.
+  $ testssl --version
+
+QUELLEN:
+  https://www.kali.org/tools/testssl.sh/
+  https://github.com/testssl/testssl.sh/blob/3.2/doc/testssl.1.md
+Geprüft: 2026-10-23

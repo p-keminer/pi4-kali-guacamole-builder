@@ -1,0 +1,213 @@
+TOOL: readelf – ELF-Strukturen gezielt lesen
+KATEGORIE: Reverse Engineering
+
+ZWECK:
+ELF-Metadaten unabhängig von Programmausführung lesen: Header,
+Ladesegmente, Sektionen, Symbole und dynamische Verweise.
+readelf ist besonders für die Trennung von Datei- und Loaderblick geeignet.
+
+VORAUSSETZUNGEN:
+GNU binutils readelf und eine eigene ELF-Datei.
+readelf ist ELF-spezifisch; PE/APK sind andere Formate.
+# Eigenes Labor anlegen
+  $ mkdir -p ~/lab/readelf
+# Labor öffnen
+  $ cd ~/lab/readelf
+# Eigenen kleinen Quelltext erzeugen
+  $ printf '#include <stdio.h>\nint main(void){puts("ELF-Labor");return 0;}\n' > demo.c
+# Eigenes ELF mit Debugdaten erzeugen
+  $ cc -g -O0 -o demo demo.c
+# Eingabehash lesen
+  $ sha256sum demo
+
+GRUNDLAGEN:
+ELF steht für Executable and Linkable Format.
+ELF-Header: Klasse, Endianness, Maschinentyp, Einstieg und Tabellenpositionen.
+Program Header/Segmente: welche Bereiche der Loader in den Speicher abbildet.
+Section Header: organisatorische Bereiche für Linken und Analyse.
+
+Ein Segment kann mehrere Sektionen enthalten.
+Eine Sektion wie .bss kann Speicher belegen, ohne gleiche Dateibytes zu benötigen.
+Virtuelle Adresse ist nicht identisch mit Dateioffset.
+
+ET_EXEC bezeichnet klassisches ausführbares ELF.
+ET_DYN kann eine Shared Library oder ein PIE-Programm sein.
+ET_REL ist typischer relocatabler Objektcode.
+Der Typ allein sagt nicht, wie ein unbekanntes Programm sich verhält.
+
+Symboltabellen benennen Code/Daten. .dynsym enthält dynamische Symbole,
+.symtab kann zusätzliche lokale Namen enthalten und nach Strip fehlen.
+UNDEF bedeutet außerhalb dieses Objekts zu definieren.
+NEEDED benennt deklarierte Bibliotheksabhängigkeiten, keine Laufzeitbeobachtung.
+
+PLATZHALTER:
+demo: selbst kompiliertes eigenes ELF.
+SEKTION: zuvor aus -S gelesener Name, etwa .rodata.
+ADRESSE: ELF-virtuelle Adresse, nicht automatisch Laufzeitadresse.
+Build-ID: Identifikator eines Builds, keine universelle Integritätssignatur.
+Dynamischer Interpreter: Loaderpfad im PT_INTERP-Segment.
+
+SCHNELLSTART:
+# ELF-Kopf lesen
+  $ readelf -h demo
+# Loadersegmente breit anzeigen
+  $ readelf -lW demo
+# Sektionsübersicht lesen
+  $ readelf -SW demo
+# Statische und dynamische Symbole lesen
+  $ readelf -sW demo
+# Dynamische Einträge samt Bibliotheksnamen lesen
+  $ readelf -dW demo
+
+BEISPIELE:
+1. Einstieg und Architektur bestimmen.
+# Nur Dateikopf als kleinen ersten Bericht sichern
+  $ readelf -h demo > header.txt
+
+2. Segmentrechte prüfen.
+PT_LOAD trägt R/W/E-Flags; GNU_STACK kann den gewünschten Stackstatus zeigen.
+# Rechte und Section-to-Segment-Zuordnung ansehen
+  $ readelf -lW demo
+Ein nicht ausführbarer Stack ist eine Eigenschaft, kein vollständiger
+Sicherheitsnachweis für das gesamte Programm.
+
+3. Importierte Symbole gezielt lesen.
+# Nur die dynamische Symboltabelle ansehen
+  $ readelf --dyn-syms -W demo
+
+4. Relokationen verstehen.
+# Vom Loader/Linker anzupassende Stellen anzeigen
+  $ readelf -rW demo
+
+5. Strings einer bekannten Sektion lesen.
+# Eigene konstante Zeichenkette in .rodata anzeigen
+  $ readelf -p .rodata demo
+# Dieselben Bytes hexadezimal darstellen
+  $ readelf -x .rodata demo
+
+6. Notizen und Buildkennungen lesen.
+# ELF-Notizbereiche einschließlich möglicher Build-ID lesen
+  $ readelf -nW demo
+
+FORTGESCHRITTEN:
+Dateioffset und virtuelle Adresse über PT_LOAD zuordnen:
+Liegt eine virtuelle Adresse A im dateigedeckten Segment,
+ist der Dateioffset p_offset + (A - p_vaddr).
+Nur innerhalb p_filesz ist dieser Bereich wirklich mit Dateibytes hinterlegt.
+Der zusätzliche Bereich bis p_memsz kann nullinitialisierter Speicher sein.
+Überlappungen/Ausrichtung und komplexe Formate sorgfältig behandeln.
+
+PIE kann zur Laufzeit eine Basisverschiebung erhalten.
+Statische Symbolwerte sind dann relativ zum geladenen Objekt zu interpretieren.
+Ein Textdump ist kein Live-Speichersnapshot.
+
+DWARF enthält Debugtypen, Quellzeilen und Funktions-/Variableninformationen.
+Das Lesen großer Debugbereiche kann umfangreich werden.
+# Quellzeilen des eigenen Debugbuilds zu Adressen lesen
+  $ DEBUGINFOD_URLS= readelf --debug-dump=decodedline demo
+# Kompakte Debugstrukturanzeige des eigenen Builds anfordern
+  $ DEBUGINFOD_URLS= readelf --debug-dump=info --dwarf-depth=2 demo
+
+DEBUGINFOD_URLS und Debuglinks können externe Informationen hinzuziehen.
+Bei strikt lokaler Analyse passende lokale no-follow-Optionen ergänzen,
+soweit die installierte Version sie besitzt. Keine unbekannten Debugserver
+ohne Absicht kontaktieren.
+
+Symbolversionen und ABI-Attribute sind hilfreich bei Kompatibilitätsproblemen.
+# Dynamische Symbolversionen lesen
+  $ readelf -VW demo
+# Architekturspezifische Attribute lesen
+  $ readelf -A demo
+Leere Architekturattributausgabe kann normal sein, etwa je nach ABI.
+
+Für Binärhärtung mehrere Merkmale gemeinsam lesen:
+PIE, Stackflag, RELRO und BIND_NOW sind unterschiedliche Eigenschaften.
+Ihre bloße Nennung beweist weder Ausnutzbarkeit noch vollständige Sicherheit.
+
+OPTIONEN:
+-h / --file-header      ELF-Hauptkopf.
+-l / --program-headers  Loadersegmente und Zuordnung.
+-S / --section-headers  Sektionstabelle.
+-s / --symbols          Symboltabellen.
+--dyn-syms              Dynamische Symbole.
+-r / --relocs           Relokationen.
+-d / --dynamic          Dynamische Einträge.
+-n / --notes            ELF-Notizbereiche.
+-p SEKTION              Strings eines Abschnitts.
+-x SEKTION              Hexdump eines Abschnitts.
+-W / --wide            Breite Anzeige ohne frühe Kürzung.
+-V                     Symbolversionen.
+-A                     Architekturattribute.
+--debug-dump=ART        Ausgewählte DWARF-Daten.
+
+-a ist bequem, kann aber einen sehr großen und schwer fokussierbaren Dump liefern.
+-p ist keine allgemeine Stringsuche über alle Dateibytes.
+-x zeigt Abschnittsbytes; Relokationen sind dabei nicht automatisch angewandt.
+
+AUSGABEN LESEN:
+Class: ELF64 bedeutet 64-Bit-Format, nicht eine konkrete CPU.
+Data: little endian beschreibt die Byteordnung.
+Machine: AArch64 oder Advanced Micro Devices X86-64 nennt die Architektur.
+Entry point address ist der Einstieg, gewöhnlich nicht main.
+
+LOAD Offset/VirtAddr/FileSiz/MemSiz/Flg:
+Offset ist Datei, VirtAddr ist Ladeadresse.
+MemSiz größer FileSiz kann nullinitialisierten Speicher einschließen.
+R E heißt lesbar/ausführbar, RW lesbar/schreibbar.
+
+NEEDED libc.so.6 ist eine deklarierte dynamische Abhängigkeit.
+UNDEF puts passt im Lehrprogramm zur externen Bibliotheksfunktion.
+Ein fehlender Header/Symbolbereich kann aus Strip, Format oder Beschädigung folgen.
+Warnungen über widersprüchliche Tabellen sind Befunde, nicht ignorierbare Deko.
+
+FEHLERDIAGNOSE:
+"Not an ELF file":
+Format mit file prüfen, nicht durch Erzwingen einer falschen Architektur lösen.
+# Eigene Datei identifizieren
+  $ file demo
+
+Keine .symtab:
+Datei kann gestrippte Symbole haben. --dyn-syms prüfen.
+
+Kein .rodata:
+Sektionsnamen/Organisation variieren. -SW zuerst lesen und richtigen Namen wählen.
+
+Main-Adresse unterscheidet sich vom laufenden Prozess:
+PIE/ASLR und Objektbasis berücksichtigen.
+
+Bibliothek in NEEDED fehlt im tatsächlichen Lauf:
+Ein Textbefund und reale Loaderauflösung sind verschiedene Ebenen.
+readelf startet keinen Loader und verifiziert keine Bibliotheksdateien.
+
+Debugausgabe fehlt:
+-g fehlte oder Debugdaten liegen separat. Für eigene Übung passend kompilieren.
+
+ARBEITSABLAUF:
+1. Dateityp, Hash, Klasse, Endianness und Maschine lesen.
+2. ELF-Typ und Interpreter bestimmen.
+3. PT_LOAD-Rechte und Datei-/Speichergrößen erfassen.
+4. Sektionen und Symbole zuordnen.
+5. Dynamische Einträge und Relokationen lesen.
+6. Eigene String-/Quellreferenzen plausibilisieren.
+7. Befund mit Optionen und Grenzen aufschreiben.
+
+# Lesenden Strukturbericht des eigenen ELF speichern
+  $ readelf -hlSW demo > struktur.txt
+# Dateihash als Bezugspunkt sichern
+  $ sha256sum demo > demo.sha256
+
+GRENZEN:
+readelf analysiert Metadaten, nicht vollständige Laufzeitlogik.
+Unbekannte Dateien nicht zur Abhängigkeitsprüfung mit ldd ausführen lassen.
+Für den statischen Einstieg bleiben readelf/objdump geeigneter.
+Alle Laborbeispiele wurden nur dokumentiert.
+
+HILFE:
+# Lokale Optionen lesen
+  $ readelf --help
+# ELF- und DWARF-Ausgabe vertiefen
+  $ man readelf
+
+QUELLEN:
+https://sourceware.org/binutils/docs/binutils/readelf.html
+Geprüft: 2026-10-23

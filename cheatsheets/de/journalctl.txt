@@ -1,0 +1,207 @@
+TOOL: journalctl – Systemd-Protokolle gezielt lesen
+KATEGORIE: Linux und Text
+
+ZWECK:
+Das systemd-Journal zeitlich, nach Boot, Unit oder strukturierten
+Metadaten untersuchen. journalctl liest Logs; es beweist allein nicht,
+dass eine Anwendung fachlich funktioniert.
+
+VORAUSSETZUNGEN:
+systemd-journald und Leserecht für den gewünschten Journalbereich.
+Normale Benutzer sehen mindestens die für sie zugänglichen Einträge,
+nicht zwangsläufig alle Systemmeldungen.
+sudo nur für tatsächlich benötigte fremde/systemweite Logs verwenden.
+
+Für eigene Übungsmeldungen kann logger benutzt werden.
+# Eigene harmlose Labormeldung schreiben
+  $ logger -t lab-journal 'INFO eigener Journalversuch'
+# Dieselbe Kennung lesend suchen
+  $ journalctl -t lab-journal --since '10 minutes ago' --no-pager
+Die Beispiele enthalten keine Loglöschung oder Änderung der Aufbewahrung.
+
+GRUNDLAGEN:
+Ein Journaleintrag ist mehr als eine Textzeile: Zeit, Boot-ID, UID,
+Unit, Priorität und MESSAGE sind mögliche Felder.
+Standardansicht formatiert einen Teil davon für Menschen.
+
+-b begrenzt auf einen Boot, -b -1 auf den vorherigen gespeicherten Boot.
+-u UNIT wählt eine Unit und passende Verwaltungsereignisse.
+--since/--until setzen ein Zeitfenster.
+-n N zeigt die letzten N Einträge, -f verfolgt neue Einträge.
+
+Ein Filter kann Daten ausblenden. "Keine Einträge" heißt nicht automatisch,
+dass nichts passiert ist: Rechte, Boot, Uhrzeit oder flüchtige Speicherung
+können die Sicht einschränken.
+
+Die Ausgabe öffnet häufig less. q beendet den Pager.
+--no-pager schreibt direkt; -f wartet weiterhin auf neue Daten, bis Strg-C.
+Systemjournal und Benutzerjournal nicht mit dem aktuellen SSH-Benutzer verwechseln.
+
+PLATZHALTER:
+UNIT: exakt bekannte Einheit, beispielsweise eigene lab-demo.service.
+ZEIT: lokale Zeit wie '2026-10-23 14:00:00' oder '10 minutes ago'.
+BOOT: Kennung aus --list-boots.
+PRIORITAET: emerg, alert, crit, err, warning, notice, info, debug.
+KENNUNG: von logger -t gesetzter SYSLOG_IDENTIFIER.
+
+SCHNELLSTART:
+# Letzte 50 zugängliche Meldungen des aktuellen Boots lesen
+  $ journalctl -b -n50 --no-pager
+# Gespeicherte Boots auflisten
+  $ journalctl --list-boots --no-pager
+# Kernelmeldungen des aktuellen Boots lesen
+  $ journalctl -k -b --no-pager
+# Fehler und schwerere Prioritäten des aktuellen Boots lesen
+  $ journalctl -b -p err --no-pager
+# Eigene Unitmeldungen lesen
+  $ journalctl --user -u lab-demo.service -b --no-pager
+
+BEISPIELE:
+1. Ein kleines Zeitfenster statt der gesamten Historie.
+# Eigene Kennung in den letzten zehn Minuten anzeigen
+  $ journalctl -t lab-journal --since '10 minutes ago' --no-pager
+
+2. Vergangenen Boot untersuchen.
+Nur möglich, wenn dessen Journal noch gespeichert und lesbar ist.
+# Fehler des vorherigen Boots auswählen
+  $ journalctl -b -1 -p warning --no-pager
+
+3. Einen Start beobachten.
+-f beginnt gewöhnlich mit den letzten Zeilen und folgt danach neuen Einträgen.
+# Eigene User-Unit live verfolgen
+  $ journalctl --user -u lab-demo.service -n20 -f
+Strg-C beendet das Folgen; die Unit selbst wird dadurch nicht gestoppt.
+
+4. Metadaten statt nur Text untersuchen.
+# Eigene Meldung mit allen verfügbaren Feldern lesen
+  $ journalctl -t lab-journal -n1 -o verbose --no-pager
+
+5. Text für Menschen oder Daten für Programme ausgeben.
+# Nur Nachrichten ohne Zeit-/Hostpräfix ausgeben
+  $ journalctl -t lab-journal -o cat --no-pager
+# Einzelne Journaleinträge als JSON ausgeben
+  $ journalctl -t lab-journal -o json --no-pager > ~/lab-journal.jsonl
+
+6. Einheitenübergreifende zeitliche Reihenfolge erhalten.
+# Zwei bekannte System-Units gemeinsam lesen
+  $ journalctl -b -u systemd-journald.service -u systemd-logind.service -n50 --no-pager
+
+FORTGESCHRITTEN:
+FIELD=VALUE ist ein exakter strukturierter Vergleich.
+Verschiedene Felder verknüpfen sich grundsätzlich mit UND.
+Mehrere Werte desselben Feldes bilden Alternativen.
+Ein separates + trennt alternative Ausdrucksgruppen.
+-u/-b/Zeiten begrenzen die Auswahl zusätzlich.
+
+# Eigene Kennung und eigene UID gemeinsam auswählen
+  $ journalctl SYSLOG_IDENTIFIER=lab-journal _UID="$(id -u)" --since today --no-pager
+
+--utc macht Zeitdarstellung und Interpretation mit fremden UTC-Protokollen
+leichter vergleichbar. Originale Boot-ID und Zeitzone trotzdem notieren.
+-o short-monotonic zeigt Zeit seit Boot; das ist gegen Uhrkorrekturen hilfreich,
+aber nicht ohne Bootbezug mit Kalenderzeit gleichzusetzen.
+# Kernelabfolge mit monotonem Zeitbezug lesen
+  $ journalctl -k -b -o short-monotonic -n40 --no-pager
+
+--grep filtert MESSAGE mit Regex; alte Versionen können die Option vermissen.
+Beim ersten Lesen nicht so eng filtern, dass Ursachen davor verschwinden.
+# Eigene Meldungen anhand eines regulären Ausdrucks begrenzen
+  $ journalctl -t lab-journal --grep='INFO|WARN' --no-pager
+
+--show-cursor zeigt eine Fortsetzungsposition.
+--after-cursor setzt danach fort; Cursor sind Journalpositionen, keine Uhrzeiten.
+Für langfristige automatisierte Sammlung sind Fehlerfälle wie Rotation und
+Cursorverlust gesondert zu planen.
+
+--verify prüft die innere Konsistenz gespeicherter Journaldateien.
+Es bestätigt ohne zusätzliche vertrauenswürdige Signatur-/Schlüsselprüfung
+keine vollständige Manipulationsfreiheit und keine lückenlose Erfassung.
+# Zugängliche Journaldateien lesend auf Struktur prüfen
+  $ journalctl --verify
+
+OPTIONEN:
+-b [BOOT]            Einen Boot auswählen; -1 ist relativ vorheriger.
+-u UNIT              System-Unit auswählen; mit --user User-Unit.
+--since / --until    Zeitgrenzen setzen.
+-n N                 Letzte N Einträge lesen.
+-f                   Neue Einträge verfolgen.
+-p STUFE             Diese und höhere Dringlichkeit auswählen.
+-o FORMAT            short, short-iso, cat, json, verbose und weitere.
+--utc                UTC-Zeitdarstellung verwenden.
+--no-pager           Ohne Pager schreiben.
+--list-boots         Verfügbare Bootbereiche lesen.
+--disk-usage         Speicherbelegung zugänglicher Journale lesen.
+--file=DATEI         Gesonderte Journaldatei lesen.
+
+-p err heißt Priorität 0 bis 3, nicht ausschließlich Stufe 3.
+Eine Anwendung kann einen Fehler als INFO protokollieren; Priorität ist
+nur so gut wie der Produzent.
+-o cat entfernt Metadaten aus der Darstellung, nicht aus der Quelle.
+
+AUSGABEN LESEN:
+Eine Textansicht kann sinngemäß zeigen:
+Oct 23 14:20:10 host lab-journal[1234]: INFO eigener Journalversuch
+
+host ist die protokollierte Maschine, 1234 eine Prozesskennung.
+Bei -o verbose sind _BOOT_ID und _SYSTEMD_UNIT nützlich.
+Felder mit führendem Unterstrich stammen typischerweise aus vom Journal
+erfassten Metadaten und sind nicht beliebig vom Sender gleichsetzbar.
+
+"-- No entries --" bedeutet keine Einträge für diese Sicht und Filter.
+Eine Sprungmeldung oder unterdrückte Meldungen kann auf Ratelimits hinweisen.
+Ein Exitstatus 0 ist kein Nachweis, dass der gewünschte Dienst fehlerfrei war.
+Einheiten können mehrere Prozesse und mehrere Startversuche enthalten.
+
+FEHLERDIAGNOSE:
+Vergangene Boots fehlen:
+Journale können flüchtig sein oder rotiert worden sein. --list-boots lesen,
+nicht allein aus -b -1 auf einen fehlenden Neustart schließen.
+
+Bekannte Meldung erscheint nicht:
+Zeitfenster erweitern, -p/--grep zunächst entfernen, Rechte und Manager prüfen.
+# Breiteren Kontext um die eigene Kennung lesen
+  $ journalctl -t lab-journal --since yesterday --no-pager
+
+Zeitangaben widersprechen einem anderen Protokoll:
+Zeitzone, NTP-Korrektur, Boot-ID und --utc berücksichtigen.
+
+Lange Zeilen scheinen gekürzt:
+Pagerhorizontalbewegung oder --no-pager verwenden.
+Ein Terminal kann zusätzlich visuell umbrechen.
+
+Journalzugriff verweigert:
+Eigene Userlogs zuerst lesen. Systemweite Rechte bewusst beschaffen,
+keine Journaldateirechte pauschal öffentlich machen.
+
+Hohe Belegung:
+--disk-usage ist lesend. --vacuum-* würde Historie löschen und ist keine
+Diagnoseabkürzung; Aufbewahrung separat planen.
+
+ARBEITSABLAUF:
+1. Aktuellen oder betroffenen Boot bestimmen.
+2. Unit/Kennung und grobes Zeitfenster auswählen.
+3. Ursache vor der eigentlichen Fehlermeldung mitlesen.
+4. Metadaten ausgewählter Ereignisse prüfen.
+5. Mit status/show der Unit abgleichen.
+6. Bericht mit Boot, Zeitbasis und Auswahl dokumentieren.
+
+# Lesbaren Bericht der eigenen Kennung in UTC sichern
+  $ journalctl -t lab-journal --since today --utc -o short-iso --no-pager > ~/lab-journal-bericht.txt
+# Verfügbare Boots als Kontext lesen
+  $ journalctl --list-boots --no-pager
+
+GRENZEN:
+Das Journal enthält nur erfasste und noch aufbewahrte Ereignisse.
+Ratelimits, Anwendungspuffer und Rechte können die Sicht einschränken.
+Logtexte können Zugangsdaten enthalten; Berichte vor Weitergabe prüfen.
+Die Beispiele wurden nicht ausgeführt.
+
+HILFE:
+# Lokale Filter und Formate lesen
+  $ journalctl --help
+# Strukturierte Felder vertiefen
+  $ man systemd.journal-fields
+
+QUELLEN:
+https://www.freedesktop.org/software/systemd/man/latest/journalctl.html
+Geprüft: 2026-10-23

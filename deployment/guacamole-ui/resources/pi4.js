@@ -1,4 +1,4 @@
-/* Mobile controls adapted from network-sensor; see NOTICE.txt and its MIT license. */
+/* Pi4 mobile controls. Copyright (c) 2026 p-keminer; MIT, see LICENSE.txt and NOTICE.txt. */
 'use strict';
 
 angular.module('pi4Ui', ['settings']).constant('PI4_GUAC_USERNAME', 'kali');
@@ -64,12 +64,13 @@ angular.module('pi4Ui').run(['preferenceService', 'localStorageService', '$windo
         templates.put(path, client.replace('<guac-clipboard></guac-clipboard>',
             '<div ng-init="pi4Clipboard = {open: false}"><button type="button" class="pi4-open-clipboard" ng-if="!pi4Clipboard.open" ng-click="pi4Clipboard.open = true">{{\'PI4.OPEN_CLIPBOARD\' | translate}}</button><guac-clipboard ng-if="pi4Clipboard.open"></guac-clipboard></div>'));
 
-    // With two fixed connections there is no filter. Bind the native list
-    // directly, so removing the filter does not leave its output undefined.
+    // The two native access links are enough; hide recent-history presentation
+    // without clearing its storage. Keep the unfiltered connection list.
     var homePath = 'app/home/templates/home.html';
     var home = templates.get(homePath);
     if (typeof home === 'string')
         templates.put(homePath, home
+            .replace(/<div class="header" ng-show="isRecentConnectionsVisible\(\)">[\s\S]*?<\/guac-recent-connections>/, '')
             .replace(/<guac-group-list-filter\b[\s\S]*?<\/guac-group-list-filter>/, '')
             .replace('connection-groups="filteredRootConnectionGroups"', 'connection-groups="rootConnectionGroups"'));
 
@@ -126,10 +127,8 @@ angular.module('pi4Ui').config(['$provide', function ($provide) {
                 pre: nativeLink && nativeLink.pre,
                 post: function (scope) {
                     if (nativePost) nativePost.apply(this, arguments);
-                    scope.$watch('client.protocol', function (protocol) {
-                        if (window.matchMedia('(pointer: coarse)').matches && (protocol === 'ssh' || protocol === 'vnc'))
-                            scope.emulateAbsoluteMouse = protocol === 'vnc';
-                    });
+                    // Use the native shared preference (touchpad on first phone
+                    // use) for both protocols. Keep later menu choices intact.
                     // Guacamole supplies the gestures; tmux supplies history
                     // that survives reconnects. Ignore events from other tiles.
                     scope.$on('guacClientMouseDown', function (event, mouse, client) {

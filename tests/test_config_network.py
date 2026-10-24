@@ -1,11 +1,12 @@
 import copy
 import hashlib
+import os
 from pathlib import Path
 import tempfile
 import unittest
 
 from builder.config import ConfigError, validate
-from builder.network import prepare_base, render
+from builder.network import prepare_base, prepare_ssh_alias, render
 
 
 def sample():
@@ -74,6 +75,36 @@ class ConfigurationTests(unittest.TestCase):
 
 
 class NetworkTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == 'posix', 'Linux SSH alias fixture')
+    def test_known_ssh_alias_can_be_replaced_by_own_mask(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            alias = root / "etc/systemd/system/sshd.service"
+            alias.parent.mkdir(parents=True)
+            for target in ("/usr/lib/systemd/system/ssh.service", "/lib/systemd/system/ssh.service", "ssh.service"):
+                alias.symlink_to(target)
+                prepare_ssh_alias(root)
+                self.assertFalse(alias.is_symlink())
+            alias.symlink_to("/dev/null")
+            prepare_ssh_alias(root)
+            self.assertEqual(alias.readlink(), Path("/dev/null"))
+
+    @unittest.skipUnless(os.name == 'posix', 'Linux SSH alias fixture')
+    def test_foreign_ssh_service_and_alias_are_preserved(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            alias = root / "etc/systemd/system/sshd.service"
+            alias.parent.mkdir(parents=True)
+            alias.write_text("[Service]\nExecStart=/custom/sshd\n")
+            with self.assertRaises(RuntimeError):
+                prepare_ssh_alias(root)
+            self.assertIn("/custom/sshd", alias.read_text())
+            alias.unlink()
+            alias.symlink_to("/custom/sshd.service")
+            with self.assertRaises(RuntimeError):
+                prepare_ssh_alias(root)
+            self.assertEqual(str(alias.readlink()), "/custom/sshd.service")
+
     def test_only_known_ethernet_profile_is_removed(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

@@ -1,0 +1,205 @@
+TOOL: tar – Dateisammlungen archivieren und gezielt entpacken
+KATEGORIE: Linux und Text
+
+ZWECK:
+Viele Dateien samt relativer Verzeichnisstruktur zu einem Archiv bündeln,
+dessen Inhalt prüfen und gezielt wiederherstellen. tar archiviert;
+Kompression durch gzip/xz ist eine zusätzliche Schicht.
+
+VORAUSSETZUNGEN:
+GNU tar, für .gz gzip und für .xz xz. Eigene Laborverzeichnisse verwenden.
+# Quellen und getrenntes Entpackziel anlegen
+  $ mkdir -p ~/lab/tar/quelle/texte ~/lab/tar/entpackt
+# Eigene Textdateien erzeugen
+  $ printf 'Laborinhalt\n' > ~/lab/tar/quelle/texte/notiz.txt
+# Weitere Datei mit Leerzeichen im Namen erzeugen
+  $ printf 'zweite Datei\n' > ~/lab/tar/quelle/'datei zwei.txt'
+# Zum übergeordneten Labor wechseln
+  $ cd ~/lab/tar
+Ein unbekanntes Archiv zunächst nur auflisten; niemals als root blind
+in / oder in ein bereits gefülltes wichtiges Verzeichnis entpacken.
+
+GRUNDLAGEN:
+Grundform: tar OPERATION OPTIONEN
+-c erstellt, -t listet, -x entpackt, -d vergleicht mit Dateien.
+Genau eine dieser Hauptoperationen wählen.
+-f ARCHIV benennt die Archivdatei. Ohne -f ist das Ziel nicht zuverlässig
+die gewünschte Datei; die Standardgerätewahl hängt von der Umgebung ab.
+
+-C VERZEICHNIS wechselt die Bezugsbasis für nachfolgende Dateinamen.
+tar -C quelle -cf paket.tar . speichert relative Namen ab Punkt.
+Das vermeidet die Abhängigkeit vom absoluten eigenen Homepfad.
+
+.tar ist ein Archiv, .tar.gz/.tgz zusätzlich gzip-komprimiert,
+.tar.xz zusätzlich xz-komprimiert.
+Kompression macht ein Archiv nicht vertraulich und authentifiziert es nicht.
+Eine Prüfsumme bestätigt Herkunft nur mit einem vertrauenswürdigen
+Vergleichswert und einem dazu passenden Vertrauensmodell.
+
+PLATZHALTER:
+ARCHIV: neu anzulegende paket.tar oder paket.tar.gz.
+QUELLE: eigenes quelle-Verzeichnis.
+ZIEL: leeres eigenes Entpackverzeichnis.
+MITGLIED: exakter im Archiv gespeicherter Pfad, etwa ./texte/notiz.txt.
+Mitgliedsnamen vor gezielter Extraktion durch -t feststellen.
+
+SCHNELLSTART:
+# Relatives Archiv der eigenen Quelle erzeugen
+  $ tar -C quelle -cf paket.tar .
+# Inhalt ohne Entpacken auflisten
+  $ tar -tf paket.tar
+# Mit Dateirechten, Größe und Zeit auflisten
+  $ tar -tvf paket.tar
+# In das getrennte eigene Ziel entpacken
+  $ tar -xf paket.tar -C entpackt
+# Wiederhergestellte Datei mit dem Original vergleichen
+  $ diff -u quelle/texte/notiz.txt entpackt/texte/notiz.txt
+
+BEISPIELE:
+1. Komprimiertes Archiv erstellen und testen.
+# gzip-Kompression einschalten
+  $ tar -C quelle -czf paket.tar.gz .
+# Kompressionsstrom auf interne Fehler prüfen
+  $ gzip -t paket.tar.gz
+# Archivstruktur zusätzlich lesend durchlaufen
+  $ tar -tzf paket.tar.gz
+
+2. Ein Mitglied lesen, ohne es in den Dateibaum zu schreiben.
+-O schickt den Dateiinhalt an stdout; für eine einzelne Textdatei geeignet.
+# Bekannte eigene Notiz direkt anzeigen
+  $ tar -xOf paket.tar ./texte/notiz.txt
+
+3. Ein ausgewähltes Mitglied separat wiederherstellen.
+# Neues eigenes Auswahlziel anlegen
+  $ mkdir -p einzeln
+# Exakten zuvor gelisteten Mitgliedsnamen extrahieren
+  $ tar -xf paket.tar -C einzeln ./texte/notiz.txt
+
+4. Bestimmte eigene Dateien ausschließen.
+Das Muster wird von tar interpretiert, daher in der Shell quotieren.
+# Cachemuster bereits beim Erstellen auslassen
+  $ tar -C quelle --exclude='*.cache' -czf ohne-cache.tar.gz .
+
+5. Dateiliste mit sicheren NUL-Grenzen verwenden.
+--null verhindert Zeilenzerlegung; --verbatim-files-from verhindert,
+dass Listeneinträge als tar-Optionen interpretiert werden.
+# Ausgewählte eigene TXT-Dateien mit relativen Namen archivieren
+  $ find quelle -type f -name '*.txt' -print0 | tar --null --verbatim-files-from -T - -cf auswahl.tar
+
+6. Inhalt mit dem vorhandenen Quellbaum vergleichen.
+# Archivmitglieder gegen dieselbe relative Basis vergleichen
+  $ tar -C quelle -df paket.tar
+
+FORTGESCHRITTEN:
+Bei unbekannten Archiven vorab Pfade, Symlinks und Hardlinks beurteilen.
+tar besitzt Schutzmechanismen für absolute Namen und .., doch Optionen,
+Links und vorhandene Zielstrukturen machen Isolation weiterhin sinnvoll.
+Nicht -P/--absolute-names verwenden, wenn relative Extraktion beabsichtigt ist.
+
+--strip-components=N entfernt N führende Pfadbestandteile beim Entpacken.
+Erst listen: zu viele entfernte Bestandteile lassen Mitglieder verschwinden.
+# Ein eigenes Archiv mit führendem quelle-Ordner erzeugen
+  $ tar -cf mit-ordner.tar quelle
+# Frisches Ziel für abgeschnittenen führenden Ordner anlegen
+  $ mkdir -p ohne-vorspann
+# Den zuvor geprüften ersten Pfadbestandteil entfernen
+  $ tar -xf mit-ordner.tar -C ohne-vorspann --strip-components=1
+
+--keep-old-files verweigert das Überschreiben vorhandener Dateien.
+--skip-old-files überspringt sie; damit kann ein unvollständig aktualisierter
+Mischstand entstehen. Status und Warnungen bewusst lesen.
+# Vorhandene Dateien im eigenen Ziel vor Überschreiben schützen
+  $ tar -xf paket.tar -C entpackt --keep-old-files
+
+-x ohne root kann Eigentümer nicht beliebig wiederherstellen.
+ACLs, erweiterte Attribute und SELinux-Kontexte brauchen gesonderte Optionen
+und ein geeignetes Dateisystem. Ein tar-Archiv allein ist kein bewiesenes
+vollständiges Systembackup.
+
+Für reproduzierbare Releases müssen Reihenfolge, Zeiten und Eigentümer
+bewusst normalisiert werden. Nicht einfach Produktionsmetadaten verändern.
+Ein solches Releaseverfahren ist etwas anderes als ein beweiserhaltendes Backup.
+
+OPTIONEN:
+-c / -t / -x / -d     Erstellen / Listen / Entpacken / Vergleichen.
+-f ARCHIV              Archivpfad; Argument gehört direkt zu -f.
+-C VERZEICHNIS         Basis für nachfolgende Dateinamen ändern.
+-v                     Mitglieder ausführlich anzeigen.
+-z / -J                gzip- / xz-Kompression.
+-O                     Extrahierte Dateiinhalte nach stdout.
+-T DATEI               Mitgliedsnamen aus einer Liste lesen.
+--null                 -T-Liste mit NUL als Ende lesen.
+--verbatim-files-from  Einträge nicht als Steueroptionen interpretieren.
+--exclude=MUSTER       Passende Mitglieder auslassen.
+--strip-components=N   Pfadvorspann beim Entpacken entfernen.
+--keep-old-files       Vorhandene Zieldateien nicht ersetzen.
+
+-vf und -fv mit Argumenten sorgfältig lesen; -f verbraucht einen Dateinamen.
+Archivdatei außerhalb des Quellbaums anlegen, sonst kann sie selbst
+zum Kandidaten werden. GNU tar warnt teilweise, dennoch Pfade sauber trennen.
+An bestehende komprimierte Archive nicht mit -r anhängen.
+
+AUSGABEN LESEN:
+Eine ausführliche Liste kann so aussehen:
+-rw-r--r-- name/grp  12 2026-10-23 12:00 ./texte/notiz.txt
+Die Felder zeigen Typ/Rechte, Eigentümer, Größe, Zeit und Mitgliedsnamen.
+Ein führendes l bezeichnet einen symbolischen Link.
+Die Liste ist Metadatenanzeige, kein Beweis für ungefährlichen Inhalt.
+
+Beim Vergleichen kann "Contents differ" einen echten Inhaltsunterschied zeigen.
+Beim Erstellen bedeutet Status 1 bei GNU tar oft zwischenzeitlich
+geänderte Eingabedateien; beim Vergleich Unterschiede.
+Status 2 bezeichnet einen schwerwiegenden Fehler.
+Zusätzlich können Fehler von Kompressionsunterprogrammen relevant sein.
+
+FEHLERDIAGNOSE:
+"Not found in archive":
+Mitglied heißt anders, etwa mit ./ davor. -tf lesen und exakt übernehmen.
+
+"Unexpected EOF" / "Unexpected end of file":
+Archiv oder Kompressionsstrom möglicherweise abgeschnitten. Hash und Größe
+gegen vertrauenswürdige Quelle prüfen; nicht wiederholt in dasselbe Ziel entpacken.
+
+"file changed as we read it":
+Quelle wurde während der Sicherung verändert. Konsistenten Quellstand schaffen,
+statt die Warnung durch eine Erfolgsbehauptung zu ersetzen.
+
+Datei ist nach Extraktion am falschen Ort:
+-C und gespeicherten Pfad gemeinsam betrachten. Kein -P als Schnelllösung.
+
+"Cannot open" oder "Permission denied":
+Quell-/Zielrechte und freien Platz prüfen; nicht blind sudo ergänzen.
+# Platz des Laborziels lesend prüfen
+  $ df -h ~/lab/tar
+
+ARBEITSABLAUF:
+1. Quelle und Zielpfade voneinander trennen.
+2. Relatives Archiv erstellen.
+3. Kompressionsstrom testen, Archivmitglieder listen.
+4. In neues eigenes Verzeichnis extrahieren.
+5. Eine Inhalts-/Hashprüfung der wiederhergestellten Dateien durchführen.
+6. Erst danach das Archiv als brauchbare Sicherung bewerten.
+
+# Inhaltsvergleich des eigenen kompletten Baums
+  $ diff -r quelle entpackt
+# Archivhash als eigenes Prüfprotokoll erzeugen
+  $ sha256sum paket.tar.gz > paket.tar.gz.sha256
+# Gespeicherten lokalen Hash später erneut prüfen
+  $ sha256sum -c paket.tar.gz.sha256
+
+GRENZEN:
+tar entschlüsselt keine ZIP-Dateien und scannt keine Schadsoftware.
+Ein erfolgreicher gzip-Test beweist nicht vollständige Archivsemantik.
+Aktiv veränderte Anwendungen benötigen eigene konsistente Backupverfahren.
+Diese Laborbefehle wurden nicht ausgeführt.
+
+HILFE:
+# Lokale Optionen lesen
+  $ tar --help
+# GNU-Handbuch öffnen
+  $ info tar
+
+QUELLEN:
+https://www.gnu.org/software/tar/manual/tar.html
+https://www.gnu.org/s/gzip/manual/gzip.html
+Geprüft: 2026-10-23

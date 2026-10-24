@@ -1,0 +1,158 @@
+TOOL: gau – Historisch bekannte URLs aus öffentlichen Indizes sammeln
+KATEGORIE: OSINT
+
+ZWECK:
+URL-Hinweise aus Archiv- und Indexdiensten für eine eigene Domain abfragen.
+Die Treffer werden dabei nicht automatisch als aktuelle Seiten aufgerufen.
+
+VORAUSSETZUNGEN:
+Installiertes gau, Internetzugang zu den verwendeten Archivdiensten.
+Nur eigene freigegebene Domains verwenden; Anbieterlimits beachten.
+
+GRUNDLAGEN:
+gau fragt öffentliche Indizes nach bekannten URLs ab.
+Es crawlt die Zielanwendung nicht selbst.
+Quellen sind unter anderem Wayback, Common Crawl, OTX und URLScan.
+Ein Fund bedeutet, dass ein Dienst eine URL kannte.
+Heutiger Betrieb oder heutiger Eigentumsbezug folgen daraus nicht.
+
+--from und --to erwarten JJJJMM, kein Tagesdatum.
+Status-/MIME-Filter betreffen verfügbare Indexmetadaten.
+Sie messen keinen aktuellen HTTP-Status des Zielservers.
+--subs bezieht zusätzliche Subdomainhinweise ein.
+
+Die reservierte .test-Domain besitzt normalerweise keinen Archivbestand.
+Eine leere Ausgabe ist dafür ein erwarteter Kontrollfall.
+Für eine echte Inventur nur eigene erlaubte Domains einsetzen.
+Suchbegriffe werden an externe Anbieter übertragen.
+Passive Recherche ist deshalb kein rein lokaler Betriebsmodus.
+
+PLATZHALTER:
+lab.example.test: reservierte Beispieldomain, normalerweise ohne Archivtreffer.
+lab/domains.txt: eigene erlaubte Domains; ausgabe/ besteht bereits.
+
+SCHNELLSTART:
+1. Eigene Domain und gewünschten Zeitraum festlegen.
+2. Mit einer einzigen Quelle beginnen.
+3. Leere .test-Antwort als möglichen erwarteten Zustand verstehen.
+4. Bei echten eigenen Domains Quelle und Zeitbezug erhalten.
+5. Archivstatus nicht mit heutiger Erreichbarkeit verwechseln.
+6. Ergebnisliste zunächst lokal sichten, nicht unmittelbar scannen.
+
+BEISPIELE:
+# URLs nur aus dem Wayback-Index abfragen.
+  $ gau --providers wayback lab.example.test
+
+# Bekannte Bild- und Schriftendungen aus dem Ergebnis entfernen.
+  $ gau --blacklist png,jpg,woff lab.example.test
+
+# Einen historischen Zeitraum in Monatsschreibweise auswählen.
+  $ gau --from 202401 --to 202412 lab.example.test
+
+# Kontrollierte Domainliste mit einem Worker als JSON ausgeben.
+  $ gau --threads 1 --json < lab/domains.txt > ausgabe/gau.jsonl
+
+# Lokale Fassung anzeigen.
+  $ gau --version
+
+FORTGESCHRITTEN:
+Quellenvergleich:
+Indizes erfassen unterschiedliche Zeiträume und Ressourcentypen.
+Mehrere Quellen können mehr Treffer und mehr Dubletten liefern.
+Für die Fehlerdiagnose zunächst getrennt abfragen.
+
+# Wayback für einen definierten eigenen Beispielzeitraum verwenden.
+  $ gau --providers wayback --from 202401 --to 202412 lab.example.test
+
+# Eine andere passive Quelle mit demselben Begriff vergleichen.
+  $ gau --providers commoncrawl lab.example.test
+
+Parametervarianten:
+--fp fasst Varianten desselben Endpunkts zusammen.
+Das spart Übersicht, kann aber unterschiedliche Fachfunktionen verdecken.
+Ungefilterten Rohbestand und verdichtete Arbeitsliste nebeneinander behalten.
+
+# Historische Endpunktvarianten zur lokalen Sichtung zusammenfassen.
+  $ gau --fp --providers wayback lab.example.test > ausgabe/endpunkte.txt
+
+Metadatenfilter:
+--mc und --mt wählen gespeicherte Status-/MIME-Eigenschaften.
+Nicht jeder Provider liefert dieselben Felder.
+Ein gespeicherter 200-Status ist keine aktuelle Verfügbarkeitsprüfung.
+
+# Bekannte HTML-Antworten aus dem ausgewählten Archiv anfordern.
+  $ gau --providers wayback --mc 200 --mt text/html lab.example.test
+
+Lokale Auswertung:
+Dateiendungen auszublenden ist kein Scopefilter.
+Vor Folgeprüfungen Host, Port, Pfad und aktuellen Eigentumsbezug kontrollieren.
+Historische URLs können personenbezogene Werte oder alte Token enthalten.
+Für einen geteilten Bericht diese Parameter entfernen.
+Anbieterlimits und fehlende Zeitmetadaten als Abdeckungsgrenzen nennen.
+Keine aktive Folgepipeline allein aufgrund eines Archivfunds starten.
+
+OPTIONEN:
+--providers LISTE  Datenquellen auswählen, beispielsweise wayback.
+--from JJJJMM      Beginn des Archivzeitraums setzen.
+--to JJJJMM        Ende des Archivzeitraums setzen.
+--blacklist LISTE  Dateiendungen aus Ergebnissen ausschließen.
+--threads N        Zahl paralleler Worker festlegen.
+--timeout N        Anfragewartezeit in Sekunden setzen.
+--json             Strukturierte Ausgabe verwenden.
+--o DATEI          Ergebnisse in Datei schreiben.
+
+AUSGABEN LESEN:
+Illustrative eigene Archivzeile:
+  http://lab.example.test/hilfe?thema=rot
+Dies ist ein historischer Kandidat, keine soeben besuchte Seite.
+Ein Archivdatum beschreibt den Erfassungsbezug des Index.
+Unterschiedliche Parameterreihenfolge kann dieselbe Funktion abbilden.
+JSON-Metadaten hängen von der Quelle ab.
+Eine leere Datei kann gültiges Resultat oder Anbieterproblem sein.
+Fehlerkanal und Quellenvergleich gemeinsam lesen.
+Die Beispiel-URL ist kein tatsächlicher Archivnachweis.
+
+FEHLERDIAGNOSE:
+Keine Treffer:
+Bei .test normal; bei eigener echter Domain Quelle und Zeitraum vergleichen.
+Fehlende Archivierung beweist keine fehlenden früheren Seiten.
+
+Config file not found:
+Standardwerte können trotzdem greifen.
+Für Wiederholbarkeit eigene Konfiguration ausdrücklich auswählen.
+
+429/Quota:
+Workerzahl klein halten und Providerlimits beachten.
+Fehlende Quelle als unvollständig dokumentieren.
+
+Datumsfilter unerwartet:
+JJJJMM und providerabhängige Unterstützung prüfen.
+Fehlende Indexfelder nicht als heutigen Serverzustand deuten.
+
+Fremde Hosts:
+Subdomainauswahl und gespeicherte Redirectbezüge prüfen.
+Jeden Kandidaten vor aktiver Folgehandlung neu auf Scope bewerten.
+
+ARBEITSABLAUF:
+1. Domain, erlaubte Subdomains und Zeitraum festlegen.
+2. Einzelquellen getrennt abfragen.
+3. Rohbestand mit Quellenbezug behalten.
+4. Varianten nur für die Arbeitsansicht zusammenfassen.
+5. Historische Angaben von aktuellen Beobachtungen trennen.
+6. Eigentumsbezug vor aktiver Bestätigung klären.
+7. Vertrauliche URL-Parameter vor Weitergabe entfernen.
+8. Nicht verfügbare Quellen und Limits offen nennen.
+
+GRENZEN:
+Archivdaten können veraltet, unvollständig oder ohne aktuellen Besitzerbezug
+sein. Passive Domainrecherche kontaktiert trotzdem externe Anbieter und
+offenbart ihnen den Suchbegriff. Eine leere Antwort beweist kein leeres Inventar.
+Keine gefundenen URLs ungeprüft an aktive Scanner weiterreichen.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ gau -h
+
+QUELLEN:
+https://raw.githubusercontent.com/lc/gau/master/README.md
+Geprüft: 2026-10-23

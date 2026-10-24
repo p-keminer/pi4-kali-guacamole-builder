@@ -1,0 +1,249 @@
+TOOL: burpsuite – HTTP-Verkehr einer eigenen Webanwendung untersuchen
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+Anfragen und Antworten im lokalen Proxy ansehen und manuell vergleichen.
+Manuelle Versuche und eine kleine selbst definierte Eingabereihe vergleichen.
+
+VORAUSSETZUNGEN:
+Installiertes Burp, passende Java-Laufzeit und grafische Sitzung.
+Nur einen eigenen Laborbrowser bewusst mit dem lokalen Proxy verbinden.
+
+GRUNDLAGEN:
+Ein HTTP-Request besteht aus Methode, Pfad, Headern und optional einem Body.
+Der Browser schickt ihn zum Server; Burp kann als lokaler Vermittler mitlesen.
+Proxy ist der Verkehrseingang, HTTP history die Aufzeichnung der Kommunikation.
+Repeater wiederholt genau eine ausgewählte Anfrage nach manueller Bearbeitung.
+Comparer hilft, zwei Antworten unabhängig von wechselnden Zeitwerten zu vergleichen.
+Decoder übersetzt Darstellungen wie URL-Encoding; er entschlüsselt keine TLS-Sitzung.
+
+Scope bezeichnet ausdrücklich erlaubte Hosts, Ports und gegebenenfalls Pfade.
+Ein Scopefilter in der Anzeige ist nicht automatisch eine Netzwerksperre.
+Interception hält Requests an, bevor sie weitergehen; History sammelt auch dann,
+wenn Intercept ausgeschaltet ist. Ein hängender Browser kann darauf warten.
+Ein Status 200 bedeutet nur eine HTTP-Antwort, nicht einen korrekten Geschäftsvorgang.
+
+Zum Üben eignen sich eine eigene Suchseite und ein Formular mit synthetischen Daten.
+Die Laboranwendung braucht nachvollziehbare Antworten auf q=rot und q=blau.
+Keine echten Konten, produktiven Cookies oder privaten Browserprofile verwenden.
+Die unten genannte Projektdatei ist bei editionsabhängiger Projektunterstützung
+optional.
+
+PLATZHALTER:
+lab/projekt.burp: eigene Projektdatei; Dateiprojekte sind editionsabhängig.
+lab/burp.json: zuvor exportierte, geprüfte Projekteinstellungen.
+
+SCHNELLSTART:
+1. Burp starten und ein temporäres Projekt wählen, falls keine Datei nötig ist.
+2. Unter Proxy den eingebauten Browser öffnen; sein Verkehr ist passend vorbereitet.
+3. Target/Scope auf die eigene Labor-URL beschränken.
+4. Intercept zunächst ausschalten und im Labor eine harmlose Suchanfrage auslösen.
+5. In HTTP history Host, Methode, Pfad und Antwortstatus dieser Anfrage auswählen.
+6. Über das Kontextmenü Send to Repeater eine Kopie zum manuellen Vergleich öffnen.
+7. In Repeater nur einen ungefährlichen Parameter ändern und einmal Send betätigen.
+8. Original und Änderung zusammen mit dem erwarteten Ergebnis dokumentieren.
+
+BEISPIELE:
+# Oberfläche ohne zusätzliche Erweiterungen öffnen.
+  $ burpsuite --disable-extensions
+
+# Versionsangaben für einen nachvollziehbaren Befund anzeigen.
+  $ burpsuite --version
+
+# Eigenes Projekt öffnen; laufende Scanner nicht automatisch fortsetzen.
+  $ burpsuite --project-file=lab/projekt.burp --disable-extensions
+
+# Vorbereitete Laboreinstellungen laden.
+  $ burpsuite --config-file=lab/burp.json --disable-extensions
+
+# Lokale Diagnoseinformationen lesen.
+  $ burpsuite --diagnostics
+
+FORTGESCHRITTEN:
+Manuelles Formularverständnis:
+Im Raw-Editor unterscheiden sich Queryparameter und Formularkörper.
+GET /suche?q=rot hat q im Pfad; POST /suche kann q=rot im Body enthalten.
+Content-Type bestimmt dessen Darstellung, etwa Form-Encoding oder JSON.
+Nicht denselben Parameter an zwei Stellen ändern: sonst ist die Ursache unklar.
+Die Parseransicht erleichtert das Lesen; Raw zeigt den tatsächlich übertragenen Text.
+
+Repeater als kontrolliertes Experiment:
+Eine Baseline unverändert senden und die Antwort speichern.
+Danach genau einen Testwert ändern, beispielsweise rot zu blau.
+Status, Content-Type, relevante Ergebniszeile und Antwortlänge vergleichen.
+Bei Zeitstempeln oder zufälligen IDs nicht den gesamten Body blind gleichsetzen.
+Ein HTTP-Redirect kann eine erfolgreiche Formularverarbeitung anzeigen.
+Nicht ohne Prüfung folgen, wenn er den festgelegten Laborhost verlassen würde.
+
+GUI-Arbeitsablauf für Sitzungen:
+Tabs mit dem jeweiligen Fall benennen, etwa Suche-Baseline und Suche-Farbwechsel.
+Interessante History-Zeilen kommentieren und mit Hervorhebungsfarbe markieren.
+Im Inspector Parameter und Cookies lesen, bevor ein Request wiederholt wird.
+Repeater arbeitet mit einer Kopie; Browserzustand und Token können inzwischen wechseln.
+Für CSRF-geschützte Formulare einen frisch im Browser erzeugten Request verwenden.
+Bei Sitzungsfehlern neu anmelden statt Authentifizierungslogik zu umgehen.
+
+HTTPS im Labor:
+Der eingebaute Browser vermeidet viele manuelle Proxyprobleme.
+Bei einem separaten Browser nur dessen Laborprofil konfigurieren.
+Dort die eigene Burp-CA gezielt vertrauen und nach dem Versuch wieder entfernen.
+Keine Zertifikatsprüfung des Betriebssystems global abschalten.
+Ein TLS-Problem zuerst von einem HTTP-Fehler und einem Proxyfehler unterscheiden.
+
+Projektübergabe:
+Nur benötigte Requests/Responses exportieren; Cookies und Tokens redigieren.
+Mit einem Kollegen dieselbe einzelne Baseline reproduzieren, nicht die ganze History.
+Automatische Scanner und Erweiterungen benötigen eine separate Umfangsentscheidung.
+
+Nachvollziehbare Eingabereihe mit Intruder:
+Die eigene Suchseite soll rot, blau und gruen als bekannte Testwerte verarbeiten.
+Einen gültigen Request aus History über Send to Intruder übernehmen.
+Im Positionsbereich zuerst alle automatisch gesetzten Markierungen entfernen.
+Nur den vorhandenen Wert von q als genau eine Position markieren.
+Für eine Position genügt der Typ Sniper; keine Kombination vieler Felder nötig.
+Als einfache Liste exakt die drei eigenen Farbwerte eintragen.
+Die Vorschau muss weiterhin denselben Host, Port, Pfad und Parameternamen zeigen.
+Parallelität möglichst auf eine Anfrage setzen und die kleine Reihe beobachten.
+Je nach Edition ist Intruder langsamer oder besitzt weniger Einstellmöglichkeiten.
+Keine Passwortliste und keine Anmeldefunktion für diese Übung verwenden.
+
+Die Ergebnistabelle enthält eine Zeile je gesendeter Variation.
+Nach Status oder Länge sortieren, dann jeden Unterschied im Response prüfen.
+Ein längerer Farbname erklärt schon einen Längenunterschied.
+Über das Kontextmenü einen auffälligen Fall wieder an Repeater senden.
+Er muss dort mit demselben Sessionzustand reproduzierbar sein.
+Ein Markierungsfehler kann statt des Wertes den Parameternamen verändern.
+Das ist eine andere Frage und gehört in einen eigenen Versuch.
+
+Comparer und Decoder praktisch:
+Die rot- und blau-Antwort jeweils über Send to Comparer übernehmen.
+Im Comparer beide Einträge auswählen und einen Text-/Wortvergleich öffnen.
+Die Ergebniszeile von zufälligen IDs, Zeitwerten und CSRF-Feldern unterscheiden.
+Bei Binärformaten kann der Bytevergleich hilfreicher als eine Textdarstellung sein.
+Im Decoder die eigene Zeichenfolge Farbe%20blau als URL-kodierten Text lesen.
+Einfaches Dekodieren ergibt Farbe blau; es sendet keine Zielanfrage.
+Nach jeder Umwandlung prüfen, ob doppelte Kodierung vorliegt.
+Keinen bereits normalisierten Wert versehentlich erneut URL-dekodieren.
+Base64 ist eine Darstellung, kein Nachweis von Verschlüsselung oder Geheimhaltung.
+
+Zwei eigene Rollen vergleichen:
+Für eine Zugriffskontrollübung zwei synthetische Testkonten A und B vorbereiten.
+Beide Rollen erhalten ausdrücklich definierte eigene Labordatensätze.
+Separate Browserprofile beziehungsweise getrennte Sessions verwenden.
+Zunächst für jede Rolle einen erlaubten normalen Request erfassen.
+Den Request jeweils mit seiner eigenen Session in Repeater nachweisen.
+Erst danach genau den erwarteten Rollenunterschied am eigenen Testdatensatz prüfen.
+Sitzungscookies nicht versehentlich aus Profil A in die Baseline von B übernehmen.
+Das erwartete Ergebnis, etwa 403 für einen gesperrten Laborfall, vorher festlegen.
+Eine sichtbare Schaltfläche ist keine serverseitige Berechtigungsprüfung.
+Eine verweigerte Anfrage darf die normale erlaubte Funktion nicht gleichzeitig brechen.
+
+WebSocket-Grundfall:
+Falls die eigene Laborapp einen harmlosen Chat mit synthetischen Texten hat,
+den HTTP-Upgrade-Request und den folgenden Nachrichtenverlauf getrennt ansehen.
+WebSockets history zeigt Frames statt normaler einzelner HTTP-Antwortseiten.
+Richtung, Zeit und Verbindung zum ursprünglichen Handshake gehören zum Befund.
+Ein Textframe kann JSON enthalten; Textinhalt und Frameart nicht verwechseln.
+Binäre oder unbekannte Nachrichten zuerst nur lesen und fachlich zuordnen.
+Für die Übung nur eine bekannte Nachricht wie Laborfarbe blau wiederholen.
+Client- und Serverzustand können Wiederholung ohne neue Verbindung ablehnen.
+
+Scanner und Edition:
+Burp Scanner ist eine Professional-Funktion; Community-Befunde manuell erarbeiten.
+Eine passive Prüfung vorhandener Antworten und ein aktiver Audit sind verschieden.
+Für einen vereinbarten aktiven Laborlauf einzelne URL und erlaubte Prüfarten wählen.
+Vor Start die angezeigte Taskkonfiguration und gegebenenfalls Loginzustand lesen.
+Eine Crawl-Aufgabe kann mehr Seiten erreichen als die ausgewählte Startseite.
+Fortschritt, Requestlast und Änderungen in der rücksetzbaren App beobachten.
+Ein Scannerhinweis wird erst durch nachvollziehbare Reproduktion zum eigenen Befund.
+Vor Projektende Tasks anhalten und erst dann die Sitzung sichern.
+
+OPTIONEN:
+--disable-extensions  Erweiterungen beim Start nicht laden.
+--project-file       Projektdatei öffnen, gegebenenfalls neu anlegen.
+--config-file        Projekteinstellungen aus JSON laden.
+--user-config-file   Benutzereinstellungen aus Datei laden.
+--diagnostics        Laufzeitdiagnose ausgeben.
+--version            Versionsdetails anzeigen.
+
+AUSGABEN LESEN:
+Illustratives eigenes Laborbeispiel, keine gemessene Sitzung:
+  Request: GET /suche?q=rot HTTP/1.1
+  Response: HTTP/1.1 200 OK
+  Content-Type: text/html
+  Ergebnis: Farbe rot
+Nach q=blau sollte nur die fachlich erwartete Ergebnisstelle wechseln.
+Ein Unterschied in Content-Length allein ist noch kein Sicherheitsbefund.
+In History bedeuten Host und Port das tatsächliche Kommunikationsziel.
+Eine markierte Zeile ohne Antwort kann noch im Intercept liegen.
+Timingwerte sind durch Browser, Proxy und Server beeinflusst.
+Eine Intruderreihe mit drei Werten sollte drei fachlich zuordenbare Resultate haben.
+Zusätzliche Redirects oder Requestwiederholungen im Verkehrsverlauf gesondert erklären.
+Ein WebSocket-Textframe mit Laborfarbe blau ist eine Nachricht, kein HTTP-Status 200.
+
+FEHLERDIAGNOSE:
+Browser lädt endlos:
+Im Proxy prüfen, ob Intercept on eine Anfrage zurückhält.
+Den erlaubten Request bewusst Forward senden oder Intercept ausschalten.
+Nicht mehrfach Reload drücken und dadurch Formulare doppelt auslösen.
+
+History bleibt leer:
+Zuerst den eingebauten Browser und die richtige History-Filterung prüfen.
+Bei separatem Browser Listeneradresse, Proxyport und Ausnahmeliste vergleichen.
+Loopbackziele können vom Browser am Proxy vorbeigeführt werden.
+
+TLS-Vertrauensfehler:
+CA des tatsächlich laufenden Burp-Projekts mit dem Laborprofil abgleichen.
+Ablaufdatum, Hostname und Systemzeit prüfen; keinen globalen Unsicher-Modus nutzen.
+
+Repeater erhält 403 statt normalem Ergebnis:
+Tokenablauf, Cookies, Origin und Reihenfolge der Formulare prüfen.
+Einen frischen Browserrequest als Baseline verwenden.
+Nicht automatisch mehr Requests oder Passwortversuche starten.
+
+Projekt lässt sich nicht öffnen:
+Edition, Projektformat, Schreibrechte und eine unveränderte Sicherung prüfen.
+Automatische Reparatur nicht auf der einzigen Originaldatei versuchen.
+
+Intruder verändert das falsche Feld:
+Positionsmarkierungen und Requestvorschau kontrollieren.
+Nur den Wert q markieren; zusätzliche automatisch erkannte Positionen entfernen.
+
+Vergleich zeigt fast alles als verändert:
+Zeitwerte, JSON-Reihenfolge, Kompression und wechselnde Sessiontokens prüfen.
+Zuerst den fachlich relevanten Antwortabschnitt vergleichen.
+
+Testrolle scheint unerwartet berechtigt:
+Cookieherkunft und Profiltrennung nachweisen.
+Ein versehentlich übernommener privilegierter Laborcookie erklärt keinen Appfehler.
+
+ARBEITSABLAUF:
+1. Erwarteten Ablauf der Laborfunktion aufschreiben.
+2. Eine vollständige Browserhandlung beobachten und ihren Request auswählen.
+3. Anfrage unverändert in Repeater nachvollziehen.
+4. Nur einen fachlich harmlosen Parameter verändern.
+5. Reaktion mit Anwendung und Serverlog abgleichen.
+6. Zweifelhafte Unterschiede ein zweites Mal gezielt reproduzieren.
+7. Befund mit Original, Variation, Erwartung und beobachtetem Ergebnis notieren.
+8. Projekt privat sichern; für eine Weitergabe ausgewählte Inhalte redigieren.
+9. Laborbrowser schließen und temporäre Proxyeinstellungen zurücksetzen.
+
+GRENZEN:
+Proxy-Verlauf kann Sitzungsdaten enthalten; Projektdateien privat behandeln.
+Zertifikatvertrauen nur im Laborprofil einrichten. Community und Professional
+haben unterschiedlichen Funktionsumfang. Vor Wiederholung Scope kontrollieren.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ burpsuite --help
+
+QUELLEN:
+https://www.kali.org/tools/burpsuite/
+https://portswigger.net/burp/documentation/desktop/getting-started
+https://portswigger.net/burp/documentation/desktop/tools/proxy
+https://portswigger.net/burp/documentation/desktop/tools/repeater
+https://portswigger.net/burp/documentation/desktop/tools/intruder
+https://portswigger.net/burp/documentation/desktop/tools/comparer
+https://portswigger.net/burp/documentation/desktop/tools/decoder
+https://portswigger.net/burp/documentation/desktop/tools/proxy/websockets-history
+Geprüft: 2026-10-23

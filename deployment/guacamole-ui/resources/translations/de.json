@@ -1,6 +1,12 @@
 {
-  "APP": {"NAME": "Pi4 – Desktop und Shell"},
+  "APP": {
+    "NAME": "Pi4 – Desktop und Shell"
+  },
+  "HOME": {
+    "SECTION_HEADER_ALL_CONNECTIONS": "Zugänge"
+  },
   "PI4": {
+    "BACK_TO_HOME": "Zur Übersicht",
     "KEY_HOME": "Pos1",
     "KEY_END": "Ende",
     "KEY_LEFT": "Links",
@@ -12,6 +18,24 @@
     "SETTINGS": "Einstellungen",
     "LANGUAGE": "Sprache",
     "CLOSE_MENU": "Menü schließen",
-    "OPEN_CLIPBOARD": "Zwischenablage öffnen"
+    "OPEN_CLIPBOARD": "Zwischenablage öffnen",
+    "SHOW_KEYS": "Sondertasten anzeigen",
+    "HIDE_KEYS": "Sondertasten ausblenden",
+    "SELECT_TEXT": "Zuerst Text markieren.",
+    "COPIED": "Kopiert.",
+    "COPY_FAILED": "Text konnte nicht kopiert werden.",
+    "COPIED_DEVICE_UNAVAILABLE": "Auf Pi kopiert. Zugriff auf die Geräte-Zwischenablage nicht verfügbar.",
+    "ACTIVE_SESSIONS": "Aktive Zugänge",
+    "STOP_SESSION": "Sitzung beenden",
+    "POPUP_BLOCKED": "Bitte das Öffnen neuer Tabs für diese Seite erlauben.",
+    "SESSIONS_UNAVAILABLE": "Sitzungen derzeit nicht erreichbar.",
+    "SESSION_CREATE_FAILED": "Sitzung konnte nicht geöffnet werden.",
+    "SESSION_STOP_FAILED": "Sitzung konnte nicht beendet werden.",
+    "CLIPBOARD": "Zwischenablage",
+    "COPY": "Kopieren",
+    "PASTE": "Einfügen",
+    "PASTE_IN_SHELL": "In Shell einfügen",
+    "COPY_MANUALLY": "Text markieren und im Auswahlmenü Kopieren wählen.",
+    "PASTE_MANUALLY": "Im Textfeld das Auswahlmenü öffnen und Einfügen wählen."
   }
 }

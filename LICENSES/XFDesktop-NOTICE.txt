@@ -1,0 +1,31 @@
+XFDesktop geometry adaptation
+
+Scope: deployment/remote/xfdesktop-current-geometry.patch
+License: GPL-2.0-or-later (GNU General Public License, version 2 or, at
+your option, any later version). Full version 2 text: GPL-2.0.txt.
+
+Source: xfdesktop 4.20.2, src/xfdesktop-backdrop-manager.c
+https://archive.xfce.org/src/xfce/xfdesktop/4.20/xfdesktop-4.20.2.tar.bz2
+
+The original source header credits:
+Copyright (c) 2004-2007,2022-2024 Brian Tarricone
+Copyright (C) 2002-2003 Jasper Huijsmans
+Copyright (C) 2003 Benedikt Meurer
+
+Upstream reference for the geometry reads:
+https://github.com/xfce-mirror/xfdesktop/commit/801ec7e1ddd5c2b8215443b242a680dbb5476d73
+
+Local adaptation maintained by p-keminer, 2026. Changes: read current physical
+monitor geometry while rendering/reporting a backdrop region; preserve the
+existing cached geometry and signal invalidation. This is a narrow adaptation,
+not the complete upstream commit. See the patch and adjacent
+deployment/remote/xfdesktop-current-geometry.txt for the full rebuild recipe.
+This copyright/licensing companion was added on 2026-10-20; the existing
+patch bytes and original source headers were not changed by this addition.
+
+This program is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+This GPL notice applies to the identified adaptation, not to independent
+original Builder code. It is not replaced by the root MIT license.

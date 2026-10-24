@@ -1,0 +1,165 @@
+TOOL: recon-ng – Eigene OSINT-Recherchen in Arbeitsbereichen organisieren
+KATEGORIE: OSINT
+
+ZWECK:
+Eigene OSINT-Recherchen über getrennte Arbeitsbereiche und Module organisieren.
+Lokale Datenpflege, Quellenprüfung und bewusst gewählte Recherche unterscheiden.
+
+VORAUSSETZUNGEN:
+Installiertes Recon-ng mit dem zugehörigen Helfer recon-cli.
+Ein neuer Arbeitsbereich schreibt lokale Verwaltungsdaten ins Benutzerprofil.
+
+GRUNDLAGEN:
+Recon-ng besitzt eine interaktive Konsole und eigene Kommandos.
+recon-cli ist ein Helfer desselben Pakets für einzelne Befehle.
+Ein Workspace trennt Datenbank und Einstellungen einer Untersuchung.
+Arbeitsbereiche sind keine technischen Berechtigungsgrenzen gegenüber Anbietern.
+
+Module nehmen Eingangsdaten auf und schreiben neue Beobachtungen in Tabellen.
+SOURCE kann ein einzelner Wert, eine Datei, vorhandener Datenbankbestand oder eine
+SQL-Auswahl sein. Vor run muss die tatsächliche Eingabemenge bekannt sein.
+Ein leeres Modulsystem ist bei v5 möglich; Module werden separat bereitgestellt.
+
+Globale und modulbezogene Optionen haben unterschiedlichen Geltungsbereich.
+-C arbeitet bei recon-cli im globalen Kontext; -c im Modulkontext.
+Die Hintergrundschalter verhindern Analytics, Versions- oder Marketplaceabfragen.
+Sie blockieren keine bewusst gestarteten Modulrequests.
+Datenbankbefehle können lesen und schreiben; SELECT ist von UPDATE/DELETE zu trennen.
+Synthetische Domainnamen sind gute erste Datensätze für die lokale Bedienübung.
+
+PLATZHALTER:
+labor: eigener lokaler Arbeitsbereich ohne persönliche Echtdaten.
+Module sind optional; eine leere Modulliste kann bei frischer Einrichtung normal sein.
+
+SCHNELLSTART:
+1. Eigenen Workspace labor statt eines bestehenden echten Falls wählen.
+2. Globale Optionen und vorhandenen Modulbestand lesen.
+3. Datenbankschema ansehen, bevor Tabellen abgefragt werden.
+4. Nur synthetische Ausgangswerte eintragen.
+5. Bei einem bereits vorhandenen Modul info, Optionen und input prüfen.
+6. Erst danach dessen genau bekannte Anbieteranfrage bewusst ausführen.
+
+BEISPIELE:
+# Bereits vorhandene Arbeitsbereiche auflisten.
+  $ recon-cli --no-marketplace --no-version --no-analytics -C 'workspaces list'
+
+# Globale Einstellungen anzeigen, ohne Modul auszuführen.
+  $ recon-cli --no-marketplace --no-version --no-analytics -G
+
+# Bereits lokal vorhandene Module auflisten.
+  $ recon-cli --no-marketplace --no-version --no-analytics -M
+
+# Eigenen Arbeitsbereich laden oder lokal anlegen und Schema lesen.
+  $ recon-cli --no-marketplace --no-version --no-analytics -w labor -C 'db schema'
+
+# Interaktive Oberfläche mit abgeschalteten Hintergrundabfragen öffnen.
+  $ recon-ng --no-marketplace --no-version --no-analytics -w labor
+
+FORTGESCHRITTEN:
+Interaktive Bedienung:
+Die folgenden Zeilen sind Recon-ng-Konsolenkommandos, keine Linux-Befehle.
+Sie werden erst nach Start der eigenen Konsole eingegeben.
+
+  workspaces list
+  workspaces create labor-zwei
+  db schema
+  help db
+  help modules
+
+Vor Schreiben in Tabellen Schema und Pflichtfelder prüfen.
+db insert führt durch die Felder; nur die eigene Beispieldomain eintragen.
+db query erlaubt SQL. Für Sichtung zunächst ausschließlich SELECT verwenden.
+
+# Vorhandene Domains aus dem eigenen Workspace lesend abfragen.
+  $ recon-cli --no-marketplace --no-version --no-analytics -w labor \
+    -C 'db query SELECT domain FROM domains'
+
+Modulablauf:
+Mit modules search lokal verfügbare Module finden.
+modules load lädt die konkrete vollständig benannte Auswahl.
+info erklärt Herkunft, Abhängigkeiten und erwartete Daten.
+options list zeigt Pflichtwerte.
+options set SOURCE lab.example.test setzt einen konkreten synthetischen Eingang.
+input zeigt die tatsächlich zu verarbeitende Menge.
+run startet erst dann die gewählte Recherche; es kann externe Anbieter kontaktieren.
+Keinen unklaren default-Eingang mit dem ganzen vorhandenen Bestand laufen lassen.
+
+Sicherung:
+snapshots erlaubt Arbeitsstände der lokalen Datenbank.
+Vor größeren Importen einen Snapshot anlegen und dessen Zweck dokumentieren.
+spool zeichnet Konsolentätigkeit auf, kann aber eingegebene Geheimnisse enthalten.
+API-Keys liegen getrennt von Workspace-Daten und gehören nicht in Übergabepakete.
+Ein Snapshot ist kein garantierter Backup aller persönlichen Konfiguration.
+
+# Optionen des eigenen bereits vorhandenen Modulbestands auflisten.
+  $ recon-cli --no-marketplace --no-version --no-analytics -w labor -M
+
+OPTIONEN:
+-w NAME           Lokalen Arbeitsbereich auswählen beziehungsweise anlegen.
+-C BEFEHL         recon-cli: Befehl im globalen Kontext ausführen.
+-G                recon-cli: globale Optionen anzeigen.
+-M                recon-cli: lokale Module auflisten.
+--no-marketplace  Remote-Modulverwaltung abschalten.
+--no-version      Versionsabfragen abschalten.
+--no-analytics    Analytikübertragung abschalten.
+
+AUSGABEN LESEN:
+Illustrative eigene Tabelle:
+  domain
+  lab.example.test
+Ein Tabellenwert ist zunächst ein gespeicherter Datensatz.
+Das module-Feld kann Herkunftshinweise enthalten, ersetzt aber keine Quellenbewertung.
+No modules installed ist ein Bestandszustand, kein gescheiterter Domaincheck.
+Disabled kann fehlende Abhängigkeit bedeuten.
+Fehlender API-Key verhindert die vollständige Nutzung eines Moduls.
+Eine erfolgreiche SQL-Abfrage ist keine erfolgreiche externe Recherche.
+
+FEHLERDIAGNOSE:
+Module not found:
+Lokalen Modulbestand und vollständigen Pfad prüfen.
+Marketplaceabschaltung installiert bewusst nichts nach.
+
+Module disabled:
+Benannte Abhängigkeit und Paketumgebung lesen.
+Nicht ungefragt alles installieren.
+
+Missing key:
+Quelle benötigt einen eigenen eingerichteten Zugang.
+Keine Schlüssel in geteilte Spooldateien schreiben.
+
+Unknown table/column:
+db schema im ausgewählten Workspace ansehen.
+Alte Tutorials können andere Schemata besitzen.
+
+Zu viele Eingaben:
+SOURCE und input kontrollieren.
+default kann vorhandene Datenbankwerte statt genau eines Namens auswählen.
+
+Daten fehlen nach Workspacewechsel:
+Aktuellen Prompt und workspaces list prüfen.
+Nicht versehentlich einen neuen leeren Workspace als verlorene Recherche deuten.
+
+ARBEITSABLAUF:
+1. Eigenen Workspace und synthetischen Seed festlegen.
+2. Schema sowie lokale Modulvoraussetzungen lesen.
+3. Ausgangsdaten bewusst eintragen und lesend kontrollieren.
+4. Ein vorhandenes geeignetes Modul laden.
+5. Optionen und tatsächliches input vor run prüfen.
+6. Providerergebnis mit Quelle und Zeitpunkt bewerten.
+7. Relevanten Datenbankstand vor dem nächsten Modul sichern.
+8. Bericht ohne Keys und vertrauliche Spoolinhalte weitergeben.
+
+GRENZEN:
+Die Hintergrundschalter blockieren keine ausdrücklich gestarteten Module.
+Module können externe Anbieter oder direkte Ziele kontaktieren und benötigen
+jeweils eigene Scopeprüfung. Schema, Modulbestand und verfügbare Datenquellen
+ändern sich. API-Schlüssel gehören nicht in exportierte Rechercheberichte.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ recon-cli -h
+
+QUELLEN:
+https://www.kali.org/tools/recon-ng/
+https://github.com/lanmaster53/recon-ng/wiki/Features
+Geprüft: 2026-10-23

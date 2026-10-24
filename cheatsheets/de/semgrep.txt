@@ -1,0 +1,227 @@
+TOOL: semgrep – Eigenen Quellcode mit lokalen Regeln untersuchen
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+Muster in lokalen Quellen erkennen, ohne die untersuchte Anwendung zu starten.
+Lokale Regeln vermeiden einen automatischen Bezug aus einer Regel-Registry.
+
+VORAUSSETZUNGEN:
+Installiertes Semgrep, eigener Quellbaum und geprüfte lokale Regeln.
+ausgabe/ besteht. Kein --autofix verwenden, wenn nur gelesen werden soll.
+
+GRUNDLAGEN:
+Semgrep liest Quelltext und sucht Strukturen, ohne die Anwendung zu starten.
+Anders als einfache Textsuche kann es Syntaxbäume und sprachliche Strukturen beachten.
+Eine Regel besteht mindestens aus Kennung, Sprache, Suchbedingung und Meldung.
+Die Schwere in einer Regel wird vom Regelautor festgelegt, nicht automatisch bewiesen.
+
+pattern beschreibt ein syntaktisches Muster.
+Die Auslassung ... steht für variablen Inhalt an einer passenden Syntaxstelle.
+Metavariablen wie $X binden Bestandteile zum Vergleich.
+patterns kombiniert Bedingungen, pattern-either erlaubt mehrere Alternativen.
+Ein syntaktischer Treffer ist ein Reviewhinweis und noch keine ausnutzbare Lücke.
+
+Die CLI-Unterbefehle scan und ci haben unterschiedliche Arbeitsmodelle.
+scan eignet sich für ausdrücklich gewählte lokale Regeln und Quellen.
+ci kann angebundene Plattformrichtlinien und Vergleichsbaselines verwenden.
+Hier werden Regeln lokal geladen; Metriken und Versionsabfrage bleiben ausgeschaltet.
+--config auto wäre ein anderer, externer Regelbezug.
+
+PLATZHALTER:
+lab/code/: eigener Quellbaum; lab/regel.yml: eigene überprüfte Semgrep-Regel.
+ausgabe/semgrep.json: neuer Bericht.
+
+SCHNELLSTART:
+1. Eigenen kleinen Python-Quellbaum statt eines riesigen Fremdprojekts verwenden.
+2. Eine absichtlich enthaltene harmlose print-Ausgabe als Positivfall wählen.
+3. Das direkte print(...)-Suchmuster anwenden.
+4. Danach dieselbe Prüfung als eigene lokale YAML-Regel beschreiben.
+5. Regel validieren und gegen Positiv- sowie Negativdatei laufen lassen.
+6. Meldung und tatsächlichen Quellkontext gemeinsam lesen.
+
+BEISPIELE:
+# Lokale Regel auf den eigenen Quellbaum anwenden.
+  $ semgrep scan --config lab/regel.yml --metrics off lab/code --disable-version-check
+
+# Befunde als JSON ablegen.
+  $ semgrep scan --config lab/regel.yml --metrics off --json lab/code --disable-version-check > ausgabe/semgrep.json
+
+# Dieselbe Prüfung im SARIF-Austauschformat ausgeben.
+  $ semgrep scan --config lab/regel.yml --metrics off --sarif lab/code --disable-version-check
+
+# Python-Ausgaben als einfaches lokales Suchmuster finden.
+  $ semgrep scan --lang python --pattern 'print(...)' --metrics off lab/code --disable-version-check
+
+# Syntax der eigenen Regelsammlung überprüfen.
+  $ semgrep scan --validate --config lab/regel.yml --metrics off --disable-version-check
+
+FORTGESCHRITTEN:
+Eigene Übungsregel:
+lab/regel.yml kann folgende selbst erstellte Struktur enthalten.
+Die Einrückung ist YAML-Syntax, nicht dekorativer Abstand.
+
+  rules:
+    - id: labor-print-ausgabe
+      languages: [python]
+      severity: INFO
+      message: Eigene Debugausgabe vor Weitergabe prüfen.
+      pattern: print(...)
+
+Eine eigene Positivdatei enthält print("LAB").
+Eine Negativdatei kann eine Funktion ohne Konsolenausgabe enthalten.
+Beide dienen dem Regeltest, nicht einem Beleg für vollständige Appabsicherung.
+
+# Eigene Regel mit abgeschalteten Hintergrundabfragen validieren.
+  $ semgrep scan --validate --config lab/regel.yml \
+    --metrics off --disable-version-check
+
+# Lokale Regel nur auf die eigene Positivdatei anwenden.
+  $ semgrep scan --config lab/regel.yml --metrics off \
+    --disable-version-check lab/code/positiv.py
+
+Regeln präzisieren:
+Ein zu breites Muster erzeugt viele fachlich harmlose Treffer.
+Mit Kontextbedingungen begrenzen, statt alle Meldungen pauschal auszublenden.
+Eine Ausnahme braucht einen erklärten fachlichen Grund.
+Ein Regeltest sollte belegen, dass echte Positivfälle danach weiter gefunden werden.
+
+Für maschinelle Auswertung:
+JSON/SARIF getrennt von Terminalmeldungen speichern.
+--error verändert den Exitcode bei Treffern; ohne diese Option bedeutet Erfolg
+des Prozesses nicht automatisch keine Fundstellen.
+Keine automatischen Korrekturen aktivieren, wenn zunächst ein Review gewünscht ist.
+
+Ein Sicherheitsmuster mit Metavariablen:
+Eine Metavariable wie $CMD bindet einen Ausdruck des untersuchten Quellcodes.
+Sie ist keine Shellvariable und wird nicht durch den Scan ausgeführt.
+Die Ellipse ... steht je nach Syntax für mehrere passende Argumente oder Anweisungen.
+Ein Muster ist sprachbezogene Struktur, kein normaler regulärer Ausdruck.
+
+Eine eigene zweite Datei lab/shell-regel.yml kann so aussehen:
+  rules:
+    - id: labor-shell-aufruf
+      languages: [python]
+      severity: WARNING
+      message: Shellaufruf im eigenen Code fachlich prüfen.
+      pattern: subprocess.run(..., shell=True, ...)
+
+Das folgende harmlose Quellbeispiel dient nur als Text zum Scannen:
+  import subprocess
+  subprocess.run("printf LAB", shell=True, check=True)
+
+Eine Vergleichsdatei verwendet getrennte Argumente:
+  import subprocess
+  subprocess.run(["printf", "LAB"], check=True)
+
+Keine dieser Beispieldateien muss für Semgrep ausgeführt werden.
+Der erste Fall sollte zum Muster passen, der zweite nicht.
+Ein Treffer allein beweist keine fremdbeeinflussbare Eingabe oder ausnutzbare Lücke.
+Der Reviewer prüft zusätzlich, woher das Argument stammt und welche Umgebung gilt.
+Auch ein fest eingebauter harmloser String kann deshalb eine Prüfmeldung erzeugen.
+
+# Eigene Sicherheitsregel vor der Dateiprüfung formal prüfen.
+  $ semgrep scan --validate --config lab/shell-regel.yml \
+    --metrics off --disable-version-check
+
+# Beide eigenen Quellkontrollen strukturiert vergleichen, ohne sie auszuführen.
+  $ semgrep scan --config lab/shell-regel.yml lab/code \
+    --metrics off --disable-version-check --json > ausgabe/shell-review.json
+
+Muster kombinieren:
+patterns verbindet Teilbedingungen, pattern-either erlaubt alternative Muster.
+pattern-inside beschränkt auf einen passenden umgebenden Codebereich.
+pattern-not schließt ein Teilmuster aus; eine zu breite Ausnahme verbirgt echte Fälle.
+Wiederkehrende Metavariablen verlangen denselben gebundenen Ausdruck.
+Für jede Änderung passende und unpassende Übungsfälle nebeneinander erhalten.
+Die verfügbare Datenflussanalyse hängt von Engine und Edition ab.
+Ein einfaches Suchmuster verfolgt nicht automatisch alle Eingaben über Modulgrenzen.
+
+Ergebnisse weiterverwenden:
+Dateipfad, Regel-ID und Quellbereich zuerst erhalten.
+Eine umformatierte Quelldatei kann Zeilennummern ändern, ohne den Befund zu beheben.
+SARIF erleichtert Reviewintegration, besitzt aber nicht dieselbe Struktur wie JSON.
+Für einen lokalen reinen Regelfall braucht es weder Plattformkonto noch
+Registrydownload.
+--metrics off ersetzt nicht --disable-version-check; beide betreffen andere Funktionen.
+Ein späterer Remote-Scan oder --config auto ist ein anderer Modus mit Netzbezug.
+
+OPTIONEN:
+--config DATEI  Lokale Regelkonfiguration verwenden.
+--metrics off   Nutzungsmetriken deaktivieren.
+--disable-version-check  Separate Versionsabfrage abschalten.
+--json          JSON-Bericht erzeugen.
+--sarif         SARIF-Bericht erzeugen.
+--lang SPRACHE  Sprache eines einfachen Suchmusters festlegen.
+--pattern TEXT  Ein direktes Suchmuster verwenden.
+--validate      Regeln formal validieren.
+
+AUSGABEN LESEN:
+Illustrative eigene Struktur:
+  Datei: lab/code/positiv.py
+  Regel: labor-print-ausgabe
+  Zeile: 1
+  Meldung: Eigene Debugausgabe vor Weitergabe prüfen.
+Regelkennung, Ort und Quellkontext machen einen Treffer nachvollziehbar.
+INFO ist hier eine bewusst geringe Regelbewertung, keine bewiesene Auswirkung.
+Ein Parsefehler in einer Datei ist kein negativer Prüfbefund für diese Datei.
+Nicht gescannte Dateien und übersprungene Größenlimits im Abschlussbericht mitlesen.
+
+FEHLERDIAGNOSE:
+Invalid rule schema:
+YAML-Einrückung, Pflichtfelder und zulässigen Sprachbezeichner kontrollieren.
+Mit --validate erst die Regel, dann den eigentlichen Quellbaum prüfen.
+
+No files scanned:
+Zielpfad, Dateiendung, Sprache und Ignore-Regeln vergleichen.
+Ein leerer Zielbestand beweist keinen sauberen Code.
+
+Fehler beim Parsen:
+Sprache und tatsächlich unterstützte Syntaxversion der Datei kontrollieren.
+Auswertung dieser Datei als unvollständig dokumentieren.
+
+Zu viele harmlose Treffer:
+Ein repräsentatives Beispiel lesen und das Muster gezielt präzisieren.
+Danach Positiv- und Negativfälle wieder gegeneinander prüfen.
+
+Netzwerkzugriff trotz lokaler Regel:
+Regelpfad, Metrik- und Versionsoptionen sowie sonstige Konfiguration kontrollieren.
+Plattformlogin und remote Konfiguration sind ein anderer Betriebsmodus.
+
+Exit 0 trotz Fund:
+Das ist ohne ausdrücklich geänderte Fehlerrichtlinie möglich.
+Befundzahl und Prozessfehler getrennt auswerten.
+
+Erwartete Shellregel trifft nicht:
+Tatsächlichen Funktionsnamen, Importalias und Argumentform im Quellcode vergleichen.
+Nicht aus einer anders geschriebenen Funktion ohne Treffer deren Sicherheit ableiten.
+
+Regel wird immer weiter ausgenommen:
+Jede Ausnahme mit einem negativen und einem weiterhin erkannten positiven Fall prüfen.
+Fachlich nötige Kontextgrenze statt pauschalem Ausschluss des ganzen Verzeichnisses
+wählen.
+
+ARBEITSABLAUF:
+1. Eine konkrete Codefrage formulieren.
+2. Kleinen positiven und negativen Übungsfall erstellen.
+3. Direktmuster zum Verständnis anwenden.
+4. Daraus eine lokale nachvollziehbare Regel ableiten.
+5. Schema und Regelverhalten getrennt prüfen.
+6. Erst dann den größeren eigenen Quellbaum untersuchen.
+7. Treffer im Daten-/Kontrollfluss fachlich bewerten.
+8. Korrektur und passende Regressionstestfälle im eigenen Projekt ergänzen.
+9. Regelversion, übersprungene Dateien und Grenzen im Bericht nennen.
+
+GRENZEN:
+Ein syntaktischer Treffer beweist keine ausnutzbare Sicherheitslücke.
+Unterstützte Sprachen, Datenflussanalyse und Produktausgabe unterscheiden
+sich je nach Edition und Version. --config auto würde externe Regeln beziehen.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ semgrep scan --help
+
+QUELLEN:
+https://docs.semgrep.dev/cli-reference/
+https://docs.semgrep.dev/writing-rules/rule-syntax/
+https://docs.semgrep.dev/writing-rules/pattern-syntax/
+Geprüft: 2026-10-23

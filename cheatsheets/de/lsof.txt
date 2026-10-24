@@ -1,0 +1,205 @@
+TOOL: lsof – Offene Dateien und lokale Sockets zuordnen
+KATEGORIE: Linux und Text
+
+ZWECK:
+Geöffnete Dateien und Sockets sichtbarer Prozesse zuordnen.
+Unter Unix gehören dazu auch Verzeichnisse, Pipes und Netzwerkverbindungen.
+lsof beantwortet "welcher Prozess hält das offen?", nicht "ist der Dienst gesund?".
+
+VORAUSSETZUNGEN:
+lsof und Rechte zur Einsicht in den Zielprozess.
+Ohne erhöhte Rechte können fremde Prozesse oder Details fehlen.
+Warnungen über nicht erreichbare Dateisysteme beeinflussen Vollständigkeit.
+Nur eigene Prozesse/Dateien für den Übungsablauf benutzen.
+# Eigenes Laborverzeichnis anlegen
+  $ mkdir -p ~/lab/lsof
+# Eigene Datei vorbereiten
+  $ printf 'lsof-Labor\n' > ~/lab/lsof/offen.txt
+
+GRUNDLAGEN:
+Ein Dateideskriptor ist die prozesslokale Nummer einer offenen Ressource.
+0/1/2 sind gewöhnlich stdin/stdout/stderr.
+Daneben zeigt lsof cwd (Arbeitsverzeichnis), txt (Programmbild),
+mem (Speichermapping) und weitere Rollen.
+
+Ein Socket ist ebenfalls eine offene Ressource.
+TCP LISTEN ist ein lauschender Endpunkt, ESTABLISHED eine Verbindung.
+UDP hat keine TCP-Verbindungszustandsmaschine.
+
+Auswahloptionen verbinden sich standardmäßig oft mit ODER.
+-a verknüpft Auswahlkriterien mit UND.
+Deshalb bedeutet -p PID -i nicht automatisch nur Netzwerksockets dieser PID.
+
+-n deaktiviert Hostnamensauflösung, -P Portnamensauflösung.
+Diese beiden Optionen beschleunigen und erhalten die tatsächlichen IPs/Ports.
+lsof ohne sie kann durch DNS warten oder Dienste als Namen darstellen.
+
+PLATZHALTER:
+PID: gelesene konkrete Prozesskennung.
+DATEI: eigener Dateipfad.
+PORT: eigene bekannte Portnummer, keine Scan-Zielliste.
+FD: Dateideskriptor, hier 3 für den Übungsablauf.
+Zielprozess: innerhalb des eigenen sichtbaren PID-Namensraums.
+
+SCHNELLSTART:
+# Alle offenen Ressourcen der aktuellen Shell lesen
+  $ lsof -p "$$"
+# Nur Sockets der aktuellen Shell lesen
+  $ lsof -nP -a -p "$$" -i
+# Sichtbare TCP-Listener numerisch anzeigen
+  $ lsof -nP -iTCP -sTCP:LISTEN
+# Sichtbare Verbindungen auf Port 443 lesen
+  $ lsof -nP -iTCP:443
+# Dateiinhaber einer eigenen Datei abfragen
+  $ lsof ~/lab/lsof/offen.txt
+
+BEISPIELE:
+1. Einen offenen Dateideskriptor im eigenen Shellprozess erzeugen.
+exec mit 3< öffnet nur eine eigene Datei zum Lesen.
+# Eigenen Deskriptor 3 öffnen
+  $ exec 3< ~/lab/lsof/offen.txt
+# Genau diese Ressource der Shell lesen
+  $ lsof -a -p "$$" -d3
+# Den eigenen Deskriptor wieder schließen
+  $ exec 3<&-
+# Rückkehr zur geschlossenen Ressource prüfen
+  $ lsof -a -p "$$" -d3
+
+2. Besitzer und Name gemeinsam begrenzen.
+# Nur eigene Benutzerressourcen eines konkreten Prozesses auswählen
+  $ lsof -a -u "$(id -un)" -p "$$"
+
+3. Nur PIDs statt einer menschlichen Tabelle liefern.
+-t kann mehrere Zeilen liefern; nicht ohne Identitätsprüfung zum Beenden pipen.
+# Kennungen sichtbarer TCP-Listener auf einem bekannten Laborport lesen
+  $ lsof -t -nP -iTCP:8080 -sTCP:LISTEN
+
+4. Dateien direkt unter einem Verzeichnis suchen.
++d ist nicht rekursiv.
+# Offene Einträge direkt im eigenen Labor lesen
+  $ lsof +d ~/lab/lsof
+
+5. Rekursive Verzeichnisprüfung.
++D kann viele Dateisystemzugriffe verursachen.
+# Nur den kleinen eigenen Laborbaum rekursiv prüfen
+  $ lsof +D ~/lab/lsof
+
+6. Gelöschte, aber weiter offene Dateien untersuchen.
++L1 wählt offene Ressourcen mit Linkzahl kleiner 1.
+# Sichtbare unverbundene offene Dateien lesen
+  $ lsof -nP +L1
+
+FORTGESCHRITTEN:
+Eine gelöschte Datei kann bis zum Schließen ihres letzten Deskriptors
+weiter Speicher belegen. df und du können dann unterschiedlich wirken.
++L1 ist ein Diagnosehinweis. Nicht pauschal den Prozess beenden;
+Anwendung und erlaubten Rückweg feststellen.
+
+Netzwerkauswahl lässt sich an eine PID binden:
+# TCP-Sockets eines bekannten eigenen Prozesses lesen
+  $ lsof -nP -a -p "$$" -iTCP
+
+Für Programme ist -F Feldformat besser als das Zerlegen der Spalten.
+-F0 trennt Felder mit NUL; Prozesse/Filegruppen besitzen zusätzlich
+Strukturgrenzen. Den Parser anhand der lsof-Dokumentation entwerfen.
+# Feldformat der aktuellen Shell als eigene Datei sichern
+  $ lsof -p "$$" -F0 > ~/lab/lsof/felder.nul
+
+-r N wiederholt alle N Sekunden; Strg-C beendet nur die Anzeige.
++r kann nach einem leeren Auswahlresultat beenden, Details lokal prüfen.
+# Eigene Shellressourcen in langsamem Abstand beobachten
+  $ lsof -p "$$" -r5
+
+Sockets können vom Prozess bereits geschlossen sein, bevor die Ausgabe
+gelesen wird. Eine einzelne Momentaufnahme liefert keinen vollständigen
+Netzwerkverkehr und keinen Paketinhalt.
+
+Hohe Rechte können mehr sehen, ändern aber nicht Namespacegrenzen
+oder verschwundene Prozesse. Fehlende Ausgabe nie automatisch als
+"kein Netzwerkzugriff" interpretieren.
+
+OPTIONEN:
+-p PID          Nach Prozesskennung auswählen.
+-u NAME         Nach Benutzer auswählen.
+-a              Auswahlkriterien mit UND verknüpfen.
+-i[... ]        Netzwerkressourcen auswählen.
+-iTCP:PORT      TCP-Endpunkte mit diesem Port auswählen.
+-sTCP:LISTEN    TCP-Zustand auf Listener begrenzen.
+-n / -P         IPs / Portnummern nicht in Namen umsetzen.
+-d FD           Bestimmte Deskriptoren oder Rollen auswählen.
++d / +D PFAD    Direktes / rekursives Verzeichnis untersuchen.
++L1             Geöffnete Dateien mit Linkzahl unter 1.
+-t              Nur Prozesskennungen ausgeben.
+-F              Für Programme bestimmtes Feldformat.
+-r SEKUNDEN     Wiederholen, kein einmaliger Lauf.
+
+-iTCP:443 kann lokale oder entfernte Portbeteiligung treffen.
+LISTEN betrifft nur TCP-Listener und beweist keine Firewallfreigabe.
+-t ist keine sichere Freigabe zum anschließenden kill.
+-a ist für präzise Kombinationen besonders wichtig.
+
+AUSGABEN LESEN:
+Typische Spalten:
+COMMAND: gekürzter Prozessname.
+PID / USER: Prozesskennung und Besitzer.
+FD: Nummer plus Zugriff, etwa 3r für Lesen.
+TYPE: REG, DIR, IPv4, IPv6 und andere.
+SIZE/OFF: Größe oder Offset, kontextabhängig.
+NODE: Inode oder protokollbezogene Kennung.
+NAME: Pfad oder Netzwerkendpunkte.
+
+TCP 127.0.0.1:8080 (LISTEN) bindet an Loopback.
+*:8080 kann alle passenden lokalen Adressen bezeichnen.
+Ein IPv6-Listener kann je nach Systemeinstellung auch IPv4 bedienen.
+(deleted) zeigt entfernten Dateinamen bei weiter offener Ressource.
+Ein lsof-Fehlerstatus kann auch "keine passende Ressource" bedeuten;
+stderr und Auswahl prüfen.
+
+FEHLERDIAGNOSE:
+Leere Liste trotz erwarteter Verbindung:
+Prozess beendet, Rechte begrenzt oder -a/-i-Kriterium zu eng.
+Zuerst PID ohne Netzwerkfilter lesen.
+
+Abfrage dauert lange:
+-nP verwenden. +D auf großen Bäumen vermeiden oder Ziel eingrenzen.
+
+Es erscheinen fremde PIDs trotz -p:
+Wahrscheinlich fehlt -a zwischen Auswahlarten.
+
+Datei steht mit (deleted), Platz fehlt:
+Anwendung identifizieren und deren geplante Wiederöffnung/Neustart prüfen.
+Nicht unbesehen fremde Deskriptoren über /proc manipulieren.
+
+"can't stat()" auf einem Mount:
+Ausgabe kann unvollständig sein. Warnung nicht durch Umleitung von stderr
+verbergen und anschließend Vollständigkeit behaupten.
+
+ARBEITSABLAUF:
+1. Fragestellung auf Datei oder Socket eingrenzen.
+2. Sichtbare PID und Besitzer lesen.
+3. -nP nutzen, Auswahl mit -a präzisieren.
+4. FD, NAME und Zustand gemeinsam interpretieren.
+5. Bei längerem Problem wiederholen und mit Journal korrelieren.
+6. Eigene geöffnete Labordeskriptoren schließen.
+
+# Eigene Datei kurz öffnen
+  $ exec 3< ~/lab/lsof/offen.txt
+# Beleg für die konkrete Datei/den Deskriptor lesen
+  $ lsof -a -p "$$" -d3
+# Laborressource wieder freigeben
+  $ exec 3<&-
+
+GRENZEN:
+lsof ist keine Paketaufzeichnung und keine vollständige Ressourcenhistorie.
+Rechte, Namespaces, Zeitfenster und Dateisystemwarnungen begrenzen den Befund.
+Die dokumentierten Befehle wurden nicht ausgeführt.
+
+HILFE:
+# Kurzhilfe lesen
+  $ lsof -h
+# Auswahl- und Feldsemantik vertiefen
+  $ man lsof
+
+QUELLEN:
+https://lsof.readthedocs.io/en/latest/manpage/
+Geprüft: 2026-10-23

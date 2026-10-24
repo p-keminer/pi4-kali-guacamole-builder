@@ -1,0 +1,135 @@
+TOOL: bulk_extractor – Rohspuren aus Dateien und Images systematisch auswerten
+KATEGORIE: Forensik und Dateien
+
+ZWECK:
+bulk_extractor durchsucht Daten nach Merkmalen wie E-Mail-Adressen, URLs oder
+eigenen Mustern. Es arbeitet ohne vorausgesetzte Dateisysteminterpretation und
+kann manche eingebetteten bzw. komprimierten Bereiche rekursiv untersuchen.
+Die Ergebnisse sind durchsuchbare Featuredateien und Zusammenfassungen.
+
+VORAUSSETZUNGEN:
+bulk_extractor, eigene lesbare Kopie und neuer Ausgabeordner. Aktivierte Scanner
+und Optionen unterscheiden sich je nach Build; die lokale Hilfe ist wichtig.
+Freien Platz und Arbeitsspeicher bedenken. -j 1 in den Beispielen ist eine
+einfache Wahl für einen kleinen Pi-Labortest, keine allgemeine Leistungsgrenze.
+
+GRUNDLAGEN:
+Aufbau: bulk_extractor -o ORDNER [OPTIONEN] EINGABE
+Ein Scanner ist ein Modul für einen bestimmten Merkmalstyp. Einige sind
+standardmäßig aktiv, andere müssen ausdrücklich eingeschaltet werden.
+-E wählt exklusiv einen Scanner; -e fügt einen hinzu; -x schaltet einen ab.
+
+Featuredateien enthalten üblicherweise Position, Fund und Kontext als getrennte
+Felder. Histogramme zählen gleiche Merkmale. report.xml dokumentiert den Lauf.
+Eine häufig vorkommende URL ist keine Zahl tatsächlich ausgeführter Webaufrufe.
+
+Eine rekursive Position kann aus äußeren und inneren Verarbeitungsschritten
+bestehen, statt nur aus einer einfachen Bytezahl. Einen solchen forensischen
+Pfad nicht ungeprüft als Offset für xxd verwenden.
+
+PLATZHALTER:
+lab-bulk.txt ist eine selbst erzeugte Eingabe mit synthetischen Merkmalen.
+lab.img ist eine eigene Imagekopie. Jedes lab-bulk-... ist ein neuer Ausgabeordner.
+example.test ist ein Dokumentationsname, keine abzufragende Internetadresse.
+
+SCHNELLSTART:
+  # Eine winzige bekannte Spurensammlung selbst erzeugen
+  $ printf 'Kontakt: lab@example.test\nURL: https://example.test/labor\n' > lab-bulk.txt
+  # Nur den vorhandenen E-Mail-Scanner auf diese Datei anwenden
+  $ bulk_extractor -j 1 -E email -o lab-bulk-mail lab-bulk.txt
+  # Die erzeugte Featuredatei einschließlich Kopfzeilen lesen
+  $ less lab-bulk-mail/email.txt
+Der synthetische Kontakt sollte als Merkmal erscheinen, sofern die lokale
+Scannerfassung ihn akzeptiert. Aus dem Treffer folgt keine echte Kontaktaufnahme.
+
+BEISPIELE:
+  # Die Standardsammlung an Scannern auf einer eigenen Imagekopie laufen lassen
+  $ bulk_extractor -j 1 -o lab-bulk-voll lab.img
+  # Nur die E-Mail-Merkmale eines Images sammeln
+  $ bulk_extractor -j 1 -E email -o lab-bulk-image-mail lab.img
+  # Eine eigene Markerfamilie im Rohmaterial suchen
+  $ bulk_extractor -j 1 -f 'LABTOKEN[0-9]+' -o lab-bulk-marker lab.img
+  # Erste Textzeilen eines erzeugten URL-Berichts ansehen
+  $ head -n 25 lab-bulk-voll/url.txt
+  # Kommentare/Metadaten beim einfachen Lesen einer Featuredatei auslassen
+  $ grep -v '^#' lab-bulk-mail/email.txt
+Die genaue Menge und Benennung erzeugter Dateien hängt von den aktivierten
+Scannern und tatsächlichen Treffern ab. Eine nicht vorhandene url.txt kann
+Scannerwahl oder Ergebnisumfang betreffen, nicht automatisch einen Programmabsturz.
+
+FORTGESCHRITTEN:
+  # Eine ausdrücklich gewünschte zusätzliche Modulklasse einschalten
+  $ bulk_extractor -j 1 -e base16 -o lab-bulk-base16 lab.img
+  # Im bekannten Build die maximale Rekursionstiefe bewusst wählen
+  $ bulk_extractor -j 1 -M 4 -o lab-bulk-tiefe lab.img
+  # Eigene Suchmuster aus einer kontrollierten Zeilendatei einlesen
+  $ bulk_extractor -j 1 -F lab-muster.txt -o lab-bulk-musterdatei lab.img
+  # Eine Ergebnisdatei positions- und mustergenau nach einem eigenen Marker durchsuchen
+  $ grep -nF -- 'LABTOKEN' lab-bulk-marker/find.txt
+In lab-muster.txt steht pro Zeile ein passendes Muster für die dokumentierte
+Suchengine. Reguläre Ausdrücke nicht automatisch von Python oder GNU grep
+übertragen; Syntax und unterstützte Scanner anhand der lokalen Referenz prüfen.
+
+OPTIONEN:
+  -o ORDNER: Ausgabeziel; für einen nachvollziehbaren Lauf separat halten.
+  -j N: Anzahl Arbeitsthreads wählen.
+  -J: Verarbeitung ohne zusätzliche Arbeitsthreads, soweit im Build vorhanden.
+  -E SCANNER: alle anderen Scanner ausschalten und diesen exklusiv aktivieren.
+  -e SCANNER: einen weiteren Scanner einschalten; wiederholbar.
+  -x SCANNER: Scanner ausschalten; wiederholbar.
+  -f MUSTER: ein eigenes Suchmuster hinzufügen.
+  -F DATEI: Muster aus einer eigenen Datei lesen.
+  -M N: maximale Rekursionstiefe; ist keine Aufruf-/Downloadfrist.
+  -G N: Seitengröße der Verarbeitung; nur mit verstandenem Speicherbedarf ändern.
+  -g N: Überlappungs-/Randbereich zwischen Seiten; beeinflusst Grenztreffer.
+  -S NAME=WERT: scannerspezifische Einstellung, ausschließlich für vorhandene Namen.
+Die Ausgabe der eigenen -h-Hilfe nennt Scanner und Einstellungen. Eine zusätzliche
+Scannerklasse erhöht möglicherweise Laufzeit, Speicherbedarf und Ergebnismenge.
+
+AUSGABEN LESEN:
+Illustratives Schema, keine tatsächliche Messung:
+  <Position><TAB>lab@example.test<TAB>Kontakt: lab@example.test
+Kopfzeilen mit # erklären Format und Laufkontext. Die mittlere Spalte ist das
+extrahierte Merkmal; Kontext kann zusätzliche private Informationen enthalten.
+
+Ein Histogramm fasst gleiche Werte zusammen. Die Häufigkeit beschreibt Funde
+in den verarbeiteten Daten, nicht Benutzeranzahl, Kontoinhaberschaft oder
+Zeitpunkte von Aktionen. Komprimierte Kopien können Spuren mehrfach enthalten.
+
+FEHLERDIAGNOSE:
+Scannername wird abgelehnt:
+  Mit -h genau die lokalen Namen prüfen, keine Namen aus anderen Builds erfinden.
+Leere/nicht erzeugte Featuredatei:
+  Eingabe, aktive Scanner, Ergebnisverzeichnis und Muster mit eigener Positivprobe prüfen.
+Viele unbrauchbare Musterfunde:
+  Ausdruck präzisieren und Kontext lesen, nicht blind alle Treffer als Beweis behandeln.
+Hoher Speicherverbrauch oder schlechte Pi-Reaktionszeit:
+  Threadzahl, Seitengröße und Rekursion anhand kleiner Kopie testen; Parameter protokollieren.
+Dateisystempfade fehlen:
+  Das ist bei einer Rohspurenanalyse erwartbar. Für Namen/Zeitstempel Dateisystemanalyse ergänzen.
+Eine Position lässt sich nicht direkt mit xxd anspringen:
+  Auf rekursive Pfadnotation achten; zuerst die jeweilige innere Datenebene ermitteln.
+
+ARBEITSABLAUF:
+1. Kopie, Hash, Scannerangebot und Version festhalten.
+2. Mit kleiner synthetischer Positivprobe das gewünschte Merkmalformat prüfen.
+3. Fragestellung und benötigte Scanner auswählen; neues Ausgabeziel anlegen lassen.
+4. report.xml, Featuredateien und Histogramme gemeinsam auswerten.
+5. Interessante Funde anhand Position und Kontext unabhängig bestätigen.
+6. Echte Ereignisse erst mit zusätzlichen Quellen wie Dateisystem- oder Zeitdaten zuordnen.
+7. Vollständige Ausgabe vertraulich sichern und Ergebnisgrenzen dokumentieren.
+
+GRENZEN:
+Das Werkzeug liefert Rohspuren, keine automatische Zuordnung zu Personen oder
+bewiesenen Handlungen. Es ersetzt weder Dateisystemparser noch Rechts-/Kontextprüfung.
+Ein fehlender Scanner oder eine begrenzte Rekursion muss im Befund stehen.
+
+HILFE:
+  # Lokale Scanner und Optionen vor einem Lauf lesen
+  $ bulk_extractor -h
+  # Verfügbare lokale Referenz öffnen
+  $ man bulk_extractor
+QUELLEN:
+https://www.kali.org/tools/bulk-extractor/
+https://github.com/simsong/bulk_extractor/wiki
+Geprüft: 2026-10-23

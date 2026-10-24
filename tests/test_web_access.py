@@ -59,6 +59,17 @@ class NginxEndpointTests(unittest.TestCase):
                 pass
 
             def do_GET(self):
+                if "cache-check=1" in self.path:
+                    modified = self.headers.get("If-Modified-Since")
+                    tag = self.headers.get("If-None-Match")
+                    self.send_response(304 if modified or tag else 200)
+                    self.send_header("Content-Length", "0")
+                    if modified:
+                        self.send_header("X-Received-Modified", modified)
+                    if tag:
+                        self.send_header("X-Received-Tag", tag)
+                    self.end_headers()
+                    return
                 if self.headers.get("Upgrade", "").lower() == "websocket":
                     accept = base64.b64encode(hashlib.sha1((self.headers["Sec-WebSocket-Key"] +
                                                           "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
@@ -200,6 +211,28 @@ class NginxEndpointTests(unittest.TestCase):
                 self.assertTrue(block)
                 frame += block
             self.assertEqual(frame, b"\x81\x02hi")
+
+    def test_entry_document_reloads_but_asset_and_api_validators_are_preserved(self):
+        future = "Tue, 01 Jan 2030 00:00:00 GMT"
+        for path, status in (("/remote/", 200), ("/remote/index.html", 200),
+                             ("/remote/app.js", 304), ("/remote/app.css", 304),
+                             ("/remote/api/session", 304)):
+            for headers in ({"If-Modified-Since": future}, {"If-None-Match": '"old-index"'},
+                            {"If-Modified-Since": future, "If-None-Match": '"old-index"'}):
+                with self.subTest(path=path, headers=headers):
+                    connection = http.client.HTTPConnection("10.78.0.1", self.https_port, timeout=5)
+                    connection.sock = self.connect_tls()
+                    try:
+                        connection.request("GET", path + "?cache-check=1", headers=headers)
+                        response = connection.getresponse()
+                        response.read()
+                        self.assertEqual(response.status, status)
+                        self.assertEqual(response.getheader("X-Received-Modified"),
+                                         headers.get("If-Modified-Since") if status == 304 else None)
+                        self.assertEqual(response.getheader("X-Received-Tag"),
+                                         headers.get("If-None-Match") if status == 304 else None)
+                    finally:
+                        connection.close()
 
 
 if __name__ == "__main__":

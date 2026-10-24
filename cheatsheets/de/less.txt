@@ -1,0 +1,205 @@
+TOOL: less – Lange Textausgaben durchsuchen und seitenweise lesen
+KATEGORIE: Linux und Text
+
+ZWECK:
+Lange Textausgaben seitenweise lesen, durchsuchen und vergleichen,
+ohne die Datei zu verändern. less ist ein Pager, kein Texteditor.
+
+VORAUSSETZUNGEN:
+less und ein interaktives Terminal. Eigene Textdateien genügen.
+# Laborverzeichnis anlegen
+  $ mkdir -p ~/lab/less
+# Kleine eigene Protokolldatei erzeugen
+  $ printf 'INFO Start\nINFO bereit\nWARN Versuch wiederholen\nERROR Laborfehler\nINFO Ende\n' > ~/lab/less/probe.log
+Für wirklich lange Dateien dieselben Bedienregeln verwenden.
+Ein Browserterminal muss Tasten an das Terminal weitergeben können.
+
+GRUNDLAGEN:
+Grundform: less OPTIONEN DATEI ...
+less lädt und zeigt Text, ohne ihn standardmäßig zu bearbeiten.
+Im Pager gelten Tastendrücke, keine Shellbefehle.
+Die folgenden Tasten sind daher bewusst nicht mit $ markiert.
+
+Leertaste: eine Bildschirmseite vor.
+b: eine Bildschirmseite zurück.
+j / Pfeil runter: eine Zeile vor.
+k / Pfeil hoch: eine Zeile zurück.
+g: an den Dateianfang.
+G: an das bisherige Dateiende.
+q: Pager verlassen und zur Shell zurückkehren.
+
+ /TEXT startet eine Vorwärtssuche, ?TEXT eine Rückwärtssuche.
+Nach Eingabe Enter drücken.
+n wiederholt die Suche in derselben Richtung.
+N wiederholt in entgegengesetzter Richtung.
+Suchmuster sind standardmäßig reguläre Ausdrücke.
+
+PLATZHALTER:
+DATEI: eigene Textdatei, hier ~/lab/less/probe.log.
+TEXT: zu suchende Zeichenfolge oder Regex.
+N: Zeilennummer vor g oder Zahl im Startargument.
+Taste: im laufenden less drücken, nicht in die Shell kopieren.
+
+SCHNELLSTART:
+# Eigene Datei interaktiv öffnen
+  $ less ~/lab/less/probe.log
+# Zeilennummern einblenden
+  $ less -N ~/lab/less/probe.log
+# Lange Zeilen horizontal statt umgebrochen anzeigen
+  $ less -S ~/lab/less/probe.log
+# Direkt bei der ersten ERROR-Suche starten
+  $ less +/ERROR ~/lab/less/probe.log
+Im Pager danach n, N und q ausprobieren.
+
+BEISPIELE:
+1. Anfang und Ende ohne interaktiven Pager auswählen.
+# Erste drei Zeilen lesen
+  $ head -n3 ~/lab/less/probe.log
+# Letzte drei Zeilen lesen
+  $ tail -n3 ~/lab/less/probe.log
+
+2. Treffer vorfiltern und anschließend bequem lesen.
+# Fehler mit Kontext auswählen und paginieren
+  $ grep -n -C1 'ERROR' ~/lab/less/probe.log | less
+grep reduziert den Datenstrom; less navigiert nur noch in diesem Ergebnis.
+Für den vollständigen Kontext lieber die ganze Datei in less durchsuchen.
+
+3. Mehrere Dateien in einem Pager öffnen.
+# Zwei eigene Dateien gemeinsam öffnen
+  $ less ~/lab/less/probe.log ~/lab/less/probe.log
+:n wechselt zur nächsten Datei, :p zur vorherigen.
+= zeigt Informationen über die aktuelle Position.
+
+4. Direkt eine bekannte Zeile anspringen.
+# Anzeige bei Zeile vier beginnen
+  $ less +4 ~/lab/less/probe.log
+Im Pager springt 4g ebenfalls zu Zeile 4.
+
+5. Relevante Stelle merken und zurückkehren.
+ma setzt Marke a an der aktuellen Position.
+'a springt zu Marke a zurück.
+'' springt zu der vorangegangenen Position zurück.
+Diese Markierungen ändern die Datei nicht.
+
+6. Vorwärts lesen wie mit more.
+# Einfachen alternativen Pager starten
+  $ more ~/lab/less/probe.log
+more ist je nach System weniger komfortabel. Die less-Tastenreferenz ist
+keine vollständige more-Anleitung.
+
+FORTGESCHRITTEN:
+F verfolgt neu angehängten Text im laufenden less.
+Strg-C beendet das Warten und erlaubt wieder Navigation.
+Danach q beendet less.
+Bei Dateirotation kann --follow-name nützlich sein; Version und Verhalten
+bei Umbenennung anhand der lokalen Hilfe prüfen.
+
+# Direkt im Verfolgungsmodus starten
+  $ less +F ~/lab/less/probe.log
+# Alternative ohne Pager, die Umbenennung/Neuanlage verfolgt
+  $ tail -F ~/lab/less/probe.log
+
+&TEXT filtert im Pager die sichtbaren Zeilen nach einem Suchmuster.
+Ein leeres & hebt den Filter wieder auf.
+Das ist eine Ansicht, keine gespeicherte Filterdatei.
+Suchoptionen können auch während der Sitzung mit -i oder -I geändert werden.
+
+-S ermöglicht horizontales Lesen langer Zeilen mit Pfeiltasten.
+-N zeigt Zeilennummern, kann bei riesigen Eingaben zusätzlichen Aufwand
+für Positionsberechnung bedeuten.
+Bei einer Pipe ist die gesamte Eingabe unter Umständen noch nicht eingetroffen;
+G muss gegebenenfalls bis zum Ende lesen.
+
+-R erlaubt bestimmte Farbcodes, -r reicht umfassendere rohe Steuerzeichen durch.
+Für unbekannte Inhalte -r vermeiden.
+LESSOPEN/LESSCLOSE können Vorverarbeitungsskripte konfigurieren.
+LESSSECURE=1 unterbindet unter anderem Shell-/Editorfunktionen,
+ist aber keine vollständige Betriebssystem-Sandbox.
+# Datei ohne gewollte Editor-/Shellintegration lesen
+  $ LESSSECURE=1 less -N ~/lab/less/probe.log
+
+OPTIONEN:
+-N             Zeilennummern anzeigen.
+-S             Lange Zeilen abschneiden; horizontal navigieren.
+-i             Suche ignoriert Großschreibung, außer bei Großbuchstaben im Muster.
+-I             Suche ignoriert Groß-/Kleinschreibung immer.
+-F             Bei höchstens einem Bildschirm automatisch beenden.
+-X             Terminalinitialisierung/-rücksetzung unterdrücken.
+-R             Bestimmte ANSI-Farbinformationen zulassen.
++N             An Zeile N starten.
++/MUSTER       Mit einer Suche beginnen.
++F             Neue angehängte Daten verfolgen.
+
+-F kann bei kurzen Dateien den Eindruck erwecken, less sei nicht gestartet.
+-X ist für manche Terminalumgebungen hilfreich, aber kein Standardheilmittel.
+-i ist "smart case", -I erzwingt Fallunabhängigkeit.
+-R macht Steuerzeichen nicht generell harmlos; nur benötigte Anzeige erlauben.
+
+AUSGABEN LESEN:
+Am unteren Rand steht der Prompt, zum Beispiel probe.log (END).
+(END) heißt: derzeitiges Dateiende erreicht, nicht dass die Datei leer ist.
+Ein Doppelpunkt oder Prozentwert gehört zum Pager, nicht zum Inhalt.
+Zeilennummern von -N sind ebenfalls Anzeige, keine neuen Dateibytes.
+
+"Pattern not found" bedeutet kein Treffer in der Suchrichtung.
+Mit g oder G den Suchbeginn bewusst setzen.
+Bei einer Pipe ist ein angezeigter Prozentwert möglicherweise nicht sinnvoll,
+weil die endgültige Größe noch unbekannt ist.
+
+Die Originaldatei wird durch reine Navigation nicht verändert.
+Shell-/Editorfunktionen wie ! oder v können dagegen andere Programme starten.
+Dieses Blatt benötigt diese Funktionen nicht.
+
+FEHLERDIAGNOSE:
+Terminal wirkt blockiert:
+Möglicherweise läuft F und wartet auf neue Daten. Strg-C, dann q drücken.
+Bei einer normalen Seite beendet q sofort.
+
+Suche findet sichtbare Großschreibung nicht:
+-i/-I oder exakten Fall prüfen. Sonderzeichen wie . und * sind Regexsyntax.
+Für wortwörtliche Vorfilterung grep -F verwenden.
+# Wortwörtlich vorfiltern
+  $ grep -nF 'ERROR' ~/lab/less/probe.log | less
+
+Lange Zeilen scheinen abgeschnitten:
+-S ist aktiv. Horizontal scrollen oder -S im Pager umschalten.
+
+Steuerzeichen erscheinen als Markierungen:
+Das ist bei Logdateien oft erwünscht. Nicht pauschal -r einschalten.
+Farben bei vertrauenswürdiger Ausgabe gezielt mit -R behandeln.
+
+Text verschwindet nach q:
+Das Terminal stellt den vorherigen Bildschirm wieder her. -X kann die
+Anzeige erhalten; head/cat eignet sich für dauerhaft kurze Ausgaben.
+
+ARBEITSABLAUF:
+1. Mit head/tail grob Format und Umfang einschätzen.
+2. Ganze Datei mit less -N öffnen.
+3. Mit /ERROR suchen, n/N für weitere Treffer verwenden.
+4. Kontext lesen und eine Marke setzen.
+5. Bei Bedarf Ansicht mit & filtern und Filter anschließend aufheben.
+6. Relevante Zeilennummern notieren, q zum sauberen Ende.
+7. Eine gesonderte grep-Ausgabe nur für den Bericht speichern.
+
+# Nummerierte Fundstellen ohne Änderung der Quelle sichern
+  $ grep -nF 'ERROR' ~/lab/less/probe.log > ~/lab/less/fundstellen.txt
+# Den gespeicherten Bericht lesen
+  $ less ~/lab/less/fundstellen.txt
+
+GRENZEN:
+less erkennt keine fachliche Bedeutung von Fehlern und ist kein Binäranalysator.
+Ein großer oder endloser Pipe-Strom kann Speicher/temporären Platz benötigen.
+Tasten können je nach Version oder Konfiguration abweichen.
+Die dokumentierten Aufrufe wurden nicht ausgeführt.
+
+HILFE:
+# Hilfe im Terminal ausgeben
+  $ less --help
+# Manpage mit vollständiger Tastenliste lesen
+  $ man less
+Im laufenden Pager öffnet h die Hilfe; q kehrt von dort zurück.
+
+QUELLEN:
+https://www.greenwoodsoftware.com/less/faq.html
+https://www.gnu.org/software/coreutils/manual/coreutils.html
+Geprüft: 2026-10-23

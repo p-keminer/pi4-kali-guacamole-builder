@@ -1,0 +1,167 @@
+TOOL: commix – Command Injection an eigener Laboranwendung nachvollziehen
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+Prüft, ob ein ausdrücklich ausgewählter Eingabeparameter in einen Shellbefehl
+gelangt. Ein Nachweis führt echte Befehle auf dem Testserver aus.
+
+VORAUSSETZUNGEN:
+Commix und eine eigene bewusst verwundbare, isolierte Labor-Webanwendung.
+Der Parameter name wird dort absichtlich unsicher verarbeitet; ausgabe/ besteht.
+
+GRUNDLAGEN:
+Command Injection betrifft die Grenze zwischen Anwendungsdaten und Shellsyntax.
+Ein Parameter sollte Daten bleiben; bei unsicherer Weitergabe kann er Befehle ändern.
+Schon ein reiner Erkennungstest kann deshalb auf dem Laborserver Code ausführen.
+Die Tests gehören ausschließlich in eine eigene rücksetzbare Instanz.
+
+Commix unterscheidet Techniken danach, wie ein Ergebnis beobachtet wird.
+Results-based erhält sichtbare Rückgabe in der HTTP-Antwort.
+Boolean-based vergleicht unterschiedliche Antwortzustände.
+Time-based misst Verzögerungen; File-based kann Dateien auf dem Ziel anlegen.
+Die letzte Technik verändert mehr als nur eine Antwort und ist hier nicht nötig.
+
+-p setzt die ausdrücklich gewünschte Eingabestelle.
+GET-Query und POST-Formular sind auch bei gleichem Namen verschiedene Testfälle.
+--technique=c ist in neueren Fassungen ein Alias der results-based Technik r.
+--level erweitert den Testumfang; höher bedeutet mehr Eingaben und Varianten.
+
+Wichtig: Commix --offline unterbindet Hintergrund-/Internetprüfungen.
+Es unterbindet nicht die Anfragen an das ausdrücklich gewählte Laborziel.
+Nicht mit sqlmaps Modus zur reinen Auswertung gespeicherter Sitzungsdaten verwechseln.
+
+PLATZHALTER:
+127.0.0.1:8080 ist ausschließlich die eigene Laborapp, name ihr Testparameter.
+ausgabe/commix-http.txt ist ein neuer Bericht. Keine produktive Anwendung verwenden.
+
+SCHNELLSTART:
+1. Die eigene verwundbare Übungsapp aus einem rücksetzbaren Stand vorbereiten.
+2. Einen harmlosen Wert name=Lab normal senden und dessen Antwort lesen.
+3. Nur diesen Parameter und die antwortbasierte Technik auswählen.
+4. Erkennung und Serverlog beobachten; angebotene Pseudoshell ablehnen.
+5. Optional ausschließlich den festen Demo-Text LAB als Bestätigung ausgeben.
+6. Keine Dateischreib-, Upload-, Persistenz- oder interaktiven Shellaktionen ergänzen.
+7. Danach die unsichere Datenweitergabe im eigenen Code korrigieren.
+
+BEISPIELE:
+  # Nur den ausgewählten GET-Parameter mit klassischer Technik prüfen
+  $ commix --url 'http://127.0.0.1:8080/?name=Lab' -p name \
+    --technique=c --level=1 --delay=1 --offline
+  # Denselben Parameter in einem eigenen POST-Formular prüfen
+  $ commix --url 'http://127.0.0.1:8080/' --data='name=Lab' -p name \
+    --technique=c --level=1 --delay=1 --offline
+  # HTTP-Prüfverkehr für den lokalen Befund sichern
+  $ commix --url 'http://127.0.0.1:8080/?name=Lab' -p name \
+    --technique=c --level=1 --offline -t ausgabe/commix-http.txt
+  # Nach erfolgreichem Labornachweis nur den festen Text LAB ausgeben lassen
+  $ commix --url 'http://127.0.0.1:8080/?name=Lab' -p name \
+    --technique=c --level=1 --offline --os-cmd='printf LAB'
+  # Installierte Fassung feststellen
+  $ commix --version
+
+FORTGESCHRITTEN:
+Befund und eigentliche Ursache:
+Eine normale Reflexion von name=Lab ist noch keine Befehlsausführung.
+Der Nachweis muss zwischen bloßer Wiedergabe und ausgewertetem Ausdruck unterscheiden.
+Commix führt hierfür seine eigenen Testvarianten aus.
+Die Übung braucht keinen zusätzlichen manuell gebauten Exploitstring.
+
+GET und POST getrennt:
+Zuerst einen funktionierenden Browserrequest für die gewünschte Funktion erfassen.
+Mit --data liegt der Testwert im Body; ohne --data in der gezeigten URL.
+Cookies, CSRF-Werte und andere Parameter nicht gleichzeitig verändern.
+Ein 403 kann einen ungültigen Request statt fehlender Verwundbarkeit bedeuten.
+
+# Einen eigenen POST-Test mit Protokoll und begrenzter Laufzeit starten.
+  $ commix --url 'http://127.0.0.1:8080/' --data='name=Lab' -p name \
+    --technique=c --level=1 --delay=1 --time-limit=60 --offline \
+    -t ausgabe/commix-post.txt
+
+Zeitgrenze:
+--time-limit ist eine Obergrenze des aktiven Testschritts, kein Vollständigkeitsbeleg.
+Ein abgebrochener Fall benötigt eine ausdrücklich unvollständige Ergebnisbewertung.
+--delay begrenzt den Anfrageabstand, nicht jede mögliche serverseitige Wirkung.
+
+Sitzungsdaten:
+-s lädt eine vorhandene Sitzung; ein resumed-Hinweis ist keine neue Bestätigung.
+Für einen Fixvergleich eine gesonderte Sitzung mit demselben erlaubten Umfang nutzen.
+Die alten HTTP-Belege unverändert erhalten.
+SQLite-Dateien bei reiner lokaler Analyse mit einem lesenden Viewer öffnen.
+
+Typische Abhilfe:
+Benötigte Programme ohne Shell mit getrennten Argumenten aufrufen.
+Erlaubte Werte fachlich validieren, nicht nur einzelne Trennzeichen ersetzen.
+Einen echten Regressionstest der normalen Laborfunktion neben der Sicherheitsprüfung
+durchführen. Ein kaputtgeschalteter Endpunkt ist keine erfolgreiche Absicherung.
+
+OPTIONEN:
+  --url URL / --data TEXT: GET-Ziel bzw. POST-Formulardaten.
+  -p NAME: ausschließlich diesen Parameter auswählen.
+  --technique=c: klassische antwortbasierte Technik; neu auch Alias von r.
+  --level=1: grundlegende Prüfebene.
+  --delay=1: eine Sekunde Abstand zwischen HTTP-Anfragen.
+  --offline: Hintergrund-/Internetprüfungen auslassen, Zielanfragen bleiben aktiv.
+  -t DATEI: HTTP-Verkehr protokollieren.
+  --os-cmd TEXT: einen ausdrücklich angegebenen Befehl auf dem Labserver ausführen.
+
+AUSGABEN LESEN:
+Illustrative eigene Befundbeschreibung:
+  Parameter: name (GET)
+  Technique: results-based
+  Type: classic command injection
+Das bezeichnet die geprüfte Eingabestelle und die Beobachtungsart.
+Eine tatsächliche Ausgabe LAB nach dem ausdrücklich gewählten Demobefehl
+ist ein enger Bestätigungsbeleg, keine Berechtigung für weitere Systemabfragen.
+Logs können Prüfzeichenfolgen und Sitzungsdaten enthalten.
+Ein mit --offline gestarteter Lauf bleibt anhand der HTTP-Logs aktiv.
+Ergebnistext ohne passenden Laborrequest ist als Herkunftsnachweis unzureichend.
+
+FEHLERDIAGNOSE:
+Parameter nicht gefunden:
+URL, Body und -p exakt vergleichen; Groß-/Kleinschreibung beachten.
+Der Parameter muss in der tatsächlich gesendeten Anfrage vorkommen.
+
+Keine erkennbare Ausgabe:
+Prüfen, ob die App Ergebnistext unterdrückt oder überhaupt die Funktion erreicht.
+Nicht automatisch auf file-based oder invasive Folgeaktionen umschalten.
+
+Sitzung wird fortgesetzt:
+Gespeicherter Befund wird wiederverwendet.
+Für frische Abnahme eigenständige Session statt nur erneuter Anzeige verwenden.
+
+Timeout:
+Serverlast, Anfragefrist und eventuell bewusst langsame Testtechnik unterscheiden.
+Keinen erfolgreichen Nachweis aus einem einzigen langsamen Request ableiten.
+
+Unbekanntes --offline:
+Installierte Version und lokale Hilfe prüfen; aktuelle Wikioptionen können neuer sein.
+Nicht weglassen und dann behaupten, Hintergrundzugriffe seien abgeschaltet.
+
+POST liefert Anmeldung:
+Gültige eigene Testsession und CSRF-Mechanismus herstellen.
+Keine Loginangriffe oder fremden Zugangsdaten ergänzen.
+
+ARBEITSABLAUF:
+1. Unsichere eigene Übungsfunktion und Rücksetzweg festlegen.
+2. Normales Eingabeverhalten als Baseline dokumentieren.
+3. Einen Parameter mit enger results-based Auswahl prüfen.
+4. Positivbefund nur bei Bedarf mit festem Demo-Text bestätigen.
+5. HTTP-Verkehr und Serverbeobachtung zusammen sichern.
+6. Unsichere Shellweitergabe im eigenen Code ersetzen.
+7. Normale Funktion und derselbe enge Sicherheitsfall frisch nachprüfen.
+8. Gecachte Sitzung und neue Bestätigung klar unterscheiden.
+9. Laborzustand zurücksetzen; keine auf dem Ziel erzeugten Nebenprodukte vergessen.
+
+GRENZEN:
+Erkennung kann bereits Befehle ausführen und den Zustand der Laborapp verändern.
+Eine angebotene interaktive Pseudoshell ablehnen, wenn nur der Befund gewünscht ist.
+--offline ist keine reine Offline-Auswertung einer gespeicherten Sitzung.
+Ein Negativbefund schließt andere Eingabepfade nicht aus; Protokolle vertraulich halten.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ commix --help
+QUELLEN:
+https://www.kali.org/tools/commix/
+https://github.com/commixproject/commix/wiki/Usage
+Geprüft: 2026-10-23

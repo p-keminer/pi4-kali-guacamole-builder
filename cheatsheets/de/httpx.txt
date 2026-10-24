@@ -1,0 +1,160 @@
+TOOL: httpx-toolkit – HTTP-Eigenschaften eigener Laborseiten erfassen
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+Status, Seitentitel, Serverhinweise und Antwortzeiten gezielt abfragen.
+Gemeint ist ProjectDiscoverys Toolkit, nicht die gleichnamige Python-Bibliothek.
+
+VORAUSSETZUNGEN:
+Installiertes Paket httpx-toolkit; eigener Laborserver; ausgabe/ besteht.
+Unter anderen Distributionen kann das Programm httpx heißen.
+
+GRUNDLAGEN:
+ProjectDiscoverys httpx heißt unter Kali httpx-toolkit.
+Die Python-Bibliothek httpx hat eine andere CLI und andere Aufgaben.
+Ein Prober fragt festgelegte Ziele ab und sammelt Antwortmerkmale.
+Er ist kein vollständiger Browser und kein automatischer Schwachstellennachweis.
+
+Eine vollständige URL legt Schema und Port fest.
+Ein bloßer Hostname kann zusätzliche HTTP-/HTTPS-Versuche auslösen.
+Status, Titel, Serverheader und Antwortzeit beschreiben verschiedene Eigenschaften.
+Ein Titel kann von einer Login- oder Fehlerseite stammen.
+Technologieerkennung liefert Fingerprints statt verifizierter Paketversionen.
+
+-t begrenzt Worker, -rl die Anfragen pro Sekunde.
+Die Eingabeliste darf nur zuvor erlaubte eigene Ziele enthalten.
+JSONL speichert einen JSON-Datensatz pro Zeile, kein einzelnes JSON-Array.
+-duc betrifft die Updateprüfung, nicht die eigentlichen Requests.
+Ein HTTP-Erfolg ist von einem fachlich korrekten App-Ergebnis zu unterscheiden.
+
+PLATZHALTER:
+127.0.0.1:8080: eigene Laborwebsite.
+lab/urls.txt: kleine kontrollierte Liste eigener HTTP-URLs.
+
+SCHNELLSTART:
+1. Mit httpx-toolkit -version die Identität des Programms prüfen.
+2. Eine eigene vollständige Labor-URL mit Schema und Port auswählen.
+3. Status und Titel mit einem Worker und niedriger Rate abfragen.
+4. Im Browser denselben tatsächlich gelieferten Inhalt vergleichen.
+5. Erst danach weitere erlaubte Labor-URLs in einer kleinen Liste ergänzen.
+6. Bericht, Eingabeliste und Probeoptionen zusammen aufbewahren.
+
+BEISPIELE:
+# Statuscode und Titel einer Laborseite lesen.
+  $ httpx-toolkit -u http://127.0.0.1:8080 -sc -title -t 1 -rl 2 -duc
+
+# Serverhinweis und Antwortzeit zusätzlich erfassen.
+  $ httpx-toolkit -u http://127.0.0.1:8080 -server -rt -t 1 -rl 2 -duc
+
+# Eine kleine eigene URL-Liste mit niedrigem Tempo abfragen.
+  $ httpx-toolkit -l lab/urls.txt -sc -t 1 -rl 2 -duc
+
+# JSONL-Bericht für dieselben eigenen Ziele sichern.
+  $ httpx-toolkit -l lab/urls.txt -sc -json -o ausgabe/http.jsonl -t 1 -rl 2 -duc
+
+# Installierte Toolkit-Version anzeigen.
+  $ httpx-toolkit -version
+
+FORTGESCHRITTEN:
+Zusatzproben bewusst wählen:
+Ein Faviconhash und eine Titelabfrage sind unterschiedliche Messungen.
+Jede Zusatzfunktion kann weitere Arbeit oder Requests verursachen.
+Nur Eigenschaften aktivieren, die zur konkreten Fragestellung passen.
+
+# Content-Type und Antwortgröße für die eigene Baseline erfassen.
+  $ httpx-toolkit -u http://127.0.0.1:8080 -sc -ct -cl -t 1 -rl 2 -duc
+
+# Technologiefingerprints der eigenen Anwendung ergänzen.
+  $ httpx-toolkit -u http://127.0.0.1:8080 -sc -td -t 1 -rl 2 -duc
+
+-td liefert Hypothesen über verwendete Technologien.
+Diese mit sichtbaren Merkmalen und eigenem Administrationsbestand vergleichen.
+Nicht unmittelbar einen Versionsangriff aus einem Fingerprint ableiten.
+
+Listen vorbereiten:
+-l lädt eine kontrollierte Datei mit vollständigen URLs.
+JSONL erleichtert die Zuordnung zum tatsächlich angesprochenen Ziel.
+Eine Fundliste vor weiterer Verwendung selbst auf Scope und Fehlerseiten prüfen.
+
+# Zwei harmlose eigene Labor-URLs in eine Eingabeliste schreiben.
+  $ printf '%s\n' http://127.0.0.1:8080/ http://127.0.0.1:8080/hilfe \
+    > lab/urls.txt
+
+# Strukturierte Daten für den festgelegten kleinen Bestand erzeugen.
+  $ httpx-toolkit -l lab/urls.txt -sc -ct -json -o ausgabe/proben.jsonl \
+    -t 1 -rl 2 -duc
+
+Redirects:
+Location ist zunächst nur ein Antwortmerkmal.
+Bewusstes Folgen kann weitere Hosts oder Sitzungsaktionen einbeziehen.
+Der externe Loginanbieter gehört nicht automatisch zum erlaubten Umfang.
+Vorher entscheiden: Einstieg prüfen oder Inhalt des endgültigen Ziels?
+
+Vergleich:
+Bei Wiederholungen gleiche URLs, Probeoptionen und Appzustände verwenden.
+Eine geänderte Kompression kann Antwortgröße verändern, ohne Fachinhalt zu ändern.
+
+OPTIONEN:
+-u URL     Ausdrückliche Ziel-URL setzen.
+-l DATEI   URLs aus einer kontrollierten Liste lesen.
+-sc        HTTP-Statuscode anzeigen.
+-title     HTML-Titel anzeigen.
+-rt        Antwortzeit anzeigen.
+-t N       Zahl paralleler Worker festlegen.
+-rl N      Maximale Anfragerate pro Sekunde setzen.
+-duc       Automatische Updateprüfung abschalten.
+
+AUSGABEN LESEN:
+Illustrative eigene Kurzansicht:
+  http://127.0.0.1:8080 [200] [Labor] [LabHTTP]
+200 beschreibt die Antwort des gewählten Endpunkts.
+Der Titel ist keine vertrauenswürdige Identitätsbestätigung.
+Der Servername kann von einem vorgelagerten Proxy stammen.
+Content-Length kann fehlen oder sich durch Kompression ändern.
+Ein Timeout ist kein negativer Technologietreffer.
+Antwortzeit misst den Clientpfad, nicht isoliert die Datenbankleistung.
+Die Beispielzeile ist keine tatsächlich ausgeführte Messung.
+
+FEHLERDIAGNOSE:
+Unknown option oder Python-ähnliche Hilfe:
+Wahrscheinlich wurde httpx statt httpx-toolkit angesprochen.
+Programmname und Hilfe des tatsächlichen Binarys vergleichen.
+
+Unerwarteter HTTPS-Versuch:
+Explizite vollständige http://-URL statt bloßem Hostnamen verwenden.
+Keine Zertifikatsprüfung pauschal deaktivieren.
+
+Alle Titel zeigen dieselbe Anmeldung:
+Location, Sitzung und Proxyweg kontrollieren.
+Die eigentliche App wurde möglicherweise noch nicht erreicht.
+
+JSON lässt sich nicht als Array lesen:
+JSONL besteht aus getrennten Objekten pro Zeile.
+Einen zeilenweisen Parser verwenden.
+
+429 oder 503:
+Rate und Workerzahl reduzieren und eigenen Serverzustand prüfen.
+Fehlantworten nicht als gesunde Ziele weiterreichen.
+
+ARBEITSABLAUF:
+1. Richtiges Tool und vollständige eigene URLs festlegen.
+2. Einzelne Baseline mit Status und Titel messen.
+3. Nur begründete Zusatzproben aktivieren.
+4. Befunde am Browser oder Serverlog bestätigen.
+5. Kleine Liste unter denselben Bedingungen abfragen.
+6. Login-/Fehlerseiten und fremde Redirects getrennt bewerten.
+7. JSONL, Eingabeliste und verwendete Grenzen sichern.
+8. Fingerprint und unabhängig bestätigte Version getrennt benennen.
+
+GRENZEN:
+HTTP-Probing ist aktiv. Vollständige URLs vermeiden Mehrdeutigkeit zwischen
+HTTP und HTTPS. Ein Statuscode beweist keine Funktionsfähigkeit der Anwendung;
+Technologiehinweise können vom vorgeschalteten Proxy stammen.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ httpx-toolkit -h
+
+QUELLEN:
+https://www.kali.org/tools/httpx-toolkit/
+Geprüft: 2026-10-23

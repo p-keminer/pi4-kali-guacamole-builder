@@ -1,6 +1,11 @@
 /* Test fixture only. Not packaged in the extension or image. */
 'use strict';
-angular.module('index').controller('pi4ControlsFixture', ['$scope', function (scope) {
+angular.module('index').controller('pi4ControlsFixture', ['$scope', '$window', function (scope, window) {
+    var shellLayout = window.location.pathname === '/_shell-layout';
+    scope.showTextInput = shellLayout;
+    scope.focusedClient = {protocol: shellLayout ? 'ssh' : 'vnc',
+        clientState: {connectionState: shellLayout ? 'CONNECTED' : 'WAITING'},
+        requiredParameters: shellLayout ? null : {username: '', password: ''}};
     var record = function () {
         scope.fixtureMessage = 'Nur Layoutfixture: keine Zugangsdaten übertragen.';
         scope.parameters.formModel = {username: '', password: ''};

@@ -1,0 +1,151 @@
+TOOL: tracepath – Pfad-MTU und antwortende Hops ohne Raw-Socket-Rechte prüfen
+KATEGORIE: Netzwerk
+
+ZWECK:
+Hinweise auf den Pfad und seine Paketgrößengrenze gewinnen.
+Besonders nützlich, wenn kleine Zugriffe funktionieren und größere Transfers
+auf einer eigenen Route auffällig werden.
+
+VORAUSSETZUNGEN:
+iputils-tracepath und eigene Labroute. Normalerweise kein sudo erforderlich.
+ICMP-Fehlermeldungen müssen wenigstens teilweise zurückkommen.
+Nicht mit den TCP-/ICMP-Methoden von traceroute gleichsetzen.
+
+GRUNDLAGEN:
+MTU ist die maximale IP-Paketgröße eines Links. Pfad-MTU ist die passende
+kleinste Grenze entlang des untersuchten Wegs. Tunnel können sie für den
+inneren Verkehr verkleinern.
+
+tracepath nutzt UDP-Proben und Linux-Fehlerwarteschlangen.
+Rückmeldungen wie Time Exceeded, Port Unreachable und Größenfehler liefern
+Hop- und MTU-Hinweise. Der Zielport ist zunächst ein Diagnoseparameter.
+
+Die anfängliche Probenlänge kann größer als die lokale MTU sein.
+Eine lokale Größenmeldung kann deshalb erscheinen, bevor ein Paket das Gerät
+verlassen hat. Das ist kein Erreichbarkeitsnachweis zu einem Router.
+
+Ein Ergebnis gilt für die verwendete Route, Familie und Messzeit.
+Ein erfolgreicher kleiner Test beweist noch nicht, wie groß Pakete maximal sein dürfen.
+
+PLATZHALTER:
+198.51.100.10 ist das eigene geroutete Labziel.
+lab.example.test ist dessen im eigenen DNS vorbereiteter Name.
+33434 ist der UDP-Startport; lab-tracepath.txt ein neuer lokaler Bericht.
+
+SCHNELLSTART:
+  # Numerische Diagnose auf zehn Hops begrenzen.
+  $ tracepath -n -m 10 198.51.100.10
+  # Dasselbe ausdrücklich über IPv4 ausführen.
+  $ tracepath -4 -n -m 10 198.51.100.10
+
+BEISPIELE:
+1. Namensauflösung von der eigentlichen Probe trennen.
+  # Zuerst das eigene numerische Ziel prüfen.
+  $ tracepath -4 -n -m 10 198.51.100.10
+  # Danach denselben eigenen Hostnamen mit IPv4 prüfen.
+  $ tracepath -4 -n -m 10 lab.example.test
+-n verhindert primär die Rückwärtsanzeige der Hops.
+Ein eingegebener Hostname muss dennoch vor dem Senden aufgelöst werden.
+
+2. Eine kleinere Anfangslänge als Größenvergleich benutzen.
+  # Mit 1200 Byte anfänglicher Paketlänge denselben Pfad untersuchen.
+  $ tracepath -4 -n -m 10 -l 1200 198.51.100.10
+Funktioniert die kleine Probe anders, ist Paketgröße ein Untersuchungsansatz.
+Mit kleinem Startwert ist eine größere tatsächliche Pfad-MTU noch nicht nachgewiesen.
+
+3. Den UDP-Startport ausdrücklich festlegen.
+  # Einen zuvor vereinbarten eigenen Diagnoseport wählen.
+  $ tracepath -4 -n -m 10 -p 33434 198.51.100.10
+Bei IPv4 können weitere UDP-Ports für die Zuordnung verwendet werden.
+Das ist keine inhaltlich gültige DNS- oder SNMP-Anfrage.
+
+4. Den Lauf lokal dokumentieren.
+  # Numerischen Basislauf in eine neue Textdatei schreiben.
+  $ tracepath -4 -n -m 10 198.51.100.10 > lab-tracepath.txt
+Im Befund zusätzlich Zeitpunkt und lokale Route nennen.
+Die Datei garantiert keinen unveränderten vollständigen Netzpfad.
+
+FORTGESCHRITTEN:
+MTU-Hypothese mit einem anderen Verfahren gegenprüfen.
+  # Gewöhnliche Kernelroute zum gleichen Ziel lesen.
+  $ ip route get 198.51.100.10
+  # Eine kleine IPv4-DF-Echoprobe als getrennten Größenvergleich senden.
+  $ ping -4 -n -c 3 -M do -s 1200 198.51.100.10
+ping -s bezeichnet ICMP-Nutzlast, tracepath -l eine anfängliche Paketlänge.
+Header berücksichtigen, bevor Zahlen direkt verglichen werden.
+
+Familien getrennt betrachten.
+  # IPv6-Diagnose für einen eigenen Namen mit vorbereitetem AAAA-Eintrag anfordern.
+  $ tracepath -6 -n -m 10 lab.example.test
+IPv6-Router fragmentieren weitergeleitete Pakete nicht wie IPv4-Router es unter
+bestimmten Bedingungen tun können. IPv4-Ergebnisse nicht einfach übertragen.
+
+Nach geklärter numerischer Spur Namen ergänzen.
+  # Namen und IP-Adressen gemeinsam anzeigen.
+  $ tracepath -b -m 10 198.51.100.10
+Reverse-DNS kann verzögern. Ein Name beweist weder Standort noch Geräteeigentum.
+
+Für Größenprobleme auch den echten Transfer betrachten.
+Wenn nur diese UDP-Diagnose schweigt, aber ein eigener großer HTTPS-Transfer
+funktioniert, ist allein daraus kein Anwendungs-MTU-Fehler belegt.
+
+OPTIONEN:
+-4 / -6: Familie wählen; benötigt passende lokale Adresse/Route.
+-n: primär numerische Hopanzeige.
+-b: Hostnamen zusätzlich anzeigen, mit DNS-Abhängigkeit.
+-l BYTES: anfängliche Probenlänge, keine erzwungene Ziel-MTU.
+-m N: maximale Hopzahl, kein exaktes Gesamtzeitlimit.
+-p PORT: anfänglichen UDP-Port setzen; kein TCP-Verfahren.
+-V: iputils-Werkzeugversion ausgeben.
+
+AUSGABEN LESEN:
+Illustrativ, kein gemessener Pfad:
+  1?: [LOCALHOST] pmtu 1500
+  1: 192.0.2.1 0.70ms
+  2: 198.51.100.10 2.20ms reached
+  Resume: pmtu 1500 hops 2 back 2
+[LOCALHOST] ist eine lokale Rückmeldung. reached kennzeichnet ein passendes
+Zielende; pmtu ist ein Hinweis für diesen Probeweg.
+
+Ein ? an der Hopzahl bedeutet geschätzte Zuordnung.
+asymm kann eine andere Zahl von Rückhops andeuten. Diese Schätzung reicht
+nicht für eine genaue Zeichnung der Rückroute.
+
+FEHLERDIAGNOSE:
+no reply: fehlende ICMP-Antwort, Filterung oder Gegenstellenverhalten möglich.
+Normale Route und tatsächlich benötigten Dienst getrennt prüfen.
+
+Too many hops: gewählte Grenze erreicht, nicht automatisch eine Routingschleife.
+Pfad kann länger oder Diagnose unvollständig sein.
+
+Network unreachable: Familie, lokale Adresse und Route lesen.
+Ein anderer UDP-Port erzeugt keine fehlende Kernelroute.
+
+pmtu kleiner als erwartet: Tunnel und Link-MTU prüfen.
+Reproduzierbaren Größenvergleich machen, bevor Konfiguration geändert wird.
+
+Langer Lauf: keine Ping-artige -c/-w-Syntax erfinden.
+Umfang über -m eingrenzen oder den eigenen Lauf kontrolliert mit Strg+C beenden.
+
+ARBEITSABLAUF:
+1. Numerisches eigenes Ziel, Familie und normale Route festlegen.
+2. Kurzen Lauf durchführen und pmtu, reached sowie fehlende Antworten notieren.
+3. Bei Größenverdacht denselben Weg mit kleinerer Anfangslänge vergleichen.
+4. Mit passender DF-Probe und tatsächlichem eigenen Anwendungsverkehr gegenprüfen.
+5. Lokale Meldungen von entfernten Routerantworten unterscheiden.
+6. Ergebnis als beobachteten Hinweis statt als allgemeine MTU-Garantie dokumentieren.
+
+GRENZEN:
+Unvollständige ICMP-Fehler verhindern sichere Schlüsse.
+tracepath ist kein Durchsatztester und besitzt keinen TCP-Traceroute-Modus.
+Die größte ausprobierte kleine Probe ist nicht automatisch die maximale Paketgröße.
+
+HILFE:
+  # Ausgabemarkierungen im installierten Handbuch lesen.
+  $ man tracepath
+  # Werkzeugversion für einen Vergleich festhalten.
+  $ tracepath -V
+
+QUELLEN:
+https://man7.org/linux/man-pages/man8/tracepath.8.html
+Geprüft: 2026-10-23

@@ -1,0 +1,163 @@
+TOOL: searchsploit – Den lokalen ExploitDB-Katalog als Referenz durchsuchen
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+Bekannte Veröffentlichungen nach Produkt, Version und Titel finden.
+Die Beispiele suchen Metadaten und führen keinen gefundenen Quellcode aus.
+
+VORAUSSETZUNGEN:
+Installiertes SearchSploit samt lokalem ExploitDB-Datenbestand.
+ausgabe/ besteht. Recherchen sind keine Bestätigung einer Sicherheitslücke.
+
+GRUNDLAGEN:
+SearchSploit durchsucht einen lokal vorhandenen ExploitDB-Datenbestand.
+Ein Eintrag ist eine Veröffentlichung mit Kennung, Titel und Pfad.
+Er ist keine automatisch bestätigte Verwundbarkeit eines gefundenen Servers.
+Der lokale Datenstand kann älter sein als Herstellerkorrekturen oder neue Meldungen.
+
+Suchbegriffe werden über Titel und Pfad verarbeitet.
+-t beschränkt die Suche auf Titel.
+-e sucht einen zusammenhängenden Begriff; -s verändert Versionsabgleich.
+Mehrere Produktnamen oder Versionen können die Treffermenge erheblich ändern.
+Ein ungewöhnlich großer Trefferbestand kann eine zu breite Suchfrage bedeuten.
+
+Ein Produktbanner kann falsch, verkürzt oder durch Backports irreführend sein.
+Deshalb vor Suche tatsächlich installierte Version und relevante Komponente klären.
+Eine CVE beschreibt meist zusätzliche Bedingungen neben einem Versionsbereich.
+OS, Architektur, Feature und Authentifizierungsanforderung gehören zur Bewertung.
+Das Werkzeug ist für Recherche und Quellprüfung sinnvoll, nicht als automatischer
+Startknopf.
+
+PLATZHALTER:
+Apache und nginx: reine Produkt-Suchbegriffe, keine Netzwerkziele.
+ausgabe/katalog.json: neuer Metadatenbericht.
+
+SCHNELLSTART:
+1. Tatsächlichen eigenen Produkt-/Versionsstand unabhängig bestimmen.
+2. Erst Produktname, danach präzisere Begriffe suchen.
+3. Titel, Kennung und Plattform auf Plausibilität prüfen.
+4. Exakte-/strikte Suche zum Vergleich einsetzen.
+5. Originalreferenz und Herstellerhinweis nachlesen.
+6. Trefferdaten als Recherchehinweis statt als bestätigte Lückenliste speichern.
+
+BEISPIELE:
+# Lokale Veröffentlichungen zu einem Produkt suchen.
+  $ searchsploit nginx
+
+# Den Suchbegriff ausschließlich im Titel suchen.
+  $ searchsploit -t 'Apache'
+
+# Einen zusammenhängenden Produktbegriff genau abgleichen.
+  $ searchsploit -e 'Apache 2.4'
+
+# Metadaten als JSON-Datei sichern.
+  $ searchsploit -j nginx > ausgabe/katalog.json
+
+# Online-Referenzadressen statt lokaler Dateipfade ausgeben.
+  $ searchsploit -w nginx
+
+FORTGESCHRITTEN:
+Schrittweise Verengung:
+Breite Suche hilft beim Vokabular der Datenbank.
+Titelbeschränkung entfernt Zufallstreffer in Dateipfaden.
+Ein exakter Ausdruck kann relevante Schreibvarianten allerdings ausblenden.
+Deshalb die enge Suche gegen die breite vergleichen.
+
+# Nur Titel zur eigenen Produktfrage recherchieren.
+  $ searchsploit --id -t nginx
+
+# Versionsbezogene Schreibweise als engeren Vergleich verwenden.
+  $ searchsploit -s -t 'Apache 2.4'
+
+Quellen lesen:
+-x kann einen ausgewählten lokalen Veröffentlichungstext anzeigen.
+Dazu die tatsächlich gefundene Kennung verwenden, keine willkürliche Fremdnummer.
+Quelltextanzeige führt den Code nicht aus.
+Trotzdem keine enthaltenen Shellkommandos blind ins Terminal übernehmen.
+
+Bewertung eines Eintrags:
+Betroffene Builds und sichere Versionen auseinanderhalten.
+Voraussetzung eines bestimmten Moduls oder Features prüfen.
+Ein Clientfehler betrifft nicht automatisch den gleichnamigen Server.
+Ein Denial-of-Service-Beispiel ist keine ungefährliche Erkennungsprobe.
+Eine PoC-Datei kann veraltet, fehlerhaft oder absichtlich destruktiv sein.
+
+Strukturierte Recherche:
+-j liefert Metadaten für lokale Auswertung.
+Den unveränderten Originalbestand und die Suchbegriffe zum Bericht erhalten.
+-w gibt Referenzadressen aus; das ist nicht automatisch ein Zielscan.
+Keine ungeprüfte Trefferliste zu einer Exploit-Ausführungspipeline verbinden.
+
+# Referenzdaten der eigenen Produktrecherche strukturiert sichern.
+  $ searchsploit -j -t nginx > ausgabe/nginx-referenzen.json
+
+Lokal gecachte Einträge und aktuelle Herstellerbewertung getrennt datieren.
+
+OPTIONEN:
+-t, --title  Suche auf Titel beschränken.
+-e, --exact  Suchtext als zusammenhängenden Ausdruck behandeln.
+-s, --strict Versionssuche enger behandeln; Unterschiede mit Hilfe prüfen.
+-j, --json   Strukturierte Metadatenausgabe erzeugen.
+-w, --www    Webadressen statt lokaler Dateipfade anzeigen.
+--id         Datenbankkennung statt vollständigem Pfad anzeigen.
+-h, --help   Optionsübersicht anzeigen.
+
+AUSGABEN LESEN:
+Illustrative eigene Metadaten:
+  Titel: Produkt / Versionsbereich / Fehlerart
+  Kennung: ausgewählte Datenbank-ID
+  Pfad: lokale Referenzdatei
+Der Titel ist eine Zusammenfassung des Autors, keine verifizierte Zielbeobachtung.
+Ein Plattformpfad kann unpassende Architekturen verraten.
+Eine ID identifiziert den Datenbankeintrag, nicht den Zustand des eigenen Systems.
+JSON-Trefferzahl ist keine Anzahl bestätigter Lücken.
+Die Struktur ist exemplarisch; kein realer Exploit wird hier ausgewählt oder gestartet.
+
+FEHLERDIAGNOSE:
+Keine Treffer:
+Produktalias, Titel-/Pfadfilter und Versionsschreibweise kontrollieren.
+Kein Eintrag beweist keine fehlende Verwundbarkeit.
+
+Zu viele Treffer:
+Mit Titel und genauerem Produktbegriff verengen.
+Dann prüfen, ob wichtige Schreibvarianten verloren gehen.
+
+Version passt scheinbar:
+Backports, Featurebedingungen und Herstellerreferenz abgleichen.
+Nur die Ziffern im Titel reichen nicht.
+
+Lokale Datei fehlt:
+Datenbank- und Dateibestand können unvollständig sein.
+Recherche als eingeschränkt kennzeichnen.
+
+JSON enthält unerwartete Ausgabe:
+Dateiausgabe und Fehlermeldungen prüfen.
+Original nicht durch blindes Zeilenlöschen reparieren.
+
+Gefundener Code funktioniert nicht:
+Das ist kein Grund, sofort mehr Zielaktionen auszuführen.
+Voraussetzungen und fachliche Eignung zuerst nachvollziehen.
+
+ARBEITSABLAUF:
+1. Eigenen Produktstand unabhängig feststellen.
+2. Breite und enge Suchvarianten dokumentieren.
+3. Unpassende Plattform-/Featuretreffer aussortieren.
+4. Originalreferenz und Herstellerbewertung lesen.
+5. Behauptung, Voraussetzung und tatsächlichen Zielbeleg getrennt notieren.
+6. Falls nötig eine eigene rücksetzbare Reproduktion gesondert planen.
+7. Keine Demonstrationsdatei unbesehen ausführen.
+8. Ergebnis als begründete Betroffenheitsbewertung mit offenen Punkten ablegen.
+
+GRENZEN:
+Versionsbereiche und Titel können unpräzise sein. Referenz erst anhand
+betroffener Builds und Herstellerhinweise bewerten. Lokale Katalogdaten
+können veraltet sein. Keine gefundenen Dateien blind kopieren oder starten;
+eine veröffentlichte Demonstration kann destruktiv oder fehlerhaft sein.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ searchsploit --help
+
+QUELLEN:
+https://www.kali.org/tools/exploitdb/
+Geprüft: 2026-10-23

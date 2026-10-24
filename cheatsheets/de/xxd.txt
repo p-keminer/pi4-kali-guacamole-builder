@@ -1,0 +1,142 @@
+TOOL: xxd – Bytes lesen, Hexdarstellungen umwandeln und Laborkopien patchen
+KATEGORIE: Forensik und Dateien
+
+ZWECK:
+xxd zeigt Dateibytes mit Positionen und einer lesbaren Textspalte. Es kann seine
+Hexdarstellung auch zurück in Bytes verwandeln. Gerade diese Rückrichtung ist
+wichtig: xxd ist nicht ausschließlich ein lesendes Werkzeug.
+
+VORAUSSETZUNGEN:
+xxd aus der Vim-Werkzeugfamilie. Für normale Dumps genügen Leserechte.
+Rückkonvertierung schreibt Dateien. Alle verändernden Übungen daher nur an
+selbst angelegten Daten oder einer bewusst kopierten Laborversion durchführen.
+
+GRUNDLAGEN:
+Aufbau: xxd [OPTIONEN] EINGABE [AUSGABE]
+Ohne Ausgabedatei schreibt der Dump auf stdout. Standardmäßig erscheinen links
+ein Hexoffset, mittig Hexwerte und rechts eine Textinterpretation.
+
+Ein Byte hat Werte von 00 bis ff (0 bis 255 dezimal). Zwei Hexziffern sind ein
+Byte. Die Textspalte ersetzt nicht druckbare Zeichen oft durch Punkte; ein Punkt
+beweist deshalb nicht, dass das Byte tatsächlich 2e war.
+
+Gruppierung (-g) ändert zunächst die Lesedarstellung. Sie vertauscht nicht die
+Dateibytes. -e zeigt dagegen Wortgruppen in little-endian-orientierter Anordnung.
+Eine Hexzahl 0x20 bedeutet Position 32, nicht Position 20.
+
+PLATZHALTER:
+lab-bytes.bin ist eine eigens erzeugte Übung. lab-kopie.bin ist eine veränderbare
+Kopie. lab-dump.txt enthält den normalen xxd-Dump; lab-plain.hex nur Hexzeichen.
+Alle angegebenen Positionen sind Byteoffsets, keine Sektoradressen.
+
+SCHNELLSTART:
+  # Einen kurzen bekannten Binärinhalt selbst anlegen
+  $ printf 'ABCD\000EFGH\n' > lab-bytes.bin
+  # Standarddump anzeigen
+  $ xxd lab-bytes.bin
+  # Jedes Byte einzeln statt in Zweiergruppen darstellen
+  $ xxd -g 1 lab-bytes.bin
+  # Nur die ersten acht Bytes betrachten
+  $ xxd -g 1 -l 8 lab-bytes.bin
+So lässt sich die Darstellung direkt mit dem bekannten Inhalt vergleichen.
+Das Nullbyte zwischen D und E ist im Hexteil 00, im Textteil kein sichtbares Zeichen.
+
+BEISPIELE:
+  # Ab Byteposition vier genau sechs Bytes untersuchen
+  $ xxd -g 1 -s 4 -l 6 lab-bytes.bin
+  # Eine Hexposition ausdrücklich mit 0x-Präfix wählen
+  $ xxd -g 1 -s 0x04 -l 6 lab-bytes.bin
+  # Acht Bytes pro Ausgabezeile für einen schmalen Terminalbereich
+  $ xxd -g 1 -c 8 lab-bytes.bin
+  # Reine Hexdarstellung ohne Offset und Textspalte erzeugen
+  $ xxd -p lab-bytes.bin > lab-plain.hex
+  # Einen normalen positionshaltigen Dump speichern
+  $ xxd -g 1 lab-bytes.bin > lab-dump.txt
+  # Eine Binärdarstellung einzelner Bits statt Hexbytes lesen
+  $ xxd -b -l 4 lab-bytes.bin
+  # Daten für eine selbst geschriebene C-Testdatei als Array ausgeben
+  $ xxd -i lab-bytes.bin
+Bei -i entsteht C-Quelltext mit Array und Länge. Es wird nichts kompiliert.
+Ein Binärdump (-b) und ein Plain-Hexdump (-p) sind unterschiedliche Darstellungen.
+
+FORTGESCHRITTEN:
+  # Reinen Hextext in eine neue Binärdatei zurückverwandeln
+  $ xxd -r -p lab-plain.hex lab-aus-hex.bin
+  # Den normalen Dump mit seinen Positionen zurückkonvertieren
+  $ xxd -r lab-dump.txt lab-aus-dump.bin
+  # Den bekannten Ausgangsinhalt mit beiden Ergebnissen vergleichen
+  $ sha256sum lab-bytes.bin lab-aus-hex.bin lab-aus-dump.bin
+  # Eine ausdrücklich veränderbare Kopie erstellen
+  $ cp -- lab-bytes.bin lab-kopie.bin
+  # Die ersten beiden Bytes der Kopie auf die Zeichen XY ändern
+  $ printf '00000000: 5859\n' | xxd -r - lab-kopie.bin
+  # Geänderte Kopie anschließend vollständig ansehen
+  $ xxd -g 1 lab-kopie.bin
+WICHTIG: Bei -r mit Dateiausgabe wird eine vorhandene Zieldatei nicht einfach
+abgeschnitten. Offsets steuern Schreibpositionen; nicht beschriebene Bereiche
+können erhalten bleiben. Deshalb für eine vollständige Rekonstruktion einen
+neuen Zielnamen verwenden und anschließend die erwartete Länge prüfen.
+
+OPTIONEN:
+  -g N: N Bytes je Gruppe im normalen Dump; -g 1 eignet sich für Rohbytes.
+  -c N: Bytes pro Zeile; verändert nur den Zeilenumbruch.
+  -l N: höchstens N Eingabebytes lesen.
+  -s N: bei Byteposition N anfangen; 0x-Präfix für Hexzahlen.
+  -s -N: vom Dateiende N Bytes zurückgehen, wenn die Eingabe seekbar ist.
+  -p: Plain-Hex ohne Positionen/Textspalte.
+  -r: Rückkonvertierung bzw. positionsgesteuertes Patchen.
+  -r -p: Rückkonvertierung von Plain-Hex, ohne xxd-Positionsspalten.
+  -b: Bits darstellen; nicht mit Plain-Hex verwechseln.
+  -i: C-Include-Format erzeugen.
+  -u: Großbuchstaben für Hexziffern.
+  -e: little-endian-orientierte Gruppendarstellung; kein Byteumbau der Datei.
+  -d: Offsetspalte dezimal statt hexadezimal darstellen.
+  -a: autoskip für Nullblöcke; bei Beweissichtung gegebenenfalls ausschalten.
+Die Rückrichtung ist tolerant gegenüber manchen Zusatzzeichen. Ein erfolgreiches
+Ende beweist nicht, dass ein beliebiger eingekopierter Text korrekt rekonstruiert wurde.
+
+AUSGABEN LESEN:
+Illustrativ für die Übungsdatei:
+  00000000: 41 42 43 44 00 45 46 47 48 0a  ABCD.EFGH.
+Links beginnt die Zeile bei Byte 0. 41 ist ASCII-A, 00 das Nullbyte und 0a ein
+Unix-Zeilenumbruch. Das finale Zeilenende des Dump-Textes gehört nicht zur Binärdatei.
+
+Hexwerte in einer Signaturliste bezeichnen Bytefolgen; Hexoffsets dagegen Positionen.
+Diese beiden Rollen nicht vertauschen. Das Wortformat eines Dateiparsers kann
+zusätzlich eine eigene Endianness und Feldbreite vorschreiben.
+
+FEHLERDIAGNOSE:
+-s zeigt nichts:
+  Liegt der Offset hinter Dateiende? Dateigröße und Dezimal-/Hexschreibweise prüfen.
+-r liefert unerwartete Restbytes:
+  Wurde eine vorhandene Datei statt eines neuen Zielnamens verwendet?
+Die Textspalte stimmt nicht mit den erwarteten Zeichen überein:
+  Kodierung berücksichtigen; xxd ist kein Unicode-Texteditor.
+Plain-Hex wird falsch rekonstruiert:
+  Für reine Hexwerte -r -p verwenden; normaler Dump benötigt -r ohne -p.
+Eine Pipe lässt sich nicht wie eine Datei zurückspulen:
+  Standardinput ist häufig nicht seekbar. Gewünschten Ausschnitt vorher erstellen
+  oder direkt die seekbare Analysekopie als Dateieingabe angeben.
+
+ARBEITSABLAUF:
+1. Größe und Prüfsumme der ursprünglichen Analysekopie festhalten.
+2. Kleine interessante Bereiche mit -s und -l lesen, Offsetbasis notieren.
+3. Interpretation mit dem tatsächlichen Dateiformat abgleichen.
+4. Für jede Änderung eine neue Laborkopie erstellen und genaue Byteänderung notieren.
+5. Vorher/Nachher mit xxd und sha256sum prüfen; Original nicht überschreiben.
+6. Bei Rückkonvertierung zusätzlich die erwartete Dateigröße kontrollieren.
+
+GRENZEN:
+xxd erklärt nicht selbst, ob Bytes Code, Schlüssel oder Kompressionsdaten sind.
+Ein Patch kann Dateistrukturen und Prüfsummen beschädigen, auch wenn xxd erfolgreich
+endet. Das Beispiel ändert lediglich die selbst angelegten ersten beiden Bytes.
+
+HILFE:
+  # Version der lokal vorhandenen xxd-Fassung ermitteln
+  $ xxd -v
+  # Darstellung und Rückkonvertierung im lokalen Handbuch nachschlagen
+  $ man xxd
+QUELLEN:
+https://raw.githubusercontent.com/vim/vim/master/runtime/doc/xxd.1
+https://manpages.debian.org/trixie/xxd/xxd.1.en.html
+Geprüft: 2026-10-23

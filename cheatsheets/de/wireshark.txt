@@ -1,0 +1,197 @@
+TOOL: wireshark – Eigene Paketabläufe grafisch filtern, verfolgen und belegen
+KATEGORIE: Netzwerk
+
+ZWECK:
+Eine eigene Aufzeichnung von der Übersicht bis zu einer konkreten Frage/Antwort
+untersuchen. Anzeige, Rohbestand, Konversation und Protokollheuristik trennen.
+Ein GUI-Werkzeug braucht neben Startoptionen auch nachvollziehbare Bedienabläufe.
+
+VORAUSSETZUNGEN:
+Wireshark mit grafischer Sitzung und eigener Capturedatei.
+Offlineöffnung braucht kein sudo. Liveaufnahme erfolgt über vorgesehene
+Captureberechtigungen; die gesamte grafische Anwendung nicht als root starten.
+Ausgaben nur in eigene neue Dateien schreiben.
+
+GRUNDLAGEN:
+Die Oberfläche enthält Paketliste, Protokolldetails und Byteansicht.
+Eine ausgewählte Detailzeile markiert die zugehörigen Bytes.
+Dekodierung ist eine Interpretation dieser Bytes mit den bekannten Protokollen.
+
+Capturefilter wirken vor der Speicherung und verwenden libpcap-Syntax.
+Anzeigefilter wirken auf vorhandene Pakete und verwenden Wireshark-Felder.
+tcp port 80 ist Capturefilter; tcp.port == 80 ist Anzeigefilter.
+
+Ein Anzeigefilter löscht keine Pakete aus der Datei.
+Eine gefilterte Ansicht ist weder Datenminimierung der Originaldatei noch
+Anonymisierung. Beim Export genau zwischen allen und angezeigten Paketen unterscheiden.
+
+Ein TCP-Stream ist eine in dieser Datei zugeordnete Verbindung.
+Seine Nummer ist keine dauerhafte Netzidentität. Ein neues Zusammenführen oder
+anderer Eingabebestand kann andere Streamnummern erzeugen.
+
+PLATZHALTER:
+lab.pcapng ist eine eigene vollständige Aufzeichnung.
+192.0.2.10 ist eigener Server, 192.0.2.20 eigener Client.
+8080 ist ein eigener lokaler HTTP-Testdienst, eth_lab das isolierte Interface.
+lab-auswahl.pcapng ist eine neue Teilkopie, nie Ersatz für das Original.
+
+SCHNELLSTART:
+  # Eigene Aufzeichnung mit deaktivierter Namensauflösung öffnen.
+  $ wireshark -n -r lab.pcapng
+  # Dieselbe Datei gleich mit DNS-Anzeigefilter öffnen.
+  $ wireshark -n -r lab.pcapng -Y dns
+Die folgenden GUI-Angaben sind Bedienhandlungen, keine Shellbefehle:
+  GUI: Paket auswählen, Protokollbaum öffnen, passende Bytefelder ansehen.
+  GUI: Den Anzeigefilter löschen, um wieder den vollständigen Bestand zu sehen.
+
+BEISPIELE:
+1. Eine eigene DNS-Frage bis zur Antwort verfolgen.
+  # Nur DNS aus dem eigenen Bestand anzeigen.
+  $ wireshark -n -r lab.pcapng -Y dns
+  GUI: DNS-Anfrage an 192.0.2.10 auswählen.
+  GUI: Queryname, Typ, Transaktions-ID und UDP-/TCP-Endpunkte lesen.
+  GUI: Antwort anhand ID, Gegenrichtung und Zeitpunkt zuordnen.
+Nur gleiche ID reicht nicht immer; sie kann später erneut verwendet werden.
+Eine Antwort mit REFUSED ist eine echte DNS-Antwort, kein ausbleibendes Paket.
+
+2. Eigenen Client-/Serverdialog eingrenzen.
+  # Pakete beider eigener Endpunkte am Webport anzeigen.
+  $ wireshark -n -r lab.pcapng \
+    -Y 'ip.addr == 192.0.2.20 and ip.addr == 192.0.2.10 and tcp.port == 80'
+  GUI: TCP-Startpakete SYN, SYN/ACK und ACK nacheinander lesen.
+  GUI: Quell-/Zielports und relative Sequenznummern vergleichen.
+Die Reihenfolge gehört zur Aufnahmestelle. Fehlende Frames können auch durch
+Capturestart nach dem Handshake oder durch lokale Drops erklärt werden.
+
+3. Einen tatsächlichen eigenen Stream verfolgen.
+  # Einen zuvor abgelesenen Streamindex dieser Datei auswählen.
+  $ wireshark -n -r lab.pcapng -Y 'tcp.stream == 0'
+  GUI: Ein Paket wählen, Follow > TCP Stream öffnen.
+  GUI: Richtungen und dargestellten Inhalt prüfen, danach Dialog schließen.
+Stream 0 ist nur ein Beispiel. Follow kann Geheimnisse und vollständige Bodies
+rekonstruieren. Es macht TLS-Daten ohne passende Voraussetzungen nicht zu Klartext.
+
+4. Eine eigene Aufnahme vorbereiten.
+  # Eigenes Interface und Capturefilter vorwählen, noch keine sofortige Aufnahme.
+  $ wireshark -n -i eth_lab -f 'host 192.0.2.10 and port 53'
+  GUI: Unter Capture Options Interface und Berechtigung kontrollieren.
+  GUI: Eine kurze automatische Dauergrenze einstellen und Aufnahme starten.
+  GUI: Im eigenen Client eine definierte DNS-Frage stellen, Aufnahme beenden.
+  GUI: Neue Datei unter einem eigenen Namen speichern.
+Die Auswahl mit -i allein startet noch nicht automatisch einen Capture.
+Bei fehlender grafischer Sitzung ist TShark für denselben Ablauf geeigneter.
+
+5. Eine Teilkopie exportieren, ohne den Originalbestand zu verlieren.
+  # Eigene Datei mit engem DNS-Fehlerfilter öffnen.
+  $ wireshark -n -r lab.pcapng -Y 'dns.flags.rcode != 0'
+  GUI: File > Export Specified Packets öffnen.
+  GUI: Displayed wählen, Auswahl und neue Datei lab-auswahl.pcapng prüfen.
+  GUI: Teilkopie neu öffnen und enthaltene Pakete kontrollieren.
+Nicht einfach Save As mit einer garantiert gefilterten Datei gleichsetzen.
+Der Exportdialog bestimmt tatsächlich exportierten Umfang.
+
+FORTGESCHRITTEN:
+Filter aus fachlichen Fragen entwickeln.
+  GUI: Im Anzeigefeld dns.flags.response == 0 für DNS-Anfragen verwenden.
+  GUI: tcp.flags.syn == 1 für SYN-Flags verwenden.
+  GUI: tcp.analysis.retransmission als Analysehinweis ansehen.
+  GUI: Ein gewünschtes Feld rechts anklicken und Apply as Filter prüfen.
+Ein Analysefilter ist keine unabhängige Drahtmessung. Wiederholungen können
+durch Aufnahmeverluste oder ungünstige Beobachtungsstellen anders erscheinen.
+
+Konversationen, Endpunkte und Zeitdiagramme mit demselben Filter betrachten.
+  GUI: Statistics > Conversations aufrufen und Adressen/Ports lesen.
+  GUI: Statistics > Protocol Hierarchy aufrufen.
+  GUI: Bei Bedarf I/O Graphs öffnen und Filter/Zeitintervall ausdrücklich setzen.
+Ein Diagramm eines DNS-only-Captures sagt nichts über den restlichen Netzverkehr.
+Byte-/Paketintervalle und sichtbaren Filter zum Befund angeben.
+
+Zeitbezug bewusst einstellen.
+  GUI: Unter View > Time Display Format absolute oder relative Zeit wählen.
+  GUI: Bei einem eigenen Vergleich einen passenden Frame als Time Reference setzen.
+Relative Zeit seit Capturebeginn ist kein UTC-Zeitstempel.
+Zwei Dateien brauchen synchronisierte Uhren, bevor Reihenfolgen verglichen werden.
+
+Abweichende eigene Ports gezielt dekodieren.
+  GUI: Eigenen TCP-Port 8080 über Analyze > Decode As als HTTP auswählen.
+  GUI: Prüfen, ob die Bytes tatsächlich zum erwarteten Klartextprotokoll passen.
+Decode As erzeugt keine fehlenden Bytes und entschlüsselt kein TLS.
+Eine falsche erzwungene Dekodierung kann irreführende Fehlermeldungen erzeugen.
+
+Persönliche Analyseprofile trennen.
+  # Ein zuvor selbst angelegtes Wireshark-Profil für das Labor wählen.
+  $ wireshark -n -C Labor -r lab.pcapng
+Das Profil muss vorhanden sein. Unterschiedliche Preferences können Ansicht und
+Dekodierung verändern; Profilname allein macht Ergebnisse nicht reproduzierbar.
+
+OPTIONEN:
+-r DATEI: vorhandene Aufzeichnung öffnen.
+-n: Namensauflösung deaktivieren; eingebaute Protokollbezeichnungen bleiben möglich.
+-Y FILTER: Wireshark-Anzeigefilter beim Start, verändert keine Originalpakete.
+-i NAME: Captureinterface vorwählen.
+-f FILTER: libpcap-Capturefilter für eine spätere Aufnahme.
+-k: sofortige Aufnahme; im vorbereitenden Beispiel bewusst nicht benutzt.
+-D: verfügbare Captureinterfaces auflisten und beenden.
+-C PROFIL: vorhandenes eigenes Analyseprofil wählen.
+-w DATEI: Ausgabepfad für Capture; nicht automatisch ein gefilterter Export.
+
+AUSGABEN LESEN:
+Illustrative Paketliste, keine reale Messung:
+  1 0.000 192.0.2.20 192.0.2.10 DNS Standard query A lab.example.test
+  2 0.004 192.0.2.10 192.0.2.20 DNS Standard query response
+Vier Millisekunden sind die beobachtete Differenz an dieser Aufnahmestelle.
+Sie sind nicht automatisch Serverrechenzeit oder die Latenz jeder Netzrichtung.
+
+Illustrative Expert-Information:
+  TCP Retransmission
+Das ist ein Analysehinweis. Rohsequenznummern, Zeitbasis und Vollständigkeit
+der Aufzeichnung prüfen, bevor ein Leitungsfehler behauptet wird.
+
+Farben sind Komfort, keine universelle Fehlerklassifikation.
+Dieses Textblatt benötigt keine Farbcodes; die Bedeutung steht in den Feldern.
+
+FEHLERDIAGNOSE:
+Keine Anzeige: Filter löschen und Gesamtpaketanzahl lesen.
+Ein korrekter Filter kann trotzdem für diese Datei keine Treffer besitzen.
+
+Invalid filter: Capture-/Anzeigefilter unterscheiden; Feldname lokal prüfen.
+Ein Protokoll kann in dieser Version anders benannt sein.
+
+Keine Captureberechtigung: vorgesehene dumpcap-/Gruppeneinrichtung prüfen.
+Nicht die komplette GUI als root zum Standard machen.
+
+Checksum-Warnung im lokalen Ausgang: Offloading berücksichtigen.
+Die Aufnahme kann vor der endgültigen Hardwareprüfsummenberechnung liegen.
+
+Malformed/truncated: Snaplength und tatsächliche Datenlänge prüfen.
+Unvollständige Bytes können später nicht nachgeladen werden.
+
+Follow Stream zeigt binäre Daten: TLS oder ein anderes Binärprotokoll ist möglich.
+Das ist nicht automatisch ein defekter Netzwerkdialog.
+
+ARBEITSABLAUF:
+1. Eine konkrete eigene Frage und passenden Capturebestand festlegen.
+2. Original unverändert behalten; Hash, Aufnahmestelle und Zeitraum notieren.
+3. Erst Gesamtbestand sichten, dann fachlichen Anzeigefilter setzen.
+4. Frage/Antwort oder Stream über mehrere Merkmale zuordnen.
+5. Details mit Bytes und Statistik derselben Auswahl abgleichen.
+6. Falls nötig eigene Teilkopie bewusst über Export Specified Packets erzeugen.
+7. Befund mit Framebezug, Filter und Grenzen beschreiben, private Inhalte schützen.
+
+GRENZEN:
+Die GUI kann fehlende Capturepakete nicht rekonstruieren.
+TLS-Verschlüsselung, Snaplength, Zeitbasis und Captureverluste begrenzen Aussagen.
+Ein sichtbares Protokollfeld ist kein Beweis einer korrekten gesamten Anwendung.
+
+HILFE:
+  # Lokale Startoptionen lesen.
+  $ wireshark --help
+  # Version und Buildfähigkeiten festhalten.
+  $ wireshark --version
+  GUI: Help > Contents für Oberflächenabläufe und lokale Hilfeseiten nutzen.
+
+QUELLEN:
+https://www.wireshark.org/docs/man-pages/wireshark.html
+https://www.wireshark.org/docs/wsug_html_chunked/ChapterWork.html
+https://www.wireshark.org/docs/man-pages/wireshark-filter.html
+Geprüft: 2026-10-23

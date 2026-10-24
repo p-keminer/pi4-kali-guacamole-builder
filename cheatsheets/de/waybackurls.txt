@@ -1,0 +1,156 @@
+TOOL: waybackurls – Archivierte URL-Hinweise zu eigenen Domains lesen
+KATEGORIE: OSINT
+
+ZWECK:
+Historische URLs aus Archiv- und Indexquellen zusammentragen.
+Ein Ergebnis belegt einen Indexeintrag, keine aktuelle Erreichbarkeit.
+
+VORAUSSETZUNGEN:
+Installiertes waybackurls und Zugang zu externen Archivdiensten.
+Nur eigene freigegebene Domains recherchieren; ausgabe/ besteht.
+
+GRUNDLAGEN:
+waybackurls sammelt URL-Hinweise aus öffentlichen Archiven und Indizes.
+Der Name garantiert nicht, dass nur eine einzige Quelle benutzt wird.
+Normale Eingabe ist eine Domain.
+-get-versions erwartet dagegen vollständige URLs.
+Dieser Wechsel betrifft den Eingabetyp, nicht bloß die Ausgabe.
+
+Die Standardeingabe erlaubt eine Domain pro Zeile.
+Ein Argument kann eine einzelne Domain auswählen.
+-no-subs schränkt Subdomainbezüge ein.
+-dates ergänzt verfügbare Archivzeitpunkte.
+-get-versions zeigt gespeicherte Fassungen eines konkreten Pfads.
+
+Archivzeit ist nicht die Änderungszeit des Originalservers.
+Eine historische URL kann heute anders antworten oder nicht mehr existieren.
+Die reservierte .test-Domain hat normalerweise keine echten Archivwerte.
+Suchbegriffe werden an Dritte übertragen.
+Interne Namen und private URL-Parameter gehören nicht in öffentliche Recherchen.
+
+PLATZHALTER:
+lab.example.test: reservierte Domain, für die gewöhnlich keine Treffer bestehen.
+lab/domains.txt: eigene Domainliste, eine je Zeile.
+
+SCHNELLSTART:
+1. Eigene Domain und erlaubte Unterbereiche bestimmen.
+2. Mit -no-subs eng beginnen.
+3. Für historische Einordnung -dates ergänzen.
+4. Für einen einzelnen Pfad -get-versions mit vollständiger URL wählen.
+5. Ergebnisse lokal sichten und vertrauliche Altparameter entfernen.
+6. Heutige Erreichbarkeit nur in einem getrennten aktiven Schritt prüfen.
+
+BEISPIELE:
+# Historische URL-Hinweise zur Beispieldomain abrufen.
+  $ waybackurls lab.example.test
+
+# Subdomains ausdrücklich aus der Ausgabe ausschließen.
+  $ waybackurls -no-subs lab.example.test
+
+# Archivzeitpunkt neben den URL-Hinweisen anzeigen.
+  $ waybackurls -dates lab.example.test
+
+# Kontrollierte Domainliste einlesen und Ergebnis speichern.
+  $ waybackurls -no-subs < lab/domains.txt > ausgabe/archiv-urls.txt
+
+# Archivversionen genau einer eigenen Beispiel-URL auflisten.
+  $ waybackurls -get-versions 'http://lab.example.test/hilfe'
+
+FORTGESCHRITTEN:
+Getrennte Eingabelisten:
+lab/domains.txt enthält Domainnamen ohne Pfad.
+lab/archiv-urls.txt enthält vollständige eigene URLs.
+Die Listen in den falschen Modus zu geben kann leere Ergebnisse erzeugen.
+
+# Eigene Domainliste mit Archivzeitpunkten einlesen.
+  $ waybackurls -dates -no-subs < lab/domains.txt \
+    > ausgabe/archiv-mit-zeit.txt
+
+# Gespeicherte Fassungen genau einer eigenen URL abfragen.
+  $ waybackurls -get-versions 'http://lab.example.test/hilfe'
+
+Lokale Verarbeitung:
+sort -u dedupliziert Textzeilen, nicht alle semantischen URL-Varianten.
+Bei -dates gehört der Zeitpunkt zur Zeile; andere Daten bleiben verschieden.
+Eine Liste ohne Zeitwerte ist deshalb eine andere Arbeitsansicht.
+Rohbeleg nicht mit der gefilterten Fassung überschreiben.
+
+# Vorhandene eigene URL-Zeilen lokal zusammenfassen.
+  $ sort -u ausgabe/archiv-urls.txt > ausgabe/archiv-eindeutig.txt
+
+Pfadbewertung:
+Ein früherer /admin-Pfad beweist keine heutige Erreichbarkeit oder Lücke.
+Ein Parametername kann zur Inventur des eigenen Codes beitragen.
+Er ist keine Freigabe, historische Links mit schaltenden Aktionen aufzurufen.
+
+Quellenstörungen:
+Die kleine CLI bietet keine universelle Provider-/Ratenkonfiguration.
+Keine -json- oder Threads-Flags anderer Programme übertragen.
+Wenn eine Quelle nicht antwortet, Abdeckung als unbekannt kennzeichnen.
+Ein einzelner Indexfund und eine unabhängige zweite Quelle unterscheiden sich.
+Erfassungsdatum und Zeitpunkt der eigenen Recherche getrennt notieren.
+Archivlinks vor Berichtserstellung auf eingebettete Altgeheimnisse prüfen.
+
+OPTIONEN:
+-no-subs       Subdomains nicht einschließen.
+-dates         Archivzeitpunkt zusätzlich ausgeben.
+-get-versions  Archivierte Fassungen der eingegebenen URL auflisten.
+-h             Verfügbare Flags anzeigen.
+
+AUSGABEN LESEN:
+Illustrative eigene Zeile:
+  2024-06-01T12:00:00Z http://lab.example.test/hilfe
+Zeitpunkt beschreibt einen Archivbezug, keine aktuelle Zielanfrage.
+Im Versionsmodus erscheinen Verweise auf gespeicherte Fassungen.
+Fehlende Zeitangabe verhindert nicht jeden URL-Hinweis.
+Doppelte Pfade können andere Queryvarianten oder Daten repräsentieren.
+Ein Archivfund ist kein Nachweis aktuellen Eigentums.
+Leere Ausgabe kann von falschem Eingabetyp oder Quellenstörung kommen.
+Das Beispiel ist kein tatsächlicher Archivnachweis.
+
+FEHLERDIAGNOSE:
+Leere Ausgabe:
+Domain für Standardsuche, URL für -get-versions verwenden.
+Bei .test keine tatsächlichen Treffer erwarten.
+
+Programm wartet:
+STDIN ist möglicherweise noch offen.
+Eingabe mit abschließendem Zeilenumbruch übergeben.
+
+Unknown flag:
+Nur wenige Optionen sind dokumentiert.
+Hilfe der tatsächlich installierten Fassung lesen.
+
+Zeitwerte fehlen:
+Quelle liefert möglicherweise kein passendes Metadatum.
+Keinen heutigen Zeitpunkt als angebliche Archivzeit einsetzen.
+
+Archivlink nicht erreichbar:
+Quellenverfügbarkeit und Existenz eines historischen Indexhinweises trennen.
+Der tote Link widerlegt den früheren Fund nicht automatisch.
+
+ARBEITSABLAUF:
+1. Eigene Domain und erlaubte Namen bestimmen.
+2. Rohbestand mit passender Eingabeart abfragen.
+3. Archivzeiten und URL-Varianten erhalten.
+4. Einzelne eigene URLs im Versionsmodus untersuchen.
+5. Lokale Arbeitsliste aus dem unveränderten Rohbeleg erzeugen.
+6. Aktuelle Aussagen separat bestätigen.
+7. Historischen Hinweis, heutige Beobachtung und Ungewissheit trennen.
+8. Private Parameter vor Weitergabe redigieren.
+
+GRENZEN:
+Eingaben für -get-versions sind URLs, sonst werden Domains erwartet.
+Das Werkzeug kennt nur wenige Flags; keine Scan- oder Leistungsoptionen
+anderer Programme übertragen. Datenquellen können ausfallen oder Antworten
+begrenzen. Historische Parameter können vertrauliche Altwerte enthalten;
+Berichte nicht ungeprüft veröffentlichen. Gefundene URLs nicht automatisch testen.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ waybackurls -h
+
+QUELLEN:
+https://github.com/tomnomnom/waybackurls
+https://raw.githubusercontent.com/tomnomnom/waybackurls/master/main.go
+Geprüft: 2026-10-23

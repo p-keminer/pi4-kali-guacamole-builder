@@ -1,0 +1,185 @@
+TOOL: rpcclient – MS-RPC auf eigenen Windows-/Samba-Systemen prüfen
+KATEGORIE: Netzwerk
+ZWECK:
+  Ausgewählte RPC-Schnittstellen eines eigenen Servers abfragen und Ergebnisse
+  zu Server, Domäne, Benutzern und Freigaben im richtigen Kontext einordnen.
+
+VORAUSSETZUNGEN:
+  Samba-rpcclient, erreichbarer eigener Server und berechtigtes Laborkonto.
+  Kein sudo nötig. RPC über SMB benötigt meist TCP 445; andere Transporte
+  können weitere Endpunkte verwenden. Für Kerberos sind DNS und Tickets nötig.
+
+GRUNDLAGEN:
+  RPC ruft eine Funktion auf einem entfernten Dienst auf. Windows-/Samba-
+  Schnittstellen wie SRVSVC und SAMR liefern unterschiedliche Informationen.
+  Eine erfolgreiche SMB-Anmeldung garantiert noch keinen Zugriff auf SAMR.
+  rpcclient ist kein smbclient: Freigaben werden als Metadaten abgefragt;
+  Dateiübertragung gehört zu smbclient.
+  Grundform: rpcclient SERVER -U KONTO -c 'RPCBEFEHL'
+  Ohne -c startet ein eigener interaktiver Prompt. help listet die lokalen
+  RPC-Befehle. Ein Befehlsname ist weder Shellprogramm noch Windows-Kommando.
+  Benutzer-/Gruppenkennungen gehören zu einer Domäne. Ein RID ist nur der
+  letzte Teil einer SID; dieselbe RID kann in anderer Domäne anderes bedeuten.
+  Die hier verwendeten Abfragen lesen Daten. Andere RPC-Befehle können Konten,
+  Freigaben oder Dienste verändern und werden nicht beiläufig ausprobiert.
+  Kein Passwort an -U anhängen: Die verdeckte Passwortabfrage verwenden.
+
+PLATZHALTER:
+  192.0.2.10 ist der eigene Samba-/Windows-Laborserver, lab.example.test dessen
+  registrierter Name. LAB/labuser ist das freigegebene Testkonto.
+  lab-rpc-server.txt und lab-rpc-domain.txt sind neue lokale Berichte.
+  Die Domäne LAB und die illustrative RID 0x3e8 sind Beispiele, keine Vorgabe
+  für fremde Konten. RIDs vor einer gezielten Abfrage aus eigener Ausgabe lesen.
+
+SCHNELLSTART:
+  # Mit dem berechtigten Konto genau die Serverinformationen abfragen.
+  $ rpcclient 192.0.2.10 -p 445 -U 'LAB/labuser' -c 'srvinfo'
+  # Danach die Freigabemetadaten abfragen.
+  $ rpcclient 192.0.2.10 -p 445 -U 'LAB/labuser' -c 'netshareenumall'
+  Die Anfragefolge trennt die allgemeine Serverfunktion vom konkreten
+  Freigabezugriff. Keine erfolgreiche Abfrage beweist Schreibrechte.
+
+BEISPIELE:
+  1. Interaktiv die lokalen RPC-Möglichkeiten kennenlernen
+  # Eine Sitzung zum eigenen Server öffnen.
+  $ rpcclient 192.0.2.10 -p 445 -U 'LAB/labuser'
+  Im RPC-Programm:
+  rpcclient $> help
+  rpcclient $> srvinfo
+  rpcclient $> quit
+  Der Prompt gehört zum Programm. Nur den Text nach dem Prompt eingeben.
+  help zeigt auch administrative Befehle; deren Existenz ist keine Freigabe.
+
+  2. Domänenansicht lesen
+  # Die für dieses Konto sichtbaren Domänen und die Domänenübersicht abfragen.
+  $ rpcclient 192.0.2.10 -p 445 -U 'LAB/labuser' \
+      -c 'enumdomains; querydominfo'
+  querydominfo kann trotz erfolgreichem srvinfo an fehlenden SAMR-Rechten
+  scheitern. Einen Zugriffsfehler nicht als leere Domäne behandeln.
+
+  3. Vereinbarte Kontenübersicht erfassen
+  # Nur im eigenen kleinen Labor die erlaubte Benutzerübersicht lesen.
+  $ rpcclient 192.0.2.10 -p 445 -U 'LAB/labuser' -c 'enumdomusers'
+  # Die passende Gruppenübersicht separat lesen.
+  $ rpcclient 192.0.2.10 -p 445 -U 'LAB/labuser' -c 'enumdomgroups'
+  Diese Daten sind personenbezogen. Für einen Fehlerbericht reichen oft
+  bereinigte einzelne Einträge statt einer vollständigen Benutzerliste.
+
+  4. Einen tatsächlich ausgegebenen Benutzer gezielt nachschlagen
+  # Nur wenn 0x3e8 zuvor als eigener Lab-Benutzer ausgegeben wurde.
+  $ rpcclient 192.0.2.10 -p 445 -U 'LAB/labuser' -c 'queryuser 0x3e8'
+  Die Kennung nicht raten oder als RID-Bereich durchlaufen. queryuser liefert
+  mehr Kontometadaten als enumdomusers; den vereinbarten Zweck beachten.
+
+  5. Berichte mit getrennten Inhalten erzeugen
+  # Server-/Freigabeabfragen in eine neue lokale Datei schreiben.
+  $ rpcclient 192.0.2.10 -p 445 -U 'LAB/labuser' \
+      -c 'srvinfo; netshareenumall' > lab-rpc-server.txt
+  # Domänenübersicht getrennt erfassen, damit Fehler zugeordnet bleiben.
+  $ rpcclient 192.0.2.10 -p 445 -U 'LAB/labuser' \
+      -c 'querydominfo' > lab-rpc-domain.txt
+  Shellumleitung > ersetzt die jeweilige lokale Datei. Fehlermeldungen können
+  auf stderr stehen; Konsole und Datei gemeinsam beurteilen.
+
+FORTGESCHRITTEN:
+  Einen Transport ausdrücklich wählen
+  # Named Pipes über SMB statt eines implizit ausgewählten Transports verwenden.
+  $ rpcclient 'ncacn_np:192.0.2.10' -p 445 -U 'LAB/labuser' -c 'srvinfo'
+  ncacn_np bezeichnet Named Pipes, nicht eine freie TCP-Portnummer.
+  ncacn_ip_tcp ist ein anderer Transport; Endpoint-Mapper und dynamische
+  Endpunkte haben andere Erreichbarkeitsanforderungen.
+  Einen Transportwechsel nur zur passenden dokumentierten Serverfunktion
+  durchführen. Ein offener TCP-Port ist noch kein passender RPC-Endpunkt.
+
+  Mit vorhandenem Kerberos-Ticket arbeiten
+  # Den Servernamen und ein für dieses Beispiel bereits vorhandenes Ticket verwenden.
+  $ rpcclient lab.example.test --use-kerberos=required -c 'srvinfo'
+  required bedeutet: Kein stiller NTLM-Ersatz bei fehlendem Ticket.
+  Es bedeutet nicht "nur Cache lesen": Ohne Cache oder bei gesetztem -U kann
+  Samba ein Passwort abfragen und damit ein neues Kerberos-Ticket beschaffen.
+  Der Name muss zum Dienstprinzipal passen. Eine IP-Adresse löst dieses
+  Namensproblem nicht, selbst wenn der Server darüber erreichbar ist.
+
+  Transportverschlüsselung verlangen
+  # Für den SMB-Zugriff auf den eigenen Server Verschlüsselung anfordern.
+  $ rpcclient 192.0.2.10 -p 445 -U 'LAB/labuser' \
+      --client-protection=encrypt -c 'netshareenumall'
+  Moderne Samba-Clientoptionen und serverseitige Unterstützung sind nötig.
+  Für andere RPC-Transporte sind die dortigen Schutzoptionen gesondert zu lesen.
+
+OPTIONEN:
+  -U DOMAIN/USER  Kontokontext; Passwort verdeckt eingeben.
+  -W DOMAIN      Arbeitsgruppe/Domäne ausdrücklich festlegen.
+  -c 'A; B'      Mehrere RPC-Befehle; keine atomare Transaktion.
+  -I IP          Konkrete Zieladresse bei weiterhin benanntem Server.
+  -p PORT        Port des verwendeten Transports, hier SMB 445.
+  --use-kerberos=required  Kerberos erzwingen; ggf. Passwortabfrage/Ticketbeschaffung.
+  --use-krb5-ccache=DATEI  Vorhandenen Kerberos-Cache gezielt auswählen.
+  --client-protection=sign|encrypt  SMB-Integrität bzw. Verschlüsselung verlangen.
+  -d STUFE       Debugmenge erhöhen; Ausgaben können interne Daten enthalten.
+  -V             Lokale Samba-Version anzeigen.
+  RPC-Befehle:
+    srvinfo          Serverbeschreibung.
+    netshareenumall   Freigabemetadaten, keine Dateiinhalte.
+    querydominfo      Domänenübersicht.
+    enumdomusers      Sichtbare Benutzer und ihre RIDs.
+    enumdomgroups     Sichtbare Gruppen.
+    queryuser RID     Ein bekanntes eigenes Konto detaillierter lesen.
+
+AUSGABEN LESEN:
+  Illustrativ, abhängig von Server und Samba-Version:
+    user:[labuser] rid:[0x3e8]
+    netname: lab
+    remark: Laborfreigabe
+  0x3e8 ist hexadezimal 1000. Die RID ist ohne zugehörige Domäne nicht eindeutig.
+  Ein netname ist eine Freigabebezeichnung, kein garantierter lokaler Unix-Pfad.
+  Typische Statuswerte:
+    NT_STATUS_LOGON_FAILURE   Anmeldung fehlgeschlagen.
+    NT_STATUS_ACCESS_DENIED   Diese RPC-Funktion ist für das Konto gesperrt.
+    NT_STATUS_PIPE_NOT_AVAILABLE  Angeforderte Schnittstelle nicht erreichbar.
+  Ausgabeformate sind keine stabile JSON-Schnittstelle. Starre Textparser
+  müssen an die tatsächlich verwendete Samba-Version angepasst werden.
+
+FEHLERDIAGNOSE:
+  Server erreichbar, srvinfo scheitert:
+    Transport, Port und den serverseitigen RPC-Dienst prüfen. Ein Web- oder
+    Ping-Erfolg belegt keine SMB-/RPC-Erreichbarkeit.
+  srvinfo erfolgreich, querydominfo verweigert:
+    SRVSVC und SAMR haben verschiedene Rechte. Mit dem Serveradministrator
+    die erlaubten Leserechte klären, statt ein anderes Konto zu erraten.
+  Kerberos schlägt fehl:
+    Dienstname, DNS, Zeit und vorhandenes Ticket prüfen; required beibehalten,
+    wenn gerade Kerberos nachgewiesen werden soll.
+  RID passt nicht zum erwarteten Konto:
+    Domänenkontext aus demselben Lauf prüfen. Hex- und Dezimalschreibweise
+    unterscheiden, keine RID eines anderen Servers ungeprüft übernehmen.
+  Eine Berichtdatei ist leer:
+    stderr und Prozessstatus prüfen. Leere Datei bedeutet nicht leeres Inventar;
+    die Shell erzeugt sie schon vor einer erfolglosen Anmeldung.
+
+ARBEITSABLAUF:
+  1. Eigenen Server, Konto und erlaubte RPC-Funktionen festlegen.
+  2. srvinfo einzeln abfragen; Netzwerk, Anmeldung und RPC-Zugriff trennen.
+  3. netshareenumall lesen und mit der erwarteten Testfreigabe vergleichen.
+  4. Nur falls vorgesehen querydominfo und die kleine Benutzerübersicht lesen.
+  5. Eine tatsächlich gelesene eigene RID mit queryuser überprüfen.
+  6. Transport, Server-/Clientversion, Kontokontext und Statuswerte dokumentieren.
+  7. Berichtdateien vor Weitergabe von Kontonamen und internen Pfaden bereinigen.
+  Der Ablauf legt keine Konten an, verändert keine Freigaben und beendet keine
+  fremden Sitzungen.
+
+GRENZEN:
+  Die Sicht ist konten- und schnittstellenabhängig. Verweigerte Abfragen sind
+  kein Beleg für das Fehlen von Benutzern, Freigaben oder Gruppen.
+  rpcclient enthält auch mutierende Verwaltungsfunktionen; Hilfe bewusst lesen.
+  Ein RPC-Inventar ersetzt weder Dateirechteprüfung noch ein vollständiges AD-Audit.
+
+HILFE:
+  # Lokale Optionen der installierten Version anzeigen.
+  $ rpcclient --help
+  # Die genaue Samba-Version anzeigen.
+  $ rpcclient --version
+
+QUELLEN:
+  https://www.samba.org/samba/docs/current/man-html/rpcclient.1.html
+Geprüft: 2026-10-23

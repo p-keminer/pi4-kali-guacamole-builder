@@ -1,0 +1,229 @@
+TOOL: pdf-parser – PDF-Objekte und Referenzen gezielt untersuchen
+KATEGORIE: Dokumentanalyse
+
+ZWECK:
+PDFobjekte, Referenzen und Streaminhalte statisch untersuchen.
+Das Werkzeug hilft, Triagehinweise wie /OpenAction einem konkreten
+Objektpfad zuzuordnen, ohne das Dokument im Viewer auszuführen.
+
+VORAUSSETZUNGEN:
+pdf-parser, passende Pythonumgebung und eigene PDFkopie.
+Kaliwrapper heißt pdf-parser; Upstreamdatei pdf-parser.py.
+Keine Installations-/Vieweraktion ist erforderlich.
+# Eigenes Labor anlegen
+  $ mkdir -p ~/lab/pdf-parser/berichte ~/lab/pdf-parser/extrakte
+# Eigene PDFdatei kopieren
+  $ cp ~/lab/eigenes-dokument.pdf ~/lab/pdf-parser/eingabe.pdf
+# Labor öffnen
+  $ cd ~/lab/pdf-parser
+# Originalhash speichern
+  $ sha256sum eingabe.pdf > eingabe.sha256
+# Lokale Syntax lesen
+  $ pdf-parser --help
+Extrakte sind inert behandelte Daten, keine zum Öffnen gedachten Programme.
+
+GRUNDLAGEN:
+Ein indirektes PDFobjekt wird durch Objekt-ID und Generation bezeichnet.
+Eine Referenz wie 5 0 R zeigt auf ein anderes Objekt.
+Wörterbücher verbinden /Namen mit Werten.
+Ein Stream enthält Daten und oft eine /Filter-Beschreibung.
+
+Objekt-ID ist nicht eine Zeilennummer oder Dateioffsetposition.
+-o N wählt ein konkretes Objekt.
+-r N sucht Objekte, die auf N referenzieren.
+-s TEXT sucht in Objektinhalten außerhalb der Streamnutzdaten.
+--searchstream sucht stattdessen in Streamdaten.
+
+-f dekodiert unterstützte Streamfilter, etwa FlateDecode.
+Das ist Dekompression/Dekodierung, kein JavaScriptstart.
+Nicht jeder Filter/verschlüsselte Inhalt ist unterstützt.
+-O berücksichtigt passende komprimierte Objektstreams.
+
+Parserausgabe ist keine vollständig gerenderte Seitenansicht.
+Eine gefundene Aktion muss über Referenzen und Katalog-/Seitenkontext
+auf Erreichbarkeit untersucht werden.
+Unbenutzte Altobjekte können nach Incremental Updates erhalten bleiben.
+
+PLATZHALTER:
+eingabe.pdf: eigene unveränderte Datei.
+N: tatsächlich aus dem eigenen Parserbefund gelesene Objekt-ID.
+5: nur ein Syntaxbeispiel für eine zuerst zu bestätigende eigene ID.
+extrakte/objekt5.bin: neue Datei für extrahierte Daten.
+SCHLUESSEL: PDFname wie /OpenAction oder /JavaScript.
+Keine fremden URLs oder automatisch zu öffnenden Extrakte als Beispiele.
+
+SCHNELLSTART:
+# Objektstatistik und Typen lesen
+  $ pdf-parser -a eingabe.pdf
+# Katalogobjekte auswählen
+  $ pdf-parser -t /Catalog eingabe.pdf
+# Nach einer möglichen automatischen Aktion suchen
+  $ pdf-parser -s /OpenAction eingabe.pdf
+# Objektstreams ausdrücklich mit berücksichtigen
+  $ pdf-parser -O -a eingabe.pdf
+# Originalhash nach Untersuchung prüfen
+  $ sha256sum -c eingabe.sha256
+
+BEISPIELE:
+1. Ein konkretes Objekt lesen.
+Erst die tatsächlich vorhandene ID aus der eigenen Statistik/Suche übernehmen.
+# Eigenes bestätigtes Objekt 5 auswählen
+  $ pdf-parser -o 5 eingabe.pdf
+
+2. Den Aufrufer-/Referenzpfad finden.
+# Objekte lesen, die auf eigene bestätigte ID 5 verweisen
+  $ pdf-parser -r 5 eingabe.pdf
+Referenzen Richtung Ziel und Richtung Aufrufer nicht verwechseln.
+
+3. Streamdaten dekodiert ansehen.
+# Unterstützte Filter des eigenen ausgewählten Objekts anwenden
+  $ pdf-parser -o 5 -f eingabe.pdf
+Terminaldarstellung kann binäre Steuerzeichen enthalten.
+Für unbekannte binäre Inhalte besser in neue Datei dumpen und hexlesen.
+
+4. Einen Stream gezielt als Daten extrahieren.
+# Eigene dekodierte Streamkopie in neuen Dateinamen schreiben
+  $ pdf-parser -o 5 -f -d extrakte/objekt5.bin eingabe.pdf
+# Extrakt nur als Hexdaten lesen
+  $ xxd -l128 extrakte/objekt5.bin
+Kein Doppelklick und keine Skriptausführung.
+
+5. In dekodierten Streaminhalten suchen.
+# Eigene Streams nach einer dokumentierten Zeichenfolge durchsuchen
+  $ pdf-parser --searchstream 'Labor' eingabe.pdf
+# Bei Bedarf Suche ausdrücklich case-sensitiv wählen
+  $ pdf-parser --searchstream 'Labor' --casesensitive eingabe.pdf
+
+6. Objekt-Hashes als zusätzlichen Bezug nutzen.
+# Eigene Objekthashes im Statistik-/Analysekontext ausgeben
+  $ pdf-parser -H eingabe.pdf > berichte/objekthashes.txt
+
+FORTGESCHRITTEN:
+Aktionspfad aufklären:
+1. /Catalog finden.
+2. /OpenAction oder /AA-Bezug lesen.
+3. Zielreferenz zu Objekt N verfolgen.
+4. /S und weitere Aktionsschlüssel einordnen.
+5. Bei /JS den direkten String oder referenzierten Stream untersuchen.
+6. Ausführungsvoraussetzungen und nicht unterstützte Teile notieren.
+
+Objektstreams:
+-O kann komprimierte Objekte sichtbar machen.
+Eine Suche ohne -O kann diese übersehen.
+# Eigene Suche unter Einbeziehung der Objektstreams durchführen
+  $ pdf-parser -O -s /JavaScript eingabe.pdf
+
+Filtersuche:
+--searchstream arbeitet nach normaler Filterbehandlung des Werkzeugs.
+--unfiltered bezieht rohe Streamdaten ein.
+--regex schaltet reguläre Ausdrücke für Streamsuche ein.
+Shellquotes und Regexbedeutung unterscheiden.
+# Eng begrenzte eigene Regexsuche in Streams anfordern
+  $ pdf-parser --searchstream 'Labor|Demo' --regex eingabe.pdf
+
+Filterüberschreibung:
+--overridingfilters kann Analyseannahmen erzwingen.
+Nur mit belegter Datenstruktur verwenden; falscher Filter kann Fehler oder
+scheinbar zufällige Ausgabe produzieren.
+Nicht als allgemeine Lösung für beschädigte/verschlüsselte PDFs einsetzen.
+
+Malformed Content:
+-v zeigt ungewöhnliche Elemente; -x kann bestimmte fehlerhafte Inhalte extrahieren.
+Solche Artefakte mit Originalhash und Parserwarnung dokumentieren.
+Keine vollständige PDFreparatur behaupten.
+
+YARA/Decoder:
+-y und --decoders können zusätzliche Regeln/Code laden.
+Nur vertrauenswürdige eigene Quellen verwenden.
+Extraktion und Erzeugung von PDF-/Pythonskripten sind separate Funktionen;
+erzeugte Skripte nicht automatisch ausführen.
+
+OPTIONEN:
+-a / --stats          Objekt-/Typstatistik.
+-o IDLISTE            Konkrete Objekte wählen.
+-r ID                 Referenzierende Objekte suchen.
+-t TYP                Nach PDFobjekttyp wählen.
+-s TEXT               Nicht-Streamobjektinhalt durchsuchen.
+-f / --filter         Unterstützte Streamfilter anwenden.
+-O / --objstm         Komprimierte Objektstreams berücksichtigen.
+-d DATEI              Stream in neue Datei dumpen.
+-H / --hash           Objekthashes anzeigen.
+--searchstream TEXT   Streaminhalte durchsuchen.
+--regex               Regex statt einfacher Streamsuche.
+--casesensitive       Groß-/Kleinschreibung beachten.
+--unfiltered          Rohe Streamdaten für Suche verwenden.
+-v                    Malformed-/Diagnoseansicht.
+-m / --man            Eingebautes Handbuch.
+
+-o wählt ein Objekt, -d benennt eine Ausgabedatei.
+Mehrere Objekt-IDs mit einem Dumpziel können vermischte/unerwartete Ergebnisse
+liefern; für Beweissicherung je eigenes Ziel verwenden.
+-f ist keine Datei- oder Formatübersteuerung wie in anderen Tools.
+
+AUSGABEN LESEN:
+obj 5 0 bezeichnet Objekt 5, Generation 0.
+Referencing: ... nennt erkannte Zielbezüge dieses Objekts.
+<< /Type /Catalog /OpenAction 5 0 R >> verbindet Katalog mit Objekt 5.
+Ein Stream mit /Filter /FlateDecode benötigt Dekompression.
+
+Keine Referenz zu einem Objekt kann auf unbenutzte Daten hindeuten,
+beweist aber bei Parsergrenzen nicht automatisch Unerreichbarkeit.
+Ein dekodierter JavaScripttext ist ein statisches Artefakt,
+keine beobachtete Viewer-Ausführung.
+Objekt-Hash und Gesamtdatei-Hash beziehen sich auf verschiedene Datenmengen.
+
+Ein Parse-/Filterfehler macht den betreffenden Teilbefund unvollständig.
+Eine erfolgreiche Statistik beweist keinen fehlerfreien Viewerbetrieb.
+
+FEHLERDIAGNOSE:
+Objekt-ID fehlt:
+Eigene Statistik lesen; ID aus anderer Datei/Revision passt nicht.
+
+Streamsuche findet nichts:
+-s und --searchstream unterscheiden; Kodierung, Filter und -O beachten.
+
+Filterfehler:
+Filterliste, Verschlüsselung und Datenvollständigkeit prüfen.
+Keine willkürliche Decoderkette als Wahrheit ausgeben.
+
+Binärmüll im Terminal:
+In neue .bin-Datei dumpen und mit xxd begrenzt lesen.
+Nicht cat auf unbekannte Steuerzeichenströme verwenden.
+
+Mehrere Revisionen:
+Incremental Updates können alte/neue Objekte hinterlassen.
+Katalog-/Referenzpfad und Revisionseinordnung gesondert prüfen.
+
+Extrakt sieht ausführbar aus:
+Als Daten aufbewahren und statisch mit passendem Werkzeug untersuchen.
+Nicht durch Ausführen "testen".
+
+ARBEITSABLAUF:
+1. Eigene Datei und Hash sichern.
+2. Statistik inklusive Objektstreams lesen.
+3. Auffällige Namen zu konkreten Objekt-IDs lokalisieren.
+4. Referenzrichtung und Katalogkontext verfolgen.
+5. Streamfilter lesen und gezielt dekodieren.
+6. Ein eigenes Artefakt je bestätigter Objekt-ID dumpen.
+7. Hex-/Textbefund mit Original verknüpfen.
+8. Grenzen und nicht belegte Ausführung dokumentieren.
+9. Originalhash erneut prüfen.
+
+# Eingabeintegrität abschließend kontrollieren
+  $ sha256sum -c eingabe.sha256
+
+GRENZEN:
+Kein vollständiger Viewer, keine sichere PDFdesinfektion,
+keine automatische Ausführungs-/Erreichbarkeitsgarantie.
+Kein Dokument oder Extrakt wurde hier ausgeführt.
+
+HILFE:
+# Lokale Wrapperoptionen lesen
+  $ pdf-parser --help
+# Eingebautes Handbuch lesen
+  $ pdf-parser -m
+
+QUELLEN:
+https://www.kali.org/tools/pdf-parser/
+https://raw.githubusercontent.com/DidierStevens/DidierStevensSuite/master/pdf-parser.py
+Geprüft: 2026-10-23

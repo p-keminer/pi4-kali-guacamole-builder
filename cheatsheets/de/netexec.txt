@@ -1,0 +1,159 @@
+TOOL: nxc / NetExec – Eigene SMB-Dienste und Kontoberechtigungen strukturiert prüfen
+KATEGORIE: Passwort- und Protokollprüfung
+
+ZWECK:
+NetExec bündelt Protokollprüfungen und Module für eigene Netzwerk-/AD-Labore.
+Hier stehen verständliche Inventarisierung, bekannte Kontoanmeldung und
+SMB-Freigaberechte im Mittelpunkt. Es besitzt auch deutlich verändernde Module;
+deren Existenz macht einen normalen Metadatenlauf nicht zu deren Ausführung.
+
+VORAUSSETZUNGEN:
+Paket NetExec mit CLI nxc, eigene Ziele und gegebenenfalls eigens angelegtes
+Testkonto. Domänenkonto und lokales Konto unterscheiden. NetExec ist kein
+CLI-identischer Ersatz für jede historische CrackMapExec-Anleitung.
+Die lokale Hilfe und installierte Version bestimmen das Protokoll-/Modulangebot.
+
+GRUNDLAGEN:
+Aufbau: nxc PROTOKOLL ZIEL [OPTIONEN]
+Ein nackter SMB-Aufruf kann bereits mit dem Server kommunizieren und Merkmale
+abfragen. Zusätzliche Anmeldung prüft Identität, zusätzliche Abfragen brauchen
+weitere Berechtigungen. Authentifiziert bedeutet nicht automatisch Administrator.
+
+-u und -p können Werte oder vorhandene Listen-Dateien interpretieren. Eine
+Datei mit mehreren Einträgen kann deshalb viele Authentifizierungen auslösen.
+--no-bruteforce ordnet bei passenden Listen Paare einander zu statt alle zu kombinieren.
+Für den Einstieg ein eigenes Konto und einen bekannten passenden Testwert nutzen.
+
+Metadaten wie Hostname, Domäne, SMB-Version und Signierung sind getrennte
+Eigenschaften. Eine Signierungsanzeige ist zunächst ein Protokollbefund, keine
+erfolgreiche Ausnutzung und kein Beweis, dass beliebige Konten Daten lesen können.
+
+PLATZHALTER:
+192.0.2.10 und server.lab.example.test sind eigene SMB-Labziele.
+labuser ist das eigene Testkonto; LAB die eigene Testdomäne.
+lab-testpass.txt enthält genau einen bekannten synthetischen Laborwert.
+lab-ziele.txt enthält nur ausdrücklich freigegebene Laboradressen, eine pro Zeile.
+
+SCHNELLSTART:
+  # Lokale Generation, Protokolle und Optionen vorab ansehen
+  $ nxc --help
+  # Konkrete SMB-Parameter unabhängig von anderen Protokollen lesen
+  $ nxc smb --help
+  # Ein eigenes Ziel zunächst mit einem Worker auf SMB-Merkmale prüfen
+  $ nxc smb 192.0.2.10 -t 1
+Die Zielangabe vor Listen-/Mehrwertoptionen halten, damit ein Parser sie nicht
+als weiteres Passwort interpretiert. -t hier hinter dem Protokoll setzen;
+generische und Protokollparser verschiedener Fassungen teilen teilweise Defaults.
+
+BEISPIELE:
+  # Datei nur mit dem bekannten eigenen Laborwert erzeugen
+  $ printf '%s\n' 'LabPasswort9!' > lab-testpass.txt
+  # Zugriff auf die eigene Klartext-Testdatei einschränken
+  $ chmod 600 lab-testpass.txt
+  # Genau ein eigenes lokales Konto am eigenen Server prüfen
+  $ nxc smb 192.0.2.10 -t 1 -u labuser -p lab-testpass.txt --local-auth
+  # Dasselbe Prinzip für ein ausdrücklich als Domänenkonto vorgesehenes Konto
+  $ nxc smb 192.0.2.10 -t 1 -u labuser -p lab-testpass.txt -d LAB
+  # Mit dem eigenen zulässigen Konto Freigaben und gemeldete Zugriffe ansehen
+  $ nxc smb 192.0.2.10 -t 1 -u labuser -p lab-testpass.txt -d LAB --shares
+--local-auth und -d sind unterschiedliche, nicht gemeinsam zu wählende
+Authentifizierungskontexte. Ein gleichnamiger lokaler Benutzer ist nicht
+automatisch dasselbe Objekt wie LAB\labuser.
+
+FORTGESCHRITTEN:
+  # Kleine eigene Zielliste ohne zusätzliche Zugangsdaten inventarisieren
+  $ nxc smb lab-ziele.txt -t 1 --log lab-nxc-inventar.txt
+  # Die Passwortregeln des eigenen Labors mit bekanntem berechtigtem Konto abfragen
+  $ nxc smb 192.0.2.10 -t 1 -u labuser -p lab-testpass.txt -d LAB --pass-pol
+  # Eine ausdrücklich vorhandene eigene Freigabe auswählen und deren Inhalt auflisten
+  $ nxc smb 192.0.2.10 -t 1 -u labuser -p lab-testpass.txt -d LAB --share LAB --dir
+  # Verfügbare SMB-Module nur auflisten, noch keines starten
+  $ nxc smb -L
+  # Vorhandenen eigenen Kerberos-Cache statt eines Passwortarguments verwenden
+  $ nxc smb server.lab.example.test -t 1 --use-kcache --shares
+Für Kerberos müssen eigener gültiger Cache (KRB5CCNAME), Name/SPN, Domäne, Zeit
+und DNS zusammenpassen. Ein Ticket für einen anderen Dienst oder eine rohe IP
+ist nicht automatisch für dieses SMB-Ziel verwendbar.
+Module erst nach Lesen ihrer konkreten Optionen und Wirkung einsetzen.
+
+Bekannte administrative Berechtigung im isolierten eigenen Windowslabor:
+  # Mit ausdrücklich dafür berechtigtem eigenem Testkonto nur dessen Identität ausgeben
+  $ nxc smb 192.0.2.10 -t 1 -u labadmin -p lab-admin-testpass.txt -d LAB -x whoami
+Hierfür muss lab-admin-testpass.txt genau den selbst bekannten Wert des eigenen
+Labor-Administrationskontos enthalten. -x führt tatsächlich einen Prozess auf
+dem Ziel aus; das ist ein anderer Prüfumfang als bloße SMB-Metadaten. Methode,
+Rechte, serverseitige Ereignisse und mögliche temporäre Artefakte dokumentieren.
+
+OPTIONEN:
+  smb / ldap / ...: Protokollunterbefehl; Angebot der lokalen Installation lesen.
+  -t N: Zahl gleichzeitiger Worker; eine beobachtbare Laborwahl ist -t 1.
+  -u NAME/DATEI: Benutzer oder vorhandene Benutzerliste.
+  -p WERT/DATEI: Passwortwert oder vorhandene Kandidatendatei.
+  -d DOMÄNE: ausdrücklich Domänenanmeldung.
+  --local-auth: lokale Zielkonten statt Domänenkontext.
+  --shares: Freigaben und gemeldete Zugriffsrechte prüfen.
+  --share NAME / --dir: bekannte Freigabe bzw. Pfad zur Auflistung wählen.
+  --pass-pol: unterstützte Passwortpolicyabfrage.
+  --use-kcache: eigenen Kerberos-Cache verwenden.
+  -k: Kerberosmodus, wenn für den konkreten Aufruf nötig; Cacheanforderung getrennt lesen.
+  --no-bruteforce: passende Listenpaare statt Kreuzprodukt zuordnen.
+  --log DATEI: Protokoll zusätzlich sichern.
+  -L: vorhandene Module anzeigen, nicht ausführen.
+  -M MODUL / --options: Modul wählen bzw. dessen Optionen lesen; modulabhängige Wirkung.
+  -x BEFEHL: Befehlsausführung mit bereits vorhandener entsprechender Berechtigung.
+Optionen wie alte globale --timeout können in aktuellen Fassungen ersetzt sein.
+Keinen Rückfall auf eine beliebige universelle Zeitgrenze als Diagnose verwenden.
+
+AUSGABEN LESEN:
+Illustratives Schema:
+  SMB  192.0.2.10  445  LABHOST  [*] ... signing:... SMBv1:...
+  SMB  192.0.2.10  445  LABHOST  [+] LAB\labuser:...
+[*] bezeichnet allgemeine Informationen, [+] typischerweise eine erfolgreiche
+Operation. Ein zusätzlicher Privilegienhinweis hängt von Protokoll und Prüfung ab.
+Die Anzeige kann Klartext-/Kontoinformationen enthalten; Berichte vertraulich halten.
+
+Ein Freigabename mit READ bedeutet einen gemeldeten Lesezugriff im konkreten
+Kontokontext. WRITE-/ACL-Prüfmethoden unterscheiden sich nach Version und Option;
+die Hilfe der tatsächlichen Fassung lesen, bevor man einen völlig schreibfreien
+Prüfumfang behauptet. Ein Verbindungsfehler ist kein Kontoberechtigungsergebnis.
+
+FEHLERDIAGNOSE:
+Anmeldung scheitert trotz bekanntem Wert:
+  Lokal-/Domänenkontext, tatsächliches Konto, Dienst und Sperrstatus prüfen.
+Mehr Versuche als geplant:
+  Listeninhalte und Interpretation von -u/-p kontrollieren; nicht mehrere Listen blind kombinieren.
+Kerberosfehler:
+  klist, KRB5CCNAME, FQDN, Zeit und Serviceprinzipal getrennt prüfen.
+Freigabenabfrage scheitert nach erfolgreichem Login:
+  Authentifizierung und benötigte Autorisierung unterscheiden; Serverprotokoll lesen.
+Modul aus einem Tutorial fehlt:
+  Eigenes -L-Angebot und Versionswechsel prüfen; altes CME-Beispiel nicht als identisch behandeln.
+Threads/Optionen wirken anders:
+  Parameterposition und Protokollhilfe prüfen; generische Parserdefaults können relevant sein.
+
+ARBEITSABLAUF:
+1. Ziele, Kontoart und erlaubte Prüfoperationen benennen.
+2. Metadatenlauf an einem eigenen Ziel als Ausgangspunkt dokumentieren.
+3. Genau ein bekanntes Testkonto prüfen; Serverantwort gegen Serverlog abgleichen.
+4. Einzelne benötigte Freigabe-/Policyfragen ergänzen.
+5. Ausgabe nach Netzfehler, Loginstatus und tatsächlichem Zugriff unterscheiden.
+6. Erst bei klarer Fragestellung zusätzliche Protokolle/Module einplanen.
+7. Logs und lokale NetExec-Datenbestände auf sensible Kontodaten prüfen und schützen.
+
+GRENZEN:
+Ein positiver Login ist kein allgemeiner Administratornachweis und keine
+Autorisierung zu weiteren Aktionen. Der ausdrückliche whoami-Labortest führt einen
+Prozess aus; daraus keine weitere Aktion ableiten. Die Referenz erzeugt keine
+Credentialdumps und baut keine Persistence-/Lateralbewegungskette.
+
+HILFE:
+  # Konkrete SMB-Funktionen der eigenen Installation lesen
+  $ nxc smb --help
+  # Die installierte Fassung dokumentieren
+  $ nxc --version
+QUELLEN:
+https://www.netexec.wiki/
+https://github.com/Pennyw0rth/NetExec
+https://raw.githubusercontent.com/Pennyw0rth/NetExec/main/nxc/cli.py
+https://raw.githubusercontent.com/Pennyw0rth/NetExec/main/nxc/protocols/smb/proto_args.py
+Geprüft: 2026-10-23

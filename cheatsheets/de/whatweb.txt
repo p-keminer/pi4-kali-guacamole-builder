@@ -1,0 +1,147 @@
+TOOL: whatweb – Webtechnologien anhand sichtbarer Merkmale erkennen
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+HTTP-Antworten auf Hinweise zu Server, CMS und Bibliotheken auswerten.
+Erkennung liefert Indizien; Versionsangaben müssen separat bestätigt werden.
+
+VORAUSSETZUNGEN:
+Installiertes WhatWeb. Nur eigenen Laborserver ansprechen.
+ausgabe/ muss für Berichte bereits bestehen.
+
+GRUNDLAGEN:
+WhatWeb sammelt Hinweise aus HTTP-Headern, HTML und anderen sichtbaren Merkmalen.
+Plugins enthalten Erkennungsbedingungen für Produkte oder Technologien.
+Ein Pluginname beschreibt eine Zuordnung, keinen fertigen Schwachstellenbefund.
+Mehrere Hinweise können gleichzeitig auftreten, etwa Webserver, CMS und JavaScript.
+
+Aggression ist hier eine technische Anzahl-/Nachprüfstrategie.
+Stufe 1 beginnt mit einer normalen Anfrage; höhere Stufen können mehr Pfade prüfen.
+Der Name einer niedrigen Stufe macht eine Anfrage nicht zu einer Offlineanalyse.
+Automatische Redirects können auch bei niedriger Stufe einen anderen Host erreichen.
+Für eine erste Labormessung deshalb Weiterleitungen ausdrücklich begrenzen.
+
+Eine gespeicherte HTML-Datei eignet sich zur lokalen Musterübung.
+Sie enthält aber nicht automatisch originale TLS- oder HTTP-Header.
+Für reproduzierbare Vergleiche zwei eigene Seitenkopien mit einer kleinen Änderung
+verwenden, etwa einen entfernten Generator-Metatag.
+
+PLATZHALTER:
+127.0.0.1:8080: eigene Webanwendung im Labor.
+lab/start.html: zuvor gespeicherte eigene HTML-Datei.
+
+SCHNELLSTART:
+1. Lokale Version und Liste relevanter Plugins lesen.
+2. Zuerst eine eigene gespeicherte HTML-Seite untersuchen.
+3. Danach dieselbe Seite über den eigenen Labor-Webserver abfragen.
+4. Ergebnisse zwischen Dateianalyse und HTTP-Antwort vergleichen.
+5. Erwartbare Headerunterschiede gesondert notieren.
+6. Einen Produktnamen erst mit einer zweiten unabhängigen Quelle bestätigen.
+
+BEISPIELE:
+# Das Labor mit niedriger Anfragestufe ohne Redirects untersuchen.
+  $ whatweb -a 1 --follow-redirect=never http://127.0.0.1:8080
+
+# Details zu erkannten Merkmalen zeigen.
+  $ whatweb -v --follow-redirect=never http://127.0.0.1:8080
+
+# Eine vorhandene HTML-Datei lokal analysieren.
+  $ whatweb lab/start.html
+
+# Beschreibung passender Erkennungsplugins lesen.
+  $ whatweb --info-plugins=WordPress
+
+# Lokale Pluginliste für die Prüfungsvorbereitung anzeigen.
+  $ whatweb --list-plugins
+
+FORTGESCHRITTEN:
+Gezielte Pluginarbeit:
+--info-plugins liefert die Beschreibung einer Erkennung.
+Das hilft, einen Treffer auf das verantwortliche Seitenmerkmal zurückzuführen.
+--plugins begrenzt die aktive Auswahl; Auswahlsyntax in der lokalen Hilfe prüfen.
+Eine Einschränkung spart Auswertung, kann aber andere Technologien ausblenden.
+
+# Nur das WordPress-Plugin gegen die eigene Laborseite anwenden.
+  $ whatweb -p WordPress --follow-redirect=never http://127.0.0.1:8080
+
+Die Laborseite muss den gewünschten Merkmalsträger tatsächlich enthalten.
+Ein fehlender Treffer ist kein Installationsnachweis und keine Entwarnung.
+
+# Einen später vergleichbaren JSON-Bericht schreiben.
+  $ whatweb -a 1 --follow-redirect=never --log-json=ausgabe/whatweb.json \
+    http://127.0.0.1:8080
+
+Reproduzierbare Varianten:
+Originalseite, entfernten Generatorhinweis und geänderten Header getrennt prüfen.
+Erwartung vor jedem Versuch aufschreiben, damit der Befund nicht rückwirkend passt.
+Plugins können mehrere Merkmale mit unterschiedlicher Beweiskraft kombinieren.
+Ein CDN-Banner und ein Backend-CMS dürfen nebeneinander korrekt erkannt sein.
+
+Ausgabe verwenden:
+Verbose-Text eignet sich zum Nachlesen einzelner Begründungen.
+JSON eignet sich zum strukturierten Vergleich von Ziel und Ergebnismenge.
+Berichtsdateien nicht als eindeutige Versionsinventare weiterreichen.
+Bei Filterung auch das ungefilterte Original privat erhalten.
+
+OPTIONEN:
+-a 1                    Niedrige Anfragestufe verwenden.
+-v                      Ausführliche Trefferbeschreibung zeigen.
+--follow-redirect=never  Weiterleitungen nicht verfolgen.
+--list-plugins          Verfügbare Erkennungsplugins auflisten.
+--info-plugins          Pluginbeschreibungen nach Begriff filtern.
+--log-json=DATEI        Ergebnisse als JSON sichern.
+
+AUSGABEN LESEN:
+Illustrative eigene Ausgabe:
+  http://127.0.0.1:8080 [200 OK]
+  HTML5, HTTPServer[LabHTTP], Title[Labor]
+HTML5 beschreibt ein Dokumentmerkmal, keinen spezifischen Hersteller.
+HTTPServer stammt häufig aus einer Selbstauskunft des Servers.
+Ein Titel kann auch von einer Fehler- oder Anmeldeseite stammen.
+Ein Produkt mit Versionshinweis ist ein stärkerer Hinweis als nur ein Produktname,
+bleibt aber gegenüber einer Paket-/Konfigurationsprüfung nachrangig.
+
+FEHLERDIAGNOSE:
+Keine oder falsche Technologie:
+Richtige Seite, Redirectverhalten und tatsächlich gelieferten HTML-Inhalt prüfen.
+Eine vorgeschaltete Loginseite kann den gesuchten Inhalt ersetzen.
+
+Nur bei HTTP, nicht bei Dateianalyse ein Treffer:
+Wahrscheinlich werden Header oder serverabhängige Antworten ausgewertet.
+Gespeichertes HTML allein enthält diese Informationen nicht.
+
+Unknown plugin:
+Schreibweise mit --list-plugins beziehungsweise --info-plugins prüfen.
+Bezeichnungen und Bestand können zwischen Versionen wechseln.
+
+Timeout oder TLS-Fehler:
+URL, Port, lokalen Vertrauenspfad und Serverzustand prüfen.
+Keine automatische Erhöhung der Prüfintensität als TLS-Reparatur verwenden.
+
+Viele wechselnde Titel:
+Session, Sprache, A/B-Inhalte und Fehlerseiten vergleichen.
+Für einen kontrollierten Versuch eine stabile eigene Testseite nutzen.
+
+ARBEITSABLAUF:
+1. Gewünschte Technologiehypothese und eigene Übungsseite festlegen.
+2. Datei zuerst lokal untersuchen.
+3. HTTP-Baseline mit begrenztem Redirectverhalten erfassen.
+4. Relevante Plugins und deren Kriterien lesen.
+5. Ein sichtbares Merkmal kontrolliert ändern.
+6. Ergebnisänderung mit dem tatsächlichen Seiteninhalt abgleichen.
+7. Erkennungshinweis und unabhängig bestätigte Version getrennt dokumentieren.
+8. Originalbericht und methodische Grenzen zum Ergebnis aufbewahren.
+
+GRENZEN:
+Niedrige Anfragestufe bedeutet keine rein passive Netzbeobachtung.
+Eine gespeicherte HTML-Datei enthält keine aktuellen HTTP-Header. Generische
+Fehlerseiten, CDNs oder entfernte Versionsmarker können falsche Zuordnungen
+erzeugen. Keine Schwachstelle allein aus einem Produktnamen ableiten.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ whatweb --help
+
+QUELLEN:
+https://www.kali.org/tools/whatweb/
+Geprüft: 2026-10-23

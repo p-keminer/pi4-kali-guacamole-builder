@@ -1,0 +1,153 @@
+TOOL: testdisk – Partitionen prüfen, Dateien kopieren und Reparaturen bewusst trennen
+KATEGORIE: Forensik und Dateien
+
+ZWECK:
+TestDisk kann verlorene Partitionen suchen und vorhandene Dateisystemstrukturen
+untersuchen. Es bietet auch Schreib-/Reparaturfunktionen. Vor einer Reparatur
+ist oft das reine Auflisten und Herauskopieren benötigter Dateien der bessere
+erste Schritt, weil die Quelle dabei noch nicht verändert werden muss.
+
+VORAUSSETZUNGEN:
+Paket testdisk, eigene vollständige Imagekopie und getrenntes Kopierziel.
+Für einen tatsächlich beabsichtigten Schreibtest eine weitere Kopie verwenden.
+Auf defekten Originalmedien zuerst ddrescue einsetzen. Partitionstabellentyp und
+Imagegröße müssen bekannt oder zumindest anhand mehrerer Befunde geprüft sein.
+
+GRUNDLAGEN:
+Aufbau: testdisk [OPTIONEN] IMAGE
+Die Terminaloberfläche wird mit Pfeiltasten, Enter und den unten angezeigten
+Tasten bedient. Q kehrt typischerweise zurück. Die aktuelle Tastenlegende gilt.
+
+Eine Partitionstabelle beschreibt Bereiche eines Datenträgers. Ein Dateisystem
+organisiert Dateien innerhalb eines solchen Bereichs. Ein verlorener Eintrag
+ist etwas anderes als ein zerstörter Inhalt. Die passende Reparatur hängt davon ab.
+
+Analyse und Quick Search lesen bzw. suchen mögliche Partitionsstrukturen.
+Deeper Search sucht gründlicher nach weiteren Kandidaten. Ein gefundener Kandidat
+ist noch keine bestätigte ursprüngliche Partition: Größe, Position, Überlappung
+und auflistbarer Inhalt gehören zur Beurteilung.
+
+PLATZHALTER:
+lab-disk.img ist eine eigene gesamte Datenträgerkopie. lab-schreibtest.img ist
+eine weitere ausdrücklich veränderbare Kopie. lab-kopiert/ ist ein eigenes Ziel.
+Ein Partitionsimage und ein vollständiges Diskimage sind nicht austauschbar.
+
+SCHNELLSTART:
+  # Ausgangszustand der eigenen Diskkopie protokollieren
+  $ sha256sum lab-disk.img > lab-disk.img.sha256
+  # Das Terminalprogramm mit Protokoll an genau dieser Kopie starten
+  $ testdisk /log lab-disk.img
+Im Programm:
+1. Create für ein neues Protokoll wählen, falls kein vorhandener Lauf fortgesetzt wird.
+2. Image und Größe kontrollieren, dann den zutreffenden Partitionstabellentyp wählen.
+3. Analyse öffnen und die derzeitige Struktur notieren.
+4. Quick Search starten und gefundene Kandidaten ansehen.
+5. Einen plausiblen unterstützten Kandidaten markieren und P für Dateiliste nutzen.
+6. Mit Q zur Kandidatenliste zurückkehren; noch nicht Write auswählen.
+
+BEISPIELE:
+  # Partitionen zunächst ohne interaktive Reparaturentscheidung auflisten
+  $ testdisk /list lab-disk.img
+  # Ein eigenes Ziel zum Herausretten zugänglicher Dateien anlegen
+  $ mkdir -p lab-kopiert
+  # Dieselbe unveränderte Kopie für die interaktive Dateisichtung öffnen
+  $ testdisk /log lab-disk.img
+Dateien kopieren:
+  In der passenden Dateiliste mit den angezeigten Tasten einzelne Dateien bzw.
+  Verzeichnisse auswählen. Die Oberfläche bietet je nach Auswahl c/C zum Kopieren.
+  Als Ziel das getrennte lab-kopiert/ wählen. Nicht das untersuchte Dateisystem
+  verwenden. Die Ergebnisdatei unabhängig mit file bzw. ihrem Sollhash prüfen.
+
+  # Kopierte Inhalte danach getrennt klassifizieren
+  $ find lab-kopiert -type f -exec file -- {} +
+  # Kontrollieren, ob die reine Sichtung die Eingabekopie unverändert ließ
+  $ sha256sum -c lab-disk.img.sha256
+
+FORTGESCHRITTEN:
+Fehlenden Kandidaten suchen:
+  Reicht Quick Search nicht, im passenden Menü Deeper Search wählen. Kandidaten
+  anschließend wieder einzeln prüfen. Gleiche Startpunkte können alternative
+  Strukturinterpretationen sein, nicht mehrere gleichzeitig gültige Partitionen.
+
+Beabsichtigte Partitionstabellen-Reparatur im eigenen Labor:
+  # Dafür zuerst eine zusätzliche veränderbare Kopie erstellen
+  $ cp -- lab-disk.img lab-schreibtest.img
+  # Ausschließlich diese Kopie für den Schreibversuch öffnen
+  $ testdisk /log lab-schreibtest.img
+  1. Analyse, Suchlauf und Kandidatensichtung wie oben wiederholen.
+  2. Alle zu erhaltenden Partitionen einschließlich Grenzen berücksichtigen.
+  3. Statuskennungen gemäß tatsächlich gewähltem Tabellentyp setzen.
+  4. Erst nach vollständiger Plausibilitätsprüfung Write und Bestätigung wählen.
+  5. Die neue Tabelle erneut lesen und Inhalte prüfen, bevor weitere Reparaturen folgen.
+
+Advanced/Boot/Undelete:
+  Diese Funktionen unterscheiden sich nach Dateisystem. Ein Backup-Bootsektor
+  ist nicht automatisch der richtige. Inhalt und Metadaten vergleichen, bevor
+  eine angebotene Kopier-/Schreibfunktion verwendet wird.
+
+OPTIONEN:
+  /log: testdisk.log zum aktuellen Arbeitskontext anlegen.
+  /list: erkannte Partitionen auflisten.
+  /debug: zusätzliche Fehlersuche protokollieren.
+  IMAGE: diese konkrete Quelle statt einer ungezielten Geräteauswahl verwenden.
+  Analyse: aktuelle Partitionstabelle und mögliche Strukturprobleme ansehen.
+  Quick Search: erster Suchlauf nach verlorenen Partitionen.
+  Deeper Search: zusätzliche Kandidaten gründlicher suchen.
+  P in geeigneter Kandidatenliste: unterstützte Dateiinhalte auflisten.
+  Write: Partitionstabelle tatsächlich verändern.
+  Advanced: dateisystemspezifische Funktionen, deren Wirkung einzeln prüfen.
+Kennungen wie D, P, L und * betreffen bestimmte Partitionstabellentypen und
+dürfen nicht als universelle GPT-/MBR-Regel missverstanden werden.
+
+AUSGABEN LESEN:
+Illustratives Schema:
+  Partition              Start         End       Size in sectors
+  Kandidat A             ...           ...       ...
+Positionen und Sektorgröße zusammen lesen. Eine CHS-Anzeige ist keine Einladung,
+eine Geometrie aus einer beliebigen alten Anleitung zu übernehmen.
+
+Eine erfolgreiche Dateiliste stützt die Interpretation stärker als nur ein
+bekannter Partitionsname. Sie beweist aber nicht, dass alle Dateien lesbar sind.
+Die Meldung, dass eine Struktur geschrieben wurde, bestätigt zunächst nur die
+Schreiboperation, nicht eine insgesamt reparierte oder bootfähige Installation.
+
+FEHLERDIAGNOSE:
+Imagegröße oder Partitionstabellentyp passt nicht:
+  Quelle und Abbildart klären. Ein Dateisystemimage enthält nicht zwangsläufig
+  die Partitionstabelle des ursprünglichen ganzen Datenträgers.
+Mehrere überlappende Kandidaten:
+  Inhalt, Start-/Endgrenzen und bekannte alte Struktur vergleichen; nicht alle aktiv setzen.
+P kann Dateien nicht auflisten:
+  Dateisystemunterstützung, Beschädigung und Kandidat prüfen; ein Treffername genügt nicht.
+Kopieren scheitert:
+  Zielplatz, Zielrechte und tatsächliche Dateilesefehler getrennt prüfen.
+Nach Write funktioniert das System noch nicht:
+  Partitionstabelle, Bootsektor, Dateisystem und Bootloader sind unterschiedliche Ebenen.
+  Am Original nicht mehrere ungesicherte Reparaturen hintereinander ausführen.
+Logs verschiedener Versuche sind vermischt:
+  Pro Lauf eigenes Arbeitsverzeichnis bzw. gesicherte Protokollkopie verwenden.
+
+ARBEITSABLAUF:
+1. Quelle sichern, Größe und Hash dokumentieren.
+2. Tabelle lesen und plausible Strukturannahme formulieren.
+3. Quick Search, dann bei begründetem Bedarf Deeper Search.
+4. Jeden relevanten Kandidaten mit Dateiliste und Grenzen prüfen.
+5. Zuerst wichtige Dateien in separates Ziel kopieren.
+6. Schreibreparaturen nur an zusätzlicher Kopie durchführen und genau protokollieren.
+7. Nachher Struktur und ausgewählte Datei-/Sollhashes unabhängig validieren.
+
+GRENZEN:
+TestDisk stellt keine überschriebenen Inhalte wieder her. Eine neue Tabelle
+repariert nicht automatisch beschädigte Dateien. Für signaturbasiertes Carving
+ohne brauchbare Verzeichnisstruktur PhotoRec ergänzend verwenden.
+
+HILFE:
+  # Lokale Aufrufhilfe und Version ansehen
+  $ testdisk /?
+  # Vollständiges lokales Handbuch lesen
+  $ man testdisk
+QUELLEN:
+https://www.cgsecurity.org/testdisk_doc/partition_recovery.html
+https://www.cgsecurity.org/testdisk_doc/undelete.html
+https://www.kali.org/tools/testdisk/
+Geprüft: 2026-10-23

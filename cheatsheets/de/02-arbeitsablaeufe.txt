@@ -1,0 +1,152 @@
+ARBEITSABLÄUFE: Vom Befund zum passenden Werkzeugblatt
+VERSION: 2026-10-23
+
+BEDIENUNG:
+Jeder Name verweist auf NAME.txt im selben Ordner. Die konkreten Beispielaufrufe
+stehen im jeweiligen Blatt; dort zuerst Voraussetzungen und Platzhalter lesen.
+
+1. DATEI ZUERST EINORDNEN
+  file -> sha256sum -> xxd/hexdump -> strings
+  Originaldatei erhalten und ihre Prüfsumme dokumentieren. Mit einer Kopie
+  arbeiten. Für eingebettete Formate binwalk, für Metadaten exiftool verwenden.
+  Ein anderer Hash beweist eine Änderung, aber nicht deren Ursache.
+
+2. NETZWERKFEHLER EINGRENZEN
+  ip -> nmcli -> ss -> ping -> tracepath/mtr -> dig -> curl/openssl
+  Zuerst Schnittstelle, Adresse und Route prüfen; danach DNS getrennt vom
+  eigentlichen HTTPS-Abruf testen. Mit tcpdump/tshark einzelne Verbindungen
+  beobachten. Ein erreichbarer lokaler Port beweist noch keinen Internetzugang.
+  Auf dem Pi können Share/Tor und die Quellenauswahl den Weg bewusst begrenzen.
+
+3. EIGENE DIENSTE INVENTARISIEREN
+  nmap -> curl/openssl -> testssl/sslscan
+  Mit bekannten Zielen und wenigen erwarteten Ports beginnen. Versionstreffer
+  mit dem tatsächlichen Dienst vergleichen. Für SMB smbclient/rpcclient und
+  für SNMP snmpwalk verwenden, wenn die eigenen Zugangsdaten vorliegen.
+
+4. EIGENE WEBANWENDUNG PRÜFEN
+  curl -> whatweb -> Burp/ZAP -> ffuf/feroxbuster -> semgrep
+  Zuerst normale Anfragen verstehen und einen Ausgangsbefund speichern.
+  Eigene kleine Pfadlisten verwenden; Ergebnisse nach Status, Größe und Inhalt
+  prüfen, statt jeden HTTP200-Treffer für eine echte Seite zu halten.
+  Für eng definierte Prüfungen nuclei mit vorher gelesener lokaler Vorlage.
+  sqlmap und commix nur gegen die eigene ausdrücklich vorbereitete Laborapp.
+
+5. WLAN-AUFNAHME AUSWERTEN
+  iw/rfkill -> airmon-ng -> airodump-ng -> aircrack-ng -> Wireshark
+  Ein separater geeigneter Adapter vermeidet den Verlust des Steuer-WLANs.
+  Erst Treiber/Fähigkeiten prüfen, dann eigene Funkaufnahme und deren Qualität.
+  Ein SSID- oder MAC-Treffer allein identifiziert keine Person oder Ursache.
+
+6. DATENTRÄGER RETTEN UND FORENSISCH LESEN
+  ddrescue -> sha256sum -> mmls/fsstat/fls/icat -> photorec/foremost
+  Rettung und Untersuchung trennen: zuerst eine Kopie plus Mapdatei anlegen,
+  anschließend nur die Kopie analysieren. Offsetangaben zwischen Byte und
+  Sektoren unterscheiden; TestDisk-Schreibfunktionen nicht am Original nutzen.
+  Volatility3 untersucht passende Speicherabbilder, nicht das laufende System.
+
+7. BINÄRDATEI ODER APK VERSTEHEN
+  file -> readelf/objdump -> checksec -> Ghidra/radare2/rizin -> GDB
+  APK: apkid -> jadx/apktool -> dex2jar nach Bedarf.
+  Zuerst Format, Architektur und Symbole feststellen. Eine Schutzfunktion ist
+  kein Beweis für die Sicherheit der Anwendung. Unbekannten Code in einer
+  getrennten Analyseumgebung behandeln; Debugger können Programme ausführen.
+
+8. EIGENE PASSWORTREGELN BEWERTEN
+  john/hashcat -> show/Ergebnisdatei -> eigene Regel verbessern
+  Mit eigenen bekannten Testhashes und einer kleinen selbst erstellten Liste
+  beginnen. Format/Hashmodus ausdrücklich prüfen; ein Formatfehler ist kein
+  Nachweis eines starken Passworts. Online-Proben mit Hydra benötigen eine
+  abgesprochene Laboranmeldung und können eine Kontosperre auslösen.
+
+9. BEFUNDE NACHVOLLZIEHBAR FESTHALTEN
+  date -> Toolversion -> Befehl/Ziel -> Exitcode -> Ergebnisdatei/Prüfsumme
+  Beispiel für einen einfachen eigenen lesenden Befund:
+  # Zeitpunkt mit Zeitzone festhalten
+  $ date -Is
+  # Den Inhalt der vorhandenen eigenen Übungsdatei identifizieren
+  $ sha256sum lab.bin
+  # Dateityp in einem eigenen Ergebnistext festhalten
+  $ file lab.bin > lab-dateityp.txt
+  # Den unmittelbar vorausgegangenen Befehl auswerten
+  $ printf 'Exitcode: %s\n' "$?"
+  Den Exitcode unmittelbar nach dem betreffenden Befehl lesen. Fehlversuche
+  erhalten; ein späterer Erfolg erklärt ihre Ursache nicht automatisch.
+  Konten, Tokens und persönliche Daten vor der Weitergabe entfernen.
+
+SUCHEN:
+  # Zertifikatsbezogene Erklärung über alle Blätter finden
+  $ grep -nHi -- 'Zertifikat' *.txt
+  # Nach der Kategorie statt nach einem konkreten Programmnamen suchen
+  $ grep -nHi -- 'KATEGORIE: Reverse' *.txt
+  # Die Grenzen der Speicheranalyse direkt öffnen
+  $ less -p 'GRENZEN:' volatility3.txt
+
+10. VOLLSTÄNDIGE LOKALE EINSTIEGSÜBUNG: DATEI UND HTTP VERKNÜPFEN
+Voraussetzungen: Python 3, curl, ss und zwei eigene Terminalfenster. Es wird
+ein normaler lokaler HTTP-Server gestartet, kein Fernziel untersucht. Das ist
+eine Lernübung, keine zusätzliche Pi-Verwaltung und kein dauerhaftes Dienstsetup.
+Ein vorhandener Listener auf Port 8000 muss vorher mit ss erkannt werden.
+
+Terminal A:
+  # Eigenen, ausdrücklich für die Übung gedachten Ordner anlegen
+  $ mkdir -p lab-http
+  # Einfache bekannte Seite erzeugen; diese Übungsdatei wird ersetzt
+  $ printf '%s\n' '<h1>Meine lokale Uebung</h1>' > lab-http/index.html
+  # Genau diesen Ordner nur auf IPv4-Loopback veröffentlichen
+  $ python3 -m http.server 8000 --bind 127.0.0.1 --directory lab-http
+Der Server bleibt im Vordergrund. Dieses Terminal nicht schließen, solange
+die Probe läuft. Keine vertraulichen Dateien im veröffentlichten Ordner ablegen.
+
+Terminal B, im gleichen Arbeitsverzeichnis:
+  # Den tatsächlich gebundenen lokalen Listener prüfen
+  $ ss -ltnp '( sport = :8000 )'
+  # Statuszeile und Antwortheader derselben lokalen Seite lesen
+  $ curl --noproxy '*' -I http://127.0.0.1:8000/
+  # Seiteninhalt in eine getrennte eigene Ergebnisdatei speichern
+  $ curl --noproxy '*' -o lab-http-antwort.html http://127.0.0.1:8000/
+  # Original und Antwort inhaltlich über ihre beiden Hashwerte vergleichen
+  $ sha256sum lab-http/index.html lab-http-antwort.html
+  # Den bekannten Inhalt unabhängig als Text wiederfinden
+  $ grep -n -- 'Meine lokale Uebung' lab-http-antwort.html
+
+Erwartung, noch kein gemessenes Ergebnis:
+- ss zeigt 127.0.0.1:8000, nicht 0.0.0.0:8000 oder eine andere Anwendung.
+- Die Headerprobe liefert für die vorhandene Startseite gewöhnlich HTTP 200.
+- Beide SHA-256-Werte stimmen überein, weil die komplette bekannte Datei
+  übertragen wurde. Dateiname und Zeitstempel sind für diesen Hash unerheblich.
+- Der Server in A protokolliert die tatsächlich erhaltenen Anfragen.
+
+Gezielt eine andere Ergebnisart verstehen:
+  # Eine in diesem eigenen Übungsordner nicht vorhandene Datei anfragen
+  $ curl --noproxy '*' -i http://127.0.0.1:8000/fehlt-in-meinem-labor
+Ein HTTP 404 ist eine echte HTTP-Antwort. Ein erfolgreicher TCP-Aufbau mit
+solcher Antwort ist kein DNS- oder Verbindungsfehler. curl liefert ohne --fail
+für viele HTTP-Fehler trotzdem Exitcode 0; Details stehen in curl.txt.
+
+Rückkehr:
+In Terminal A den eigenen Server mit Ctrl+C beenden. Danach in B denselben
+ss-Aufruf wiederholen. Erwartet ist, dass genau dieser Listener verschwunden
+ist. Ergebnisdateien bei Bedarf behalten; andere Prozesse nicht beenden.
+
+11. ERST DIE FRAGE, DANN DEN AKTIVEN TEST ERWEITERN
+Bevor ein Werkzeug mit mehreren Zielen, rekursiven Suchläufen oder Listen
+gestartet wird, die Zählung konkret machen: Wie viele Ziele, Pfade, Ports,
+Benutzer und Varianten entstehen? Eine einzelne zusätzliche Liste kann aus
+wenigen Anfragen ein Kreuzprodukt machen. Die Optionen für Scope, Rekursion,
+Parallelität und Ergebnisfilter gehören deshalb zum selben Arbeitsablauf.
+Ein nachträglicher Ergebnisfilter reduziert nicht zwingend die vorher bereits
+gesendeten Anfragen. Das wird z.B. in ffuf.txt, feroxbuster.txt, nmap.txt und
+hydra.txt anhand ihrer jeweiligen Funktionsweise erklärt.
+
+12. EINE ABWEICHUNG SYSTEMATISCH BEARBEITEN
+1. Den exakten Befehl und seine konkrete Fassung festhalten, ohne Zugangsdaten
+   in einen öffentlichen Bericht zu übernehmen.
+2. Einen Parameter nach dem anderen prüfen: Eingabedatei, Name, Zieladresse,
+   Schnittstelle, Berechtigungen, Plugin-/Werkzeuggeneration.
+3. Ein leerer Trefferbericht, ein nicht ausgeführter Lauf und eine fehlgeschlagene
+   Verbindung sind drei verschiedene Ergebnisse.
+4. Einen erneuten Versuch als neuen Versuch dokumentieren. Vorher/nachher kann
+   andere Route, anderer Dienstzustand oder andere Eingabe bedeuten.
+5. Bei ungeklärter Ursache diese Grenze erhalten. Ein späterer Erfolg hilft,
+   ist aber keine nachträgliche Erklärung des ersten Fehlers.

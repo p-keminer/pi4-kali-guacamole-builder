@@ -17,8 +17,10 @@ def main():
     root.withdraw()
     root.attributes("-topmost", True)
     try:
-        if options["kind"] == "packages":
-            selected = filedialog.askdirectory(parent=root, title="Select package folder" if english else "Paketordner auswählen",
+        if options["kind"] in ("packages", "components"):
+            component_folder = options["kind"] == "components"
+            title = ("Select component folder" if english else "Komponentenordner auswählen") if component_folder else ("Select package folder" if english else "Paketordner auswählen")
+            selected = filedialog.askdirectory(parent=root, title=title,
                                                initialdir=str(initial) if initial.is_dir() else None,
                                                mustexist=True)
         else:

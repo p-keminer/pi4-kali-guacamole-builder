@@ -1,0 +1,180 @@
+INHALTSVERZEICHNIS: Deutsche Kali-Lern- und Nachschlagesammlung
+VERSION: 2026-10-23
+UMFANG: 140 Werkzeuge + 5 Orientierungsblätter
+
+00-start.txt             Lesen, Suchen, Platzhalter und Versionen
+02-arbeitsablaeufe.txt    Typische Untersuchungsabläufe
+03-begriffe.txt          Fachbegriffe auf Deutsch erklärt
+04-probleme.txt          Einstieg über Fragen und Symptome
+
+TOOLDATEIEN NACH KATEGORIE:
+
+KATEGORIE: Active Directory
+  bloodhound-python.txt    bloodhound-python – Legacy-BloodHound-Daten im eigenen AD-Lab sammeln
+
+KATEGORIE: Android-Analyse
+  apkid.txt                apkid – Compiler- und Schutzmerkmale eigener APKs erkennen
+  apktool.txt              apktool – Eigene APKs in Ressourcen und Smali zerlegen
+  dex2jar.txt              d2j-dex2jar – DEX-Dateien eigener Apps in JAR umwandeln
+  jadx.txt                 jadx – Dex-Code eigener Apps als Java-Ansicht lesen
+
+KATEGORIE: Datenbanken
+  neo4j.txt                neo4j / cypher-shell – Lokalen Labstatus und lesende Graphabfragen prüfen
+
+KATEGORIE: Dokumentanalyse
+  oletools.txt             oletools / olevba – VBA-Makros eigener Office-Dokumente statisch lesen
+  pdf-parser.txt           pdf-parser – PDF-Objekte und Referenzen gezielt untersuchen
+  pdfid.txt                pdfid – PDF-Strukturen für eine erste Sichtung zählen
+
+KATEGORIE: Forensik und Dateien
+  autopsy.txt              autopsy – Klassische Browseroberfläche für nachvollziehbare TSK-Analysen
+  binwalk.txt              binwalk – Firmware strukturiert untersuchen und eingebettete Inhalte lösen
+  bulk-extractor.txt       bulk_extractor – Rohspuren aus Dateien und Images systematisch auswerten
+  ddrescue.txt             ddrescue / ddrescuelog – Lesekopie planen, retten und kontrolliert fortsetzen
+  file.txt                 file – Dateiformate, MIME-Typen und Zeichensätze einordnen
+  foremost.txt             foremost – Signaturbasierte Datenrettung nachvollziehbar durchführen
+  hexdump.txt              hexdump – Rohbytes, Offsets und Zahlenformate sicher lesen
+  photorec.txt             photorec – Dateien aus einer Kopie retten, auch ohne nutzbare Verzeichnisstruktur
+  sha256sum.txt            sha256sum – Dateien identifizieren und gespeicherte Prüfsummen verifizieren
+  sleuthkit.txt            Sleuth Kit – Vom Datenträgerlayout zur gezielten Dateiextraktion
+  strings.txt              strings – Lesbare Zeichenfolgen in Binärdateien finden und einordnen
+  testdisk.txt             testdisk – Partitionen prüfen, Dateien kopieren und Reparaturen bewusst trennen
+  volatility3.txt          Volatility 3 – Ein Speicherabbild schrittweise untersuchen
+  xxd.txt                  xxd – Bytes lesen, Hexdarstellungen umwandeln und Laborkopien patchen
+
+KATEGORIE: Linux und Text
+  7z.txt                   7z – Archive auflisten, testen und mit Verzeichnisstruktur entpacken
+  awk.txt                  awk – Textfelder auswählen, filtern und zusammenrechnen
+  cut.txt                  cut – Felder oder feste Positionen aus Text auswählen
+  find.txt                 find – Dateien anhand von Eigenschaften suchen
+  grep.txt                 grep – Text anhand von Mustern filtern
+  journalctl.txt           journalctl – Systemd-Protokolle gezielt lesen
+  jq.txt                   jq – JSON lesen, auswählen und zusammenfassen
+  less.txt                 less – Lange Textausgaben durchsuchen und seitenweise lesen
+  lsblk.txt                lsblk – Blockgeräte und Dateisystem-Zuordnungen lesen
+  lsof.txt                 lsof – Offene Dateien und lokale Sockets zuordnen
+  ps.txt                   ps – Prozesse und ausgewählte Laufzeitdaten anzeigen
+  rsync.txt                rsync – Dateiabgleiche zuerst ohne Schreibzugriff planen
+  sed.txt                  sed – Text zeilenweise auswählen und umformen
+  sort.txt                 sort – Textzeilen und Spalten geordnet ausgeben
+  ssh.txt                  ssh – Verschlüsselt am eigenen Laborhost anmelden
+  systemctl.txt            systemctl – Systemd-Dienste und ihre Zustände lesen
+  tar.txt                  tar – Dateisammlungen archivieren und gezielt entpacken
+  uniq.txt                 uniq – Benachbarte doppelte Zeilen erkennen
+  xargs.txt                xargs – Eingaben sicher als Befehlsargumente weitergeben
+  yq.txt                   yq – YAML mit dem Python-jq-Wrapper auswerten
+
+KATEGORIE: Linux-Diagnose
+  ltrace.txt               ltrace – Bibliotheksaufrufe eines eigenen Befehls beobachten
+  strace.txt               strace – Systemaufrufe eines eigenen harmlosen Befehls beobachten
+
+KATEGORIE: Netzwerk
+  arp-scan.txt             arp-scan – Eigene IPv4-Nachbarn im lokalen Ethernet inventarisieren
+  arping.txt               arping – Einzelne IPv4-Nachbarn und doppelte ARP-Antworten prüfen
+  bettercap.txt            bettercap – Eigene Pakete mit net.sniff ansehen
+  curl.txt                 curl – HTTP, APIs, Downloads und TLS mit nachvollziehbaren Fehlern prüfen
+  dig.txt                  dig – DNS-Antworten, Resolver, Autorität und Transport systematisch prüfen
+  dnsenum.txt              dnsenum – Eigene DNS-Zone mit kontrollierten Abfrageschritten erfassen
+  dnsrecon.txt             dnsrecon – Eigene DNS-Zonen strukturiert inventarisieren
+  dnsx.txt                 dnsx – Eigene DNS-Namenslisten auflösen und Antworten auswerten
+  enum4linux-ng.txt        enum4linux-ng – Eigene SMB-/RPC-/LDAP-Inventare gezielt erfassen
+  fping.txt                fping – Eigene Ziellisten, ICMP-Stichproben und Skriptrückgaben vergleichen
+  host.txt                 host – DNS-Typen und Rückwärtsauflösung schnell und gezielt abfragen
+  ike-scan.txt             ike-scan – IKE/IPsec-Antworten im eigenen VPN-Labor einordnen
+  ip.txt                   ip – Schnittstellen, IP-Adressen, Nachbarn und Routing verwalten
+  iw.txt                   iw – WLAN-Fähigkeiten, Verbindung, Scan und eigene Monitorinterfaces
+  mtr.txt                  mtr – Wiederholte Pfadproben, Verlust und Laufzeiten richtig vergleichen
+  nbtscan.txt              nbtscan – NetBIOS-Statusnamen eigener Hosts abfragen und einordnen
+  ncat.txt                 ncat – Eigene TCP-/UDP-Dialoge, lokale Listener und verifiziertes TLS
+  netdiscover.txt          netdiscover – ARP passiv beobachten und eigene Netzbereiche aktiv erfassen
+  nmap.txt                 nmap – Eigene Hosts und Dienste schrittweise inventarisieren und belegen
+  nmcli.txt                nmcli – NetworkManager-Profile erstellen, verbinden und gezielt diagnostizieren
+  nping.txt                nping – Eigene ICMP-, TCP-, UDP- und ARP-Proben kontrolliert vergleichen
+  nslookup.txt             nslookup – DNS interaktiv und mit wiederholbaren Einzelabfragen untersuchen
+  onesixtyone.txt          onesixtyone – Bekannte SNMP-Community im eigenen Labor prüfen
+  openssl.txt              openssl – TLS-Diagnose, Zertifikate und Vertrauenskette getrennt prüfen
+  ping.txt                 ping – ICMP-Erreichbarkeit, Laufzeit, Verlust und Größenprobleme unterscheiden
+  rfkill.txt               rfkill – Hardware- und Softwaresperren von Funkgeräten gezielt verwalten
+  rpcclient.txt            rpcclient – MS-RPC auf eigenen Windows-/Samba-Systemen prüfen
+  smbclient.txt            smbclient – SMB-Freigaben, Dateiübertragung und Rechte prüfen
+  snmpbulkwalk.txt         snmpbulkwalk – SNMP-Tabellen effizient mit GETBULK lesen
+  snmpwalk.txt             snmpwalk – SNMP-Teilbäume, OIDs und Gerätewerte verstehen
+  socat.txt                socat – Eigene TCP-, UDP- und Unix-Sockets mit klaren Endpunkten verbinden
+  ss.txt                   ss – Listener, Verbindungen, TCP-Zustände und Socketwarteschlangen verstehen
+  sslscan.txt              sslscan – TLS-Versionen, Cipher Suites und Zertifikate vergleichen
+  tcpdump.txt              tcpdump – Eigene Pakete erfassen, Capturefilter bauen und Spuren auswerten
+  testssl.txt              testssl – TLS-Protokolle, Zertifikate und HTTPS-Einstellungen prüfen
+  tracepath.txt            tracepath – Pfad-MTU und antwortende Hops ohne Raw-Socket-Rechte prüfen
+  traceroute.txt           traceroute – Antwortende Hops und protokollabhängige Pfade vergleichen
+  tshark.txt               tshark – Pakete dekodieren, Felder exportieren und Protokollabläufe vergleichen
+  wget.txt                 wget – Eigene HTTP-Dateien abrufen, fortsetzen und Integrität kontrollieren
+  whois.txt                whois – Registrierungsobjekte und WHOIS-Serverantworten einordnen
+  wireshark.txt            wireshark – Eigene Paketabläufe grafisch filtern, verfolgen und belegen
+
+KATEGORIE: OSINT
+  amass.txt                amass – Eigene Domainhinweise sammeln und gespeicherte Namen ansehen
+  assetfinder.txt          assetfinder – Öffentliche Domainbezüge als Recherchehinweise sammeln
+  exiftool.txt             exiftool – Metadaten eigener Bilder und Dokumente auslesen
+  gau.txt                  gau – Historisch bekannte URLs aus öffentlichen Indizes sammeln
+  maltego.txt              maltego – Eigene Recherchebeziehungen als Graph darstellen
+  recon-ng.txt             recon-ng – Eigene OSINT-Recherchen in Arbeitsbereichen organisieren
+  sherlock.txt             sherlock – Benutzernamenindikatoren anhand eigener Labordefinition prüfen
+  subfinder.txt            subfinder – Subdomainhinweise aus passiven Quellen sammeln
+  theharvester.txt         theHarvester – Öffentliche Domain- und Kontakthinweise recherchieren
+  waybackurls.txt          waybackurls – Archivierte URL-Hinweise zu eigenen Domains lesen
+
+KATEGORIE: Passwort- und Protokollprüfung
+  hashcat.txt              hashcat – Eigene Hashprüfungen mit Wortliste, Regeln, Masken und Restore
+  hydra.txt                hydra – Eigene Online-Anmeldungen kontrolliert prüfen und Fehlbefunde erkennen
+  impacket.txt             Impacket – SMB-, RPC- und Kerberos-Werkzeuge gezielt im eigenen Labor nutzen
+  john.txt                 john – Eigene Passwort-Hashes testen, Ergebnisse lesen und Läufe fortsetzen
+  netexec.txt              nxc / NetExec – Eigene SMB-Dienste und Kontoberechtigungen strukturiert prüfen
+
+KATEGORIE: Reverse Engineering
+  capa.txt                 capa – Statische Fähigkeitsmuster in eigenen Programmen finden
+  checksec.txt             checksec – Binärschutzmerkmale erklären und eigene Builds vergleichen
+  floss.txt                floss – Zeichenketten eigener Binärdateien untersuchen
+  gdb.txt                  gdb – Eigene Programme inspizieren und schrittweise debuggen
+  ghidra.txt               ghidra / analyzeHeadless – Eigene Programme grafisch oder im Batch analysieren
+  objdump.txt              objdump – Objektdateien und Maschinencode anzeigen
+  peframe.txt              peframe – Eigene PE-Dateien statisch einordnen
+  radare2.txt              radare2 – Binärdateien statisch untersuchen
+  readelf.txt              readelf – ELF-Strukturen gezielt lesen
+  rizin.txt                rizin – Binärinformationen ohne Ausführung lesen
+
+KATEGORIE: WLAN und Funkanalyse
+  aircrack-ng.txt          aircrack-ng – Eigenen WPA2-Mitschnitt offline mit Testpassphrasen prüfen
+  airmon-ng.txt            airmon-ng – Monitorbetrieb am eigenen Funkadapter starten und beenden
+  airodump-ng.txt          airodump-ng – Eigenes Funklabor aufnehmen und offline auswerten
+  kismet.txt               kismet – Eigenen Funk beobachten und Aufzeichnungen auswerten
+  wash.txt                 wash – WPS-Merkmale aus eigenen WLAN-Dateien lesen
+
+KATEGORIE: Web und Sicherheitsanalyse
+  burpsuite.txt            burpsuite – HTTP-Verkehr einer eigenen Webanwendung untersuchen
+  commix.txt               commix – Command Injection an eigener Laboranwendung nachvollziehen
+  dirb.txt                 dirb – Kleine Pfadlisten gegen eine eigene Website prüfen
+  dirsearch.txt            dirsearch – Dateipfade im eigenen Weblabor abgleichen
+  feroxbuster.txt          feroxbuster – Ressourcen einer eigenen Laborwebsite auffinden
+  ffuf.txt                 ffuf – Bekannte Laborpfade mit kleiner Wortliste vergleichen
+  gitleaks.txt             gitleaks – Versehentlich gespeicherte Geheimnisse in eigenen Quellen finden
+  gobuster.txt             gobuster – Pfade im eigenen Weblabor nachschlagen
+  hakrawler.txt            hakrawler – Links und Skriptverweise im eigenen Weblabor sammeln
+  httpx.txt                httpx-toolkit – HTTP-Eigenschaften eigener Laborseiten erfassen
+  katana.txt               katana – Links einer eigenen Laborwebsite nachvollziehen
+  metasploit.txt           msfconsole – Module verstehen und eigene Laborchecks durchführen
+  mitmproxy.txt            mitmproxy – Eigenen HTTP-Laborverkehr aufnehmen und Flows auswerten
+  nikto.txt                nikto – Webserverinventar und Prüfmodule nachvollziehen
+  nuclei.txt               nuclei – Geprüfte lokale Vorlagen auf ein Weblabor anwenden
+  searchsploit.txt         searchsploit – Den lokalen ExploitDB-Katalog als Referenz durchsuchen
+  seclists.txt             seclists – Lokale Testlisten gezielt ansehen und eingrenzen
+  semgrep.txt              semgrep – Eigenen Quellcode mit lokalen Regeln untersuchen
+  sqlmap.txt               sqlmap – SQL-Injection im eigenen Labor prüfen und Sitzungen auswerten
+  wafw00f.txt              wafw00f – Hinweise auf vorgeschaltete Webschutzsysteme erkennen
+  whatweb.txt              whatweb – Webtechnologien anhand sichtbarer Merkmale erkennen
+  wpscan.txt               wpscan – Sichtbare WordPress-Merkmale im eigenen Labor prüfen
+  yara.txt                 yara – Lokale Dateien mit überprüften Erkennungsregeln vergleichen
+  zaproxy.txt              zaproxy – Eigene HTTP-Sitzungen mit ZAP untersuchen
+
+SUCHBEISPIELE:
+  $ grep -nHi -- 'DNS' *.txt
+  $ less -p 'BEISPIELE:' nmap.txt

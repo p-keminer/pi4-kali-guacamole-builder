@@ -22,6 +22,20 @@
       "algorithm": "sha512",
       "signer": "48F8E69F6390C9F25CFEDCD268248959359E722B",
       "digest": "64b1130e719399c0a409e6996081433b16af8d9c89266c7aaa9849af70a1815feca91e13896f5ccc41451dc5759716d1c84882682de955822c30509de102f290"
+    },
+    {
+      "file": "xfdesktop-4.20.2.tar.bz2",
+      "url": "https://archive.xfce.org/src/xfce/xfdesktop/4.20/xfdesktop-4.20.2.tar.bz2",
+      "algorithm": "sha256",
+      "digest": "1d9bd76015fb6e9aca05e73cd998c7c66ed4fc8c10b626e08fc2eb7c39df3f7b"
     }
-  ]
+  ],
+  "xfdesktop": {
+    "version": "4.20.2",
+    "package_version": "4.20.2-2",
+    "upstream_reference": "https://github.com/xfce-mirror/xfdesktop/commit/801ec7e1ddd5c2b8215443b242a680dbb5476d73",
+    "patch_sha256": "05be96f39f1ee7b4f23f1922a82f9827a919391493a2524d3369f65eb6073df1",
+    "source_file_sha256": "bf38716f9065ceeb1e4ef6a06335533c75e350eeb5108be97e88c2e2683efa3e",
+    "patched_file_sha256": "ec557e2d9cf5568073602a53ed630dc605c305db5546663d753e056b1891bd94"
+  }
 }

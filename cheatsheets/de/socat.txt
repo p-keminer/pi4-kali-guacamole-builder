@@ -1,0 +1,166 @@
+TOOL: socat – Eigene TCP-, UDP- und Unix-Sockets mit klaren Endpunkten verbinden
+KATEGORIE: Netzwerk
+
+ZWECK:
+Daten zwischen zwei ausdrücklich gewählten Endpunkten übertragen.
+Von einfachem Terminaldialog über Unix-Socket zu einer lokal begrenzten
+Testweiterleitung verstehen, welche Seite lauscht, verbindet oder Daten empfängt.
+
+VORAUSSETZUNGEN:
+socat und eigene freie hohe Testports beziehungsweise eigenes Arbeitsverzeichnis.
+Keine fremden Dienste, Gerätedateien oder Programme als ausführbare Endpunkte laden.
+Die Beispiele benötigen normalerweise kein sudo.
+
+GRUNDLAGEN:
+Syntax: socat [globale Optionen] ENDPOINT1 ENDPOINT2.
+Jeder Endpunkt hat einen Typ und gegebenenfalls Optionen nach Kommas.
+TCP:HOST:PORT verbindet als Client; TCP4-LISTEN:PORT wartet als IPv4-Server.
+
+Ein einzelnes Minus steht für Standardein-/ausgabe.
+Standardmäßig wird in beide Richtungen übertragen.
+-u beschränkt den Datenstrom vom ersten zum zweiten Endpunkt.
+
+Globale Optionen wie -T stehen vor den Endpunkten.
+bind, reuseaddr und connect-timeout gehören dagegen zu einem passenden Endpunkt.
+Nicht jede Endpunktoption ist für jeden Typ gültig.
+
+Ohne ausdrückliche Bindung kann ein Listener an mehr lokalen Interfaces lauschen
+als beabsichtigt. bind=127.0.0.1 hält die folgenden Testlistener lokal.
+Das ist eine Bindeeigenschaft, kein Ersatz für jede denkbare Firewallprüfung.
+
+PLATZHALTER:
+127.0.0.1:8080 ist ein eigener lokaler Testdienst.
+8081 ist ein zusätzlicher eigener lokaler Testport, 8082 ein UDP-Testport.
+192.0.2.10:8080 ist ein ausdrücklich eigener entfernter Labdienst.
+./lab.sock ist eine neue Socketdatei im eigenen Arbeitsverzeichnis.
+
+SCHNELLSTART:
+  # Terminal mit dem eigenen Lab-TCP-Dienst verbinden.
+  $ socat - TCP4:192.0.2.10:8080,connect-timeout=3
+  # In Terminal 1 nur auf Loopback eine eigene TCP-Verbindung annehmen.
+  $ socat TCP4-LISTEN:8080,bind=127.0.0.1,reuseaddr -
+  # In Terminal 2 zum gerade gestarteten eigenen Listener verbinden.
+  $ socat - TCP4:127.0.0.1:8080
+Text plus Enter in einem Terminal erscheint auf der anderen Seite.
+EOF und Strg+C beenden beziehungsweise unterbrechen den jeweiligen eigenen Dialog.
+
+BEISPIELE:
+1. Diagnostik und Inaktivitätsgrenze ergänzen.
+  # Einen eigenen TCP-Dialog mit Statusmeldungen und Inaktivitätsfrist öffnen.
+  $ socat -d -d -T 10 - TCP4:192.0.2.10:8080,connect-timeout=3
+Connectfrist und Inaktivitätsfrist sind verschieden.
+Ein offener Socket kann auf eine Nachricht warten, ohne defekt zu sein.
+
+2. Unix-Domain-Socket ohne Netzinterface benutzen.
+  # In Terminal 1 eine neue eigene Unix-Socketdatei als Listener anlegen.
+  $ socat UNIX-LISTEN:./lab.sock -
+  # In Terminal 2 genau diesen lokalen Socket öffnen.
+  $ socat - UNIX-CONNECT:./lab.sock
+Beide Prozesse müssen auf denselben Pfad zeigen.
+Dateirechte und Arbeitsverzeichnis sind hier wichtiger als IP-Routing.
+
+3. Harmlose UDP-Nachricht lokal übertragen.
+  # In Terminal 1 am eigenen Loopbackport Datagramme empfangen.
+  $ socat UDP4-RECV:8082,bind=127.0.0.1 -
+  # In Terminal 2 eine definierte eigene Zeile einseitig senden.
+  $ printf 'LAB\n' | socat -u - UDP4-SENDTO:127.0.0.1:8082
+Ein erfolgreicher Sendeaufruf beweist bei UDP keine Zustellung.
+Die sichtbare Empfangszeile ist der konkrete Beleg dieses Versuchs.
+
+4. Eine eigene HTTP-Anfrage statt beliebiger Bytes senden.
+  # Korrekten kleinen HTTP/1.0-Dialog am eigenen Webdienst versuchen.
+  $ printf 'HEAD / HTTP/1.0\r\n\r\n' | \
+    socat -T 5 - TCP4:192.0.2.10:80,connect-timeout=3
+socat selbst interpretiert HTTP nicht. Ein Server mit virtuellen Hosts kann
+einen passenden Host-Header verlangen. TLS braucht einen eigenen geeigneten Endpunkt.
+
+FORTGESCHRITTEN:
+Einen eigenen lokalen Testport auf einen anderen lokalen Dienst abbilden.
+  # Ausschließlich Loopbackport 8081 zum eigenen Loopbackdienst 8080 verbinden.
+  $ socat TCP4-LISTEN:8081,bind=127.0.0.1,reuseaddr,fork \
+    TCP4:127.0.0.1:8080,connect-timeout=3
+Das ist eine temporäre eigene Entwicklungsweiterleitung, keine öffentliche Brücke.
+fork erzeugt Kindprozesse je Verbindung und bleibt bis zum bewussten Beenden offen.
+Nur mit bekanntem eigenen Dienst und begrenzten eigenen Clients verwenden.
+
+Bindung unabhängig kontrollieren.
+  # Lokalen Listenerport und Adresse lesen.
+  $ ss -lnt 'sport = :8081'
+0.0.0.0 wäre eine breitere IPv4-Bindung als 127.0.0.1.
+Die tatsächlich erreichte Adresse prüfen, statt aus dem Startbefehl allein zu schließen.
+
+Datenfluss gezielt protokollieren.
+  # Nur harmlose eigene Textdaten zusätzlich auf stderr sichtbar machen.
+  $ socat -v -T 10 - TCP4:127.0.0.1:8080
+-v zeigt Nutzdaten und kann Geheimnisse offenlegen.
+Keine private authentisierte Sitzung als allgemeines Diagnosebeispiel mitschreiben.
+
+Einseitige Übertragung ausdrücklich verstehen.
+-u heißt erster Endpunkt zur zweiten Seite. Bei vertauschten Endpunkten
+ändert sich deshalb die Datenrichtung. Es ist kein allgemeiner Nur-Lesen-Schalter
+für ein beliebiges entferntes Anwendungsprotokoll.
+
+OPTIONEN:
+-d -d: zusätzliche Verbindungsdiagnostik, keine Nutzdaten wie bei -v.
+-v / -x: Text- beziehungsweise Hexsicht auf transportierte Daten.
+-T SEK: Inaktivitätsgrenze des Transfers, keine absolute Gesamtdauer.
+-u: nur von Endpunkt 1 nach Endpunkt 2 übertragen.
+connect-timeout=SEK: Aufbaufrist eines passenden verbindenden Endpunkts.
+bind=127.0.0.1: lokale IPv4-Listenerbindung.
+reuseaddr: Wiederverwendung einer lokalen Adresse erleichtern, kein Portdiebstahl.
+fork: Kindprozess je akzeptierter Verbindung; nicht automatisch selbstlimitierend.
+-hh: ausführliche Typ-/Optionshilfe.
+
+AUSGABEN LESEN:
+Illustrativ, kein laufender Dienst:
+  listening on AF=2 127.0.0.1:8080
+  accepting connection ...
+Das beschreibt Listener und angenommene Verbindung, keine erfolgreiche Anwendung.
+
+Illustrative Fehlerzeile:
+  connect(...): Connection refused
+Die Gegenstelle hat den Verbindungsversuch abgelehnt oder es lauscht nichts.
+Eine erfolgreiche Unix-Socketverbindung besitzt keine DNS-/IP-Bedeutung.
+
+FEHLERDIAGNOSE:
+Address already in use: tatsächlichen Besitzer mit ss/lsof lesen.
+reuseaddr berechtigt nicht zum Übernehmen eines fremden aktiven Listeners.
+
+No such file bei Unix-Socket: Pfad und Arbeitsverzeichnis auf beiden Seiten prüfen.
+Nicht eine fremde Socketdatei löschen, um den Namen freizumachen.
+
+Permission denied: Socketverzeichnis oder Gerät kann geschützt sein.
+Keine globalen Berechtigungen als erste Reparatur lockern.
+
+Dialog hängt: Gegenstelle wartet möglicherweise auf Abschluss/Zeilenformat.
+HTTP-CRLF, EOF und Inaktivitätsgrenze prüfen.
+
+UDP ohne Empfang: richtiges Datagrammziel und lokale Bindung kontrollieren.
+Connectsemantik von TCP nicht auf UDP übertragen.
+
+Viele Kindprozesse: eigenen fork-Listener und Testclients kontrolliert beenden.
+Keine unbeschränkte öffentliche Bereitstellung aus einem lokalen Test ableiten.
+
+ARBEITSABLAUF:
+1. Zwei konkrete eigene Endpunkte und die Datenrichtung aufschreiben.
+2. Für einen Listener zuerst freie hohe Loopbackadresse wählen.
+3. Mit zwei Terminals eine definierte harmlose Zeile übertragen.
+4. Bindung mit ss und fachliche Antwort im Client kontrollieren.
+5. Komplexere Unix-/UDP-/Weiterleitungsfälle jeweils separat aufbauen.
+6. Eigene Prozesse beenden; nur selbst erzeugte Socketpfade nach Ende behandeln.
+7. Endzustand und Erfolg auf den konkret getesteten Datenfluss begrenzen.
+
+GRENZEN:
+socat ist kein vollständiger Protokollvalidator.
+Plain TCP/UDP bietet keine automatische Verschlüsselung oder Teilnehmerauthentisierung.
+Keine EXEC-/SYSTEM-Endpunkte, Fernshells oder Sicherheitsumgehung werden hier verwendet.
+
+HILFE:
+  # Endpunkttypen und deren Optionsgruppen nachlesen.
+  $ socat -hh
+  # Genauere Adress- und EOF-Semantik lesen.
+  $ man socat
+
+QUELLEN:
+https://www.kali.org/tools/socat/
+Geprüft: 2026-10-23

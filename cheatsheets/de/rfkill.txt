@@ -1,0 +1,156 @@
+TOOL: rfkill – Hardware- und Softwaresperren von Funkgeräten gezielt verwalten
+KATEGORIE: Netzwerk
+
+ZWECK:
+Funkblockaden von fehlender WLAN-Verbindung unterscheiden. Einen einzelnen eigenen
+Testadapter kontrolliert sperren und zum vorherigen Zustand zurückführen, ohne
+alle WLAN- oder Bluetooth-Geräte des Rechners gemeinsam umzuschalten.
+
+VORAUSSETZUNGEN:
+util-linux/rfkill und vom Kernel gemeldete rfkill-Geräte. Lesen ist meist
+unprivilegiert, Änderungen brauchen passende Rechte. Für eine Sperrprobe darf
+das Testgerät keinen wichtigen Fernzugriff tragen.
+
+GRUNDLAGEN:
+rfkill betrifft die Freigabe einer Funkhardware, nicht nur ein SSID-Profil.
+SOFT ist eine durch Software gesetzte Sperre. HARD kommt etwa von Schalter,
+Firmware oder einer Plattformvorgabe und kann nicht mit unblock übergangen werden.
+
+Ein Gerät kann auf beiden Ebenen blockiert sein. Soft unblock reicht dann nicht.
+Umgekehrt bedeutet unblocked nur, dass diese Sperrebene frei ist: Treiber,
+Assoziierung, DHCP und DNS können trotzdem fehlen.
+
+IDs sind laufende Kernelkennungen, keine dauerhafte Geräteidentität.
+Nach Neustart oder USB-Wechsel können sie anders sein. Vor jedem schaltenden
+Befehl die aktuelle ID und ihren Gerätetyp neu ablesen.
+
+Ein Typname wie wlan wählt möglicherweise mehrere Geräte. all wäre noch breiter.
+Ein eigenes einzelnes Gerät mit frisch kontrollierter ID ist für einen Vergleich
+eindeutiger als eine pauschale Typumschaltung.
+
+PLATZHALTER:
+2 steht für die frisch abgelesene ID eines eigenen separaten WLAN-Testgeräts.
+Die Zahl nicht ungeprüft übernehmen. lab-rfkill.json ist eine neue Zustandsdatei.
+Es gibt kein entferntes Ziel und keinen benötigten Internet-Uplink.
+
+SCHNELLSTART:
+  # Den aktuellen Gesamtbestand lesen.
+  $ rfkill
+  # Identität und beide Sperrebenen ausdrücklich als Felder wählen.
+  $ rfkill --output ID,TYPE,DEVICE,SOFT,HARD
+  # Detailzustand der zuvor zugeordneten Test-ID ansehen.
+  $ rfkill list 2
+
+BEISPIELE:
+1. Die Ursache einer sichtbaren Sperre eingrenzen.
+  # Soft-/Hard-Block der konkreten Testhardware lesen.
+  $ rfkill list 2
+Hard blocked: yes lenkt die Untersuchung zu Schalter und Plattformzustand.
+Wiederholtes Software-unblock repariert diese Ebene nicht.
+
+2. Einen Ausgangsbestand strukturiert sichern.
+  # Ohne fragile Textspalten einen eigenen JSON-Bestand schreiben.
+  $ rfkill --json --output ID,TYPE,DEVICE,SOFT,HARD > lab-rfkill.json
+  # Für eine einfache Terminalauswertung rohe Zeilen anzeigen.
+  $ rfkill --raw --noheadings --output ID,TYPE,SOFT,HARD
+Explizite Spalten schützen eine Auswertung gegen wechselnde Standardspalten.
+JSON eignet sich besser für benannte Felder als Aufteilen ausgerichteter Textzeilen.
+
+3. Eine bewusst gewünschte Softwaresperre an genau einem Testgerät setzen.
+  # Nur die zuvor kontrollierte einzelne ID blockieren.
+  $ sudo rfkill block 2
+  # Den tatsächlich erreichten Zustand erneut lesen.
+  $ rfkill list 2
+Das kann Verbindungen aller Interfaces dieser Funkhardware unterbrechen.
+Eine Sperre ist keine geordnete Deaktivierung nur eines NetworkManager-Profils.
+
+4. Den eigenen Testblock zurücknehmen.
+  # Nur die selbst gesetzte Softwaresperre aufheben.
+  $ sudo rfkill unblock 2
+  # Beide Ebenen anschließend bestätigen.
+  $ rfkill list 2
+War das Gerät vor der Probe bereits gesperrt, bedeutet Entsperren gerade keine
+Wiederherstellung. Den Ausgangszustand deshalb vorab notieren und passend herstellen.
+
+FORTGESCHRITTEN:
+Sofort erneut gesetzte Sperren zeitlich sichtbar machen.
+  # Ereignisse während einer eigenen Bedienaktion verfolgen; Strg+C beendet.
+  $ rfkill event
+Ein Event nennt Zustand und Zeitpunkt, aber nicht unbedingt den verantwortlichen
+Benutzerprozess. Für dessen Ursache den zuständigen Geräteverwalter untersuchen.
+
+Typauswahl zuerst nur lesend prüfen.
+  # WLAN-bezogene rfkill-Einträge anzeigen, ohne etwas zu ändern.
+  $ rfkill list wlan
+Ein späteres block wlan könnte alle angezeigten WLAN-Geräte treffen.
+Für eine einzelne Laborprobe bleibt die genaue ID die bessere Auswahl.
+
+Zuordnung zu Netzwerkinterfaces getrennt betrachten.
+  # PHYs und WLAN-Interfaces unabhängig von Profilnamen lesen.
+  $ iw dev
+  # NetworkManager-Zustände lesen, sofern er diese Geräte verwaltet.
+  $ nmcli -c no device status
+rfkill-ID, PHY, Interface und Profil sind verschiedene Begriffe.
+Mehrere Netzinterfaces können zu einer einzigen rfkill-Funkhardware gehören.
+
+OPTIONEN:
+--output LISTE: benannte Spalten, beispielsweise ID,TYPE,DEVICE,SOFT,HARD.
+--json / -J: JSON statt ausgerichtetem Text.
+--raw / -r: Text ohne Tabellenformatierung.
+--noheadings / -n: Überschrift weglassen; Feldreihenfolge muss bekannt sein.
+list ID: ältere Detailansicht, für Sichtung geeignet, nicht stabil parsen.
+block ID / unblock ID: Softwaresperre gezielt setzen beziehungsweise aufheben.
+event: laufende Änderungen lesen, kein einmaliger Statusabruf.
+--version: Werkzeugversion festhalten.
+
+AUSGABEN LESEN:
+Illustrativ, keine aktuelle Geräteabfrage:
+  ID TYPE DEVICE SOFT HARD
+  2 wlan phy2 blocked unblocked
+Die Softwareebene blockiert, die Hardwareebene erlaubt den Betrieb.
+
+Illustrativer Zustand nach dem eigenen unblock:
+  Soft blocked: no
+  Hard blocked: no
+Das ist noch keine WLAN-Anmeldung. Danach Assoziierung und IP-Konfiguration prüfen.
+Bezeichnungen und Textausrichtung können nach Paketversion variieren.
+
+FEHLERDIAGNOSE:
+Keine Einträge: nicht automatisch alles frei. Gerät, Treiber oder rfkill-Unterstützung
+können fehlen. Hardwarebestand und passende Kernelmeldungen kontrollieren.
+
+unblock ändert scheinbar nichts: HARD kann weiter blockiert sein, oder ein anderer
+Verwalter setzt SOFT erneut. Ereignisstrom und frisch gelesene ID abgleichen.
+
+Falsche Hardware reagiert: alte ID oder breite Typauswahl benutzt.
+Neuen Bestand lesen; nicht mit immer breiteren all-Kommandos experimentieren.
+
+Permission denied: Zugriff auf die rfkill-Schnittstelle fehlt. Geräteberechtigungen
+nicht pauschal lockern; vorgesehenen autorisierten Aufruf verwenden.
+
+Sperren frei, Netz fehlt: mit iw link und nmcli fortfahren. Aus rfkill lässt sich
+weder das passende Passwort noch ein funktionierender DHCP-Server ablesen.
+
+ARBEITSABLAUF:
+1. Testhardware, aktuelle ID und vorherige SOFT-/HARD-Werte aufnehmen.
+2. Wichtigen Steuer-/Uplinkzugang dieser Hardware ausschließen.
+3. Bei einer Störung zunächst nur lesen und Hardware- von Softwareblock unterscheiden.
+4. Für eine eigene Sperrprobe genau diese ID blockieren und den Zustand lesen.
+5. Vorherigen Zustand wiederherstellen, nicht grundsätzlich alles entsperren.
+6. Danach Verbindung und benötigte Anwendung separat prüfen.
+7. Ergebnis als Sperrtest dokumentieren, nicht als vollständige Funkabnahme.
+
+GRENZEN:
+rfkill erklärt nur eine Freigabeebene. Andere Verwalter können Zustände erneut setzen.
+IDs und Neustartverhalten sind nicht dauerhaft garantiert. Hardwareblockade,
+unverwaltetes Gerät und falsches WLAN-Profil sind unterschiedliche Fehlerklassen.
+
+HILFE:
+  # Lokale Kommandos und verfügbare Ausgabespalten lesen.
+  $ rfkill --help
+  # Hard-/Soft-Semantik im installierten Handbuch nachschlagen.
+  $ man rfkill
+
+QUELLEN:
+https://man7.org/linux/man-pages/man8/rfkill.8.html
+Geprüft: 2026-10-23

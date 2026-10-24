@@ -90,9 +90,9 @@ test('clipboard editor is instantiated only after the explicit action', () => {
     assert.equal(result.templates.get('app/client/templates/client.html'), template);
 });
 
-test('SSH and VNC phone modes differ without overriding desktop mouse mode', () => {
-    assert.equal(clientScope('ssh', true).scope.emulateAbsoluteMouse, false);
-    assert.equal(clientScope('vnc', true).scope.emulateAbsoluteMouse, true);
+test('neither SSH nor VNC overrides the shared native mouse preference', () => {
+    assert.equal(clientScope('ssh', true).scope.emulateAbsoluteMouse, 'unchanged');
+    assert.equal(clientScope('vnc', true).scope.emulateAbsoluteMouse, 'unchanged');
     assert.equal(clientScope('ssh', false).scope.emulateAbsoluteMouse, 'unchanged');
 });
 
@@ -147,7 +147,11 @@ test('extension contains all declared local resources and matching translations'
     }
     const german = JSON.parse(fs.readFileSync(path.join(resources, 'translations/de.json'), 'utf8'));
     const english = JSON.parse(fs.readFileSync(path.join(resources, 'translations/en.json'), 'utf8'));
-    assert.deepEqual(Object.keys(german.PI4).sort(), Object.keys(english.PI4).sort());
+    for (const namespace of ['HOME', 'PI4']) {
+        assert.deepEqual(Object.keys(german[namespace]).sort(), Object.keys(english[namespace]).sort());
+        for (const labels of [german[namespace], english[namespace]])
+            assert.ok(Object.values(labels).every(value => typeof value === 'string' && value.trim()));
+    }
     const code = [source, ...manifest.html.map(file => fs.readFileSync(path.join(resources, file), 'utf8'))].join('\n');
     for (const match of code.matchAll(/PI4\.([A-Z_]+)/g)) assert.equal(typeof german.PI4[match[1]], 'string', match[0]);
     assert.ok(!code.includes('api/session/ext/maintenance'));

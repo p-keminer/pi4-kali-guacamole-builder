@@ -1,0 +1,16 @@
+[Unit]
+Description=Pi4 persistent Kali shell sessions
+After=cloud-config.service pi4-sessions.service
+
+[Service]
+Type=exec
+User=kali
+Group=kali
+Environment=HOME=/home/kali
+Environment=SHELL=/usr/bin/zsh
+WorkingDirectory=/home/kali
+ExecStart=/usr/bin/tmux -D -S /run/pi4-sessions/shells/tmux.sock -f /etc/pi4/tmux.conf
+# Wait for its socket without allowing a client to start a second server.
+ExecStartPost=/usr/local/libexec/pi4-session-control --wait-tmux
+KillMode=control-group
+LimitCORE=0

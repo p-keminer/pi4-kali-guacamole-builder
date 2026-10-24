@@ -1,0 +1,212 @@
+TOOL: kismet – Eigenen Funk beobachten und Aufzeichnungen auswerten
+KATEGORIE: WLAN und Funkanalyse
+
+ZWECK:
+Eigene Funkquellen beobachten und vorhandene Kismet-Datenbanken auswerten.
+Bewusst gewählte passive Laboraufnahme und lokale Exporte getrennt behandeln.
+
+VORAUSSETZUNGEN:
+Installierte Kismet-Logwerkzeuge und Kopie einer eigenen .kismet-Aufzeichnung.
+ausgabe/ besteht. Steuerfunkmodul und ctrl0 bleiben unangetastet.
+
+GRUNDLAGEN:
+Kismet verbindet Datenquellen, einen Server, eine Weboberfläche und Logwerkzeuge.
+Eine Datenquelle kann Funkhardware oder eine gespeicherte Aufnahme sein.
+Der Server ordnet Beobachtungen zu Geräten und führt zeitliche Statistiken.
+Die Weboberfläche zeigt diesen Bestand; ihre Anzeige ist nicht das Originalpaket.
+
+Eine .kismet-Datei ist eine Datenbank mit Beobachtungen und je Einstellung Paketen.
+Geräteexport und Paketexport bewahren unterschiedliche Informationen.
+Reine Gerätefelder können fehlende Originalframes nicht rekonstruieren.
+PCAPNG unterstützt mehrere Linktypen beziehungsweise Quellen besser als altes PCAP.
+
+Eine neue WLAN-Aufnahme benötigt separat zugeordnete eigene Funkhardware.
+Das PHY darf nicht ctrl0 oder einen aktiven Steuer-/Uplinkzugang tragen.
+Kismet kann bei Linuxquellen selbst einen Monitorpfad vorbereiten.
+Darum ist schon die Quellenauswahl eine relevante Zustandsentscheidung.
+Für reine Analyse reicht eine abgeschlossene eigene Datenbankkopie.
+Die Loghelfer sollten mit -s keinen automatischen Vacuum am Eingabebeleg ausführen.
+
+PLATZHALTER:
+lab/funk.kismet: eigene bereits abgeschlossene Kismet-Datenbank.
+ausgabe/funk.pcapng und ausgabe/geraete.json: neue lokale Exportdateien.
+
+SCHNELLSTART:
+1. Eigene abgeschlossene Datenbankkopie auswählen.
+2. Statistik und enthaltene Datenquellen ansehen.
+3. Geräteexport und Paketexport als getrennte Ergebnisse erzeugen.
+4. Für neue Aufnahme einen separaten erlaubten Adapter identifizieren.
+5. In der lokalen Weboberfläche genau diese eine Quelle kontrollieren.
+6. Eigene AP-Beobachtung gegen bekannte BSSID/Kanalwerte prüfen.
+7. Aufnahme regulär beenden und Datenbank erst danach exportieren.
+
+BEISPIELE:
+# Statistik ohne automatische Datenbankbereinigung anzeigen.
+  $ kismetdb_statistics -i lab/funk.kismet -s
+
+# Dieselbe Statistik als JSON ausgeben.
+  $ kismetdb_statistics -i lab/funk.kismet -s -j
+
+# Aufgezeichnete Datenquellen auflisten, ohne Paketexport.
+  $ kismetdb_to_pcap -i lab/funk.kismet -s --list-datasources
+
+# Vorhandene Pakete nach PCAPNG exportieren.
+  $ kismetdb_to_pcap -i lab/funk.kismet -s -o ausgabe/funk.pcapng
+
+# Geräteinformationen als lokale JSON-Datei exportieren.
+  $ kismetdb_dump_devices -i lab/funk.kismet -s -o ausgabe/geraete.json
+
+FORTGESCHRITTEN:
+Passive eigene Quelle:
+wlan_lab bezeichnet einen separat freigegebenen eigenen Adapter.
+Keine zusätzliche automatische Quelle im verwendeten Profil darf Steuerfunk erfassen.
+Die lokale Captureberechtigung muss nach Kismet-Konzept vorbereitet sein.
+Nicht pauschal den gesamten Server als root starten, wenn ein Capturehelper genügt.
+
+# Eigene separat vorbereitete WLAN-Quelle auf festem Laborkanal auswählen.
+  $ kismet -c wlan_lab:channel_hop=false,channel=6
+
+GUI-Ablauf:
+Die vom lokalen Server ausgegebene Browseradresse öffnen.
+Lokalen Benutzerzugang entsprechend der vorhandenen Einrichtung verwenden.
+Unter Datenquellen Name, Typ und echten Adapter ablesen.
+Weitere Quellen nicht versehentlich aktivieren.
+Geräteliste nach der bekannten eigenen BSSID filtern.
+Gerätedetail öffnen und SSID, Kanal sowie Beobachtungszeit vergleichen.
+Zeitverlauf erklärt Lücken beim Kanalwechsel; Signalstärke ist kein Entfernungsmesser.
+Die sichtbare Liste ist nicht zwingend auf den einzelnen AP als Aufnahmeumfang begrenzt.
+
+Abschluss:
+Quelle regulär stoppen und Server sauber beenden.
+Die abgeschlossene Originaldatenbank unverändert sichern.
+Für Exporte eine Kopie verwenden.
+
+# Vorhandene Tags aus eigener abgeschlossener Datenbank lesen.
+  $ kismetdb_to_pcap -i lab/funk.kismet -s --list-tags
+
+# Geräteinformationen zeilenweise als JSON-Datensätze exportieren.
+  $ kismetdb_dump_devices -i lab/funk.kismet -s -e \
+    -o ausgabe/geraete-zeilen.jsonl
+
+Altes PCAP:
+--old-pcap kann wegen des einzelnen Linktyps zusätzliche Auswahl erfordern.
+PCAPNG beibehalten, wenn mehrere passende Datenquellen erhalten werden sollen.
+Exportdatei und statistische Zusammenfassung können unterschiedliche Abdeckung besitzen.
+
+Datenmodell:
+Eine Datasource ist eine konkrete Empfangsquelle mit Typ und eigener Kennung.
+Ein Device ist Kismets aus Beobachtungen gebildetes Geräteobjekt.
+Eine PHY-Kategorie ordnet das Protokoll ein; sie ist nicht immer die Linux-PHY-Nummer.
+SSID und BSSID beschreiben unterschiedliche Eigenschaften eines WLANs.
+Ein Gerät kann über Zeit wechselnde Namen oder Adressen zeigen.
+Zusammengeführte Sichtbarkeit ist nicht automatisch ein sicherer physischer
+Identitätsbeweis.
+Der Anzeigename und ein OUI-Herstellerhinweis bleiben einzuordnende Metadaten.
+
+Weboberfläche gezielt benutzen:
+Zunächst die Datenquellenansicht und nur danach die Geräteliste ansehen.
+Richtigen Adapter, Kanal, Hoppingzustand und laufende Paketbeobachtung nachweisen.
+Eine sichtbare gespeicherte Gerätezeile kann von einem früheren Zeitpunkt stammen.
+Bei einem eigenen AP die Detailansicht mit First seen und Last seen vergleichen.
+Hersteller, Verschlüsselungsankündigung und SSID gemeinsam mit eigener Konfiguration
+lesen.
+Geräteliste filtern und einzelne Details öffnen, statt die Aufnahmequelle dabei zu
+ändern.
+Tabellenfilter begrenzen nur die Ansicht und nicht automatisch den gespeicherten
+Funkbestand.
+Ein RSSI-Verlauf ist unter Bewegung, Antennenlage und Kanalwechsel nicht direkt
+vergleichbar.
+
+Logs fachlich erhalten:
+Die .kismet-Datei ist eine SQLite-basierte Sammlung mehrerer Informationsarten.
+Geräteinformationen können vorhanden sein, obwohl Paketdaten gar nicht gespeichert
+wurden.
+Eine reine Statistik oder ein Geräteexport kann fehlende Originalframes nicht
+rekonstruieren.
+Für Offlineexport regulär abgeschlossene Kopie und die tatsächlich enthaltenen Quellen
+wählen.
+-s verhindert bei den hier gezeigten Loghelfern den sonst möglichen
+Cleanup-/Vacuum-Schritt.
+Das Flag macht eine laufende Datenbank nicht automatisch zu einem konsistenten Beleg.
+Eine aktive SQLite-Datei samt unberücksichtigten Begleitdateien blind zu kopieren kann
+unvollständige Daten erzeugen; hier erst ordentlich schließen und dann sichern.
+
+PCAPNG und Geräte-JSON:
+PCAPNG kann mehrere Interfacebeschreibungen und Linktypen erhalten.
+Geräte-JSON ist eine abgeleitete Sicht, kein Paketformat.
+Zeilenweiser Export mit -e ist für Streamingparser geeignet.
+Die Datei ist dann nicht zwingend ein einzelnes JSON-Array.
+Zahl der Geräte, Zahl der Pakete und Zahl der Datenquellen messen verschiedene Dinge.
+Diese Zahlen niemals als austauschbare Vollständigkeitsnachweise verwenden.
+
+OPTIONEN:
+-i DATEI            Vorhandene Kismet-Datenbank auswählen.
+-s                  Automatisches SQL-Vacuum der Eingabedatei vermeiden.
+-o DATEI            Neue Exportdatei bestimmen.
+-j                  statistics: Statistik als JSON ausgeben.
+--list-datasources  to_pcap: vorhandene Quellen lediglich auflisten.
+--list-tags         to_pcap: vorhandene Pakettags lediglich auflisten.
+--datasource UUID   to_pcap: Export auf gespeicherte Quelle begrenzen.
+
+AUSGABEN LESEN:
+Illustrative eigene Daten:
+  Datenquelle: eigener WLAN-Adapter
+  Gerät: 02:00:00:00:00:10
+  SSID: LabNet
+Gerätezeile bedeutet Beobachtung im Quellen-/Zeitkontext.
+Sie bestätigt keine Identität oder durchgängige Erreichbarkeit.
+Mehrere aufgezeichnete Quellen können dieselben Geräte mehrfach sehen.
+Statistik zählt Datenbestand, nicht ausschließlich eigene Endgeräte.
+Paketexport enthält nur tatsächlich gespeicherte Frames.
+Die Beispielwerte sind synthetisch, keine ausgeführte Funkaufnahme.
+
+FEHLERDIAGNOSE:
+Capturehelper permission denied:
+Vorhandenes Berechtigungsmodell und Gruppenzuordnung prüfen.
+Nicht als erste Maßnahme alle Dienste als root starten.
+
+Keine eigene BSSID:
+Quellentyp, echten Adapter, Kanal und Empfangszeit kontrollieren.
+Eine falsche Quelle liefert möglicherweise andere oder keine Funkdaten.
+
+Datenbank locked:
+Aktive Aufnahme nicht parallel als abgeschlossenes Beweisstück behandeln.
+Regulär stoppen und mit einer abgeschlossenen Kopie arbeiten.
+
+Export leer:
+Prüfen, ob Pakete tatsächlich gespeichert wurden.
+Ein Gerätebestand allein enthält nicht alle originalen Frames.
+
+Legacy-PCAP-Linktypfehler:
+PCAPNG verwenden oder Quell-/Linktyp gezielt auswählen.
+Nicht unterschiedliche Frames still verwerfen.
+
+Eingabedatei verändert:
+Bei dafür geeigneten Helfern -s und separate Arbeitskopie verwenden.
+Originalhash vor und nach der Auswertung getrennt dokumentieren.
+
+ARBEITSABLAUF:
+1. Eigene Aufnahmefrage und erlaubte Quelle festlegen.
+2. Bestehende Datenbank zuerst offline verstehen.
+3. Neue Quelle nur auf separatem eigenem PHY einrichten.
+4. GUI-Details des bekannten AP und Zeitkontext beobachten.
+5. Regulär stoppen und Original sichern.
+6. Statistik, Geräte und Pakete getrennt exportieren.
+7. Exportabdeckung mit Datenbankbestand vergleichen.
+8. Geänderten Adapterzustand zurücknehmen.
+9. Private Geräte-/Standortdaten vor Weitergabe prüfen.
+
+GRENZEN:
+Optionen gelten jeweils für den genannten Helfer, nicht pauschal für kismet.
+Ohne -s können bestimmte Helfer die Eingabedatenbank bereinigen.
+Fehlende Pakete lassen sich aus reinen Geräteinformationen nicht rekonstruieren.
+Exporte können MAC-Adressen, Standort- und Nutzungsdaten enthalten.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ kismetdb_to_pcap -h
+
+QUELLEN:
+https://www.kali.org/tools/kismet/
+https://www.kismetwireless.net/docs/readme/datasources/wifi-linux/
+Geprüft: 2026-10-23

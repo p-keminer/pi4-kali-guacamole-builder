@@ -1,0 +1,206 @@
+TOOL: lsblk – Blockgeräte und Dateisystem-Zuordnungen lesen
+KATEGORIE: Linux und Text
+
+ZWECK:
+Sichtbare Blockgeräte und ihre Beziehungen lesen: Datenträger,
+Partitionen, Dateisysteme und Einhängepunkte.
+lsblk beschreibt Geräte, führt aber keine Mount-/Formatieraktion aus.
+
+VORAUSSETZUNGEN:
+util-linux lsblk sowie /sys-/udev-Informationen.
+Container und WSL können nur virtuelle oder eingeschränkte Geräte zeigen.
+Ein eingesteckter Kartenleser ist nicht allein anhand seines Buchstabens
+oder einer früheren Gerätenummer sicher identifiziert.
+Die Beispiele sind ausschließlich lesend.
+# Lokale Version anzeigen
+  $ lsblk --version
+# Unterstützte Spalten aus der lokalen Hilfe lesen
+  $ lsblk --help
+
+GRUNDLAGEN:
+Ein Blockgerät liefert adressierbare Datenblöcke.
+disk: ganzer Datenträger.
+part: Partition innerhalb eines Datenträgers.
+crypt/lvm/raid: zusätzliche logische Schichten.
+loop: Datei, die als Blockgerät bereitgestellt wird.
+
+NAME ist ein Kernelname wie sda oder mmcblk0.
+PATH ergänzt den Pfad /dev/...
+PKNAME bezeichnet das übergeordnete Kernelgerät, soweit vorhanden.
+SIZE ist eine Kapazitätsangabe, nicht belegter Dateisystemplatz.
+
+FSTYPE beschreibt erkannte Dateisystemsignaturen.
+UUID gehört normalerweise zum Dateisystem, PARTUUID zur Partition.
+MODEL, SERIAL und WWN können bei der Identifikation helfen,
+aber USB-Bridges reichen sie nicht immer vollständig oder eindeutig durch.
+
+MOUNTPOINT zeigt einen ausgewählten Einhängepunkt.
+MOUNTPOINTS kann mehrere Einhängepunkte derselben Ressource zeigen.
+Ein fehlender Einhängepunkt bedeutet nicht automatisch leeren Inhalt.
+Keine lsblk-Auswahl erteilt Schreibfreigabe auf ein Gerät.
+
+PLATZHALTER:
+GERAET: konkret anhand mehrerer Eigenschaften identifizierter /dev-Pfad.
+SPALTEN: mit -o ausdrücklich gewählte Eigenschaften.
+SERIAL/WWN: Hardwarekennungen, möglicherweise leer oder durch Bridge verändert.
+UUID: Dateisystemkennung, kein Beweis für physische Hardwareidentität.
+Rootgerät: Gerät hinter /, eventuell über mehrere logische Schichten.
+
+SCHNELLSTART:
+# Gerätetopologie mit expliziten Spalten lesen
+  $ lsblk -o NAME,PATH,TYPE,SIZE,FSTYPE,MOUNTPOINTS
+# Dateisysteminformationen lesen
+  $ lsblk -f
+# Kapazitäten als exakte Bytes darstellen
+  $ lsblk -b -o NAME,TYPE,SIZE
+# Hardwaremerkmale sichtbarer ganzer Geräte lesen
+  $ lsblk -d -o NAME,PATH,SIZE,MODEL,SERIAL,WWN,TRAN
+# Root-/Bootbezug im sichtbaren Baum ansehen
+  $ lsblk -o NAME,TYPE,SIZE,FSTYPE,MOUNTPOINTS,RO
+
+BEISPIELE:
+1. Ganze Geräte ohne Unterpartitionen inventarisieren.
+# Eltern-/Kindbeziehungen für eine grobe Hardwareliste unterdrücken
+  $ lsblk -d -o NAME,TYPE,SIZE,RM,HOTPLUG,TRAN
+
+2. Einen konkret bekannten Kernelpfad untersuchen.
+Der folgende Platzhalter muss durch ein wirklich gelesenes Gerät ersetzt werden.
+# Das beispielhafte virtuelle Gerät nur lesen, falls es vorhanden ist
+  $ lsblk -o NAME,PATH,PKNAME,TYPE,SIZE,RO /dev/loop0
+
+3. Strukturierte Ausgabe für einen Bericht erzeugen.
+-o NAME erzwingt den Namensbezug, auf den die JSON-Kinderstruktur aufbaut.
+# Sichtbares Inventar als JSON speichern
+  $ lsblk --json -b -o NAME,PATH,TYPE,SIZE,FSTYPE,UUID,MOUNTPOINTS > ~/lsblk-inventar.json
+
+4. Lineare Darstellung statt Baum.
+# Alle Zeilen ohne Baumzeichen ausgeben
+  $ lsblk --list -o NAME,PATH,TYPE,SIZE
+
+5. Geräteabhängigkeiten in umgekehrter Richtung lesen.
+# Von Schichten in Richtung übergeordneter Geräte schauen
+  $ lsblk --inverse -o NAME,TYPE,SIZE,MOUNTPOINTS
+
+6. Dateisystemkapazität von Gerätegröße unterscheiden.
+# Geräte- und Dateisysteminformationen zusammen lesen
+  $ lsblk -o NAME,SIZE,FSSIZE,FSAVAIL,FSUSE%,MOUNTPOINTS
+Die FS-Spalten können leer sein und hängen von Dateisystem, Mount und
+lokaler util-linux-Version ab.
+
+FORTGESCHRITTEN:
+Ein Dateisystem kann auf mehreren Geräten liegen, etwa RAID oder Multipath.
+Dann ist der Baum nicht immer eine einfache Eins-zu-eins-Liste.
+Gleiche Ressourcen können mehrfach erscheinen.
+Deduplication etwa nach WWN setzt vorhandene sinnvolle WWNs voraus.
+
+Nach Hotplug kann udev Informationen zeitversetzt vervollständigen.
+Ein unmittelbar gelesenes leeres SERIAL ist kein endgültiger Hardwarebefund.
+Bei Bedarf zuerst auf Abschluss der udev-Ereignisse warten.
+# Bereits ausgelöste udev-Ereignisse abarbeiten lassen
+  $ udevadm settle
+# Danach das Hardwareinventar erneut lesen
+  $ lsblk -d -b -o NAME,PATH,SIZE,MODEL,SERIAL,WWN,TRAN
+
+Nicht von RM=0 auf "keine SD-Karte" schließen.
+Viele Kartenleser melden ihren Datenträger als nicht removable.
+RO=1 bedeutet aktuellen vom Kernel gemeldeten Schreibschutz,
+RO=0 ist keine Erlaubnis zu schreiben.
+TRAN=usb kann die Verbindung der Bridge statt die interne Medienart beschreiben.
+
+Für eine belastbare Zielbestimmung mehrere Merkmale kombinieren:
+Kapazität in Bytes, Modell, Seriennummer/WWN, Busweg, Partitionierung
+und bekannte Mounts. Nach Umstecken alle Merkmale neu lesen.
+Ein stabiler /dev/disk/by-id-Link kann geeigneter sein als sdb,
+muss aber ebenso zum tatsächlichen Gerät verifiziert werden.
+
+lsblk und findmnt beantworten verschiedene Fragen.
+# Aktuellen Mount hinter dem Rootpfad lesen
+  $ findmnt /
+# Dateisystemplatz des Homeverzeichnisses lesen
+  $ df -h ~
+Die beiden lesenden Hilfsbefehle verändern kein Gerät.
+
+OPTIONEN:
+-o LISTE             Ausgabe ausdrücklich definieren.
+-b / --bytes         SIZE als Bytezahl.
+-d / --nodeps        Untergeräte/Abhängigkeiten ausblenden.
+-f                   Dateisystemübersicht.
+-l / --list          Lineare statt Baumdarstellung.
+-J / --json          Strukturierte Ausgabe.
+-p / --paths         Vollständige Gerätepfade.
+-i / --ascii         ASCII-Baumzeichen.
+-s / --inverse       Abhängigkeiten umkehren.
+-n / --noheadings    Überschrift ausblenden.
+-a / --all           Auch sonst ausgeblendete/leere Geräte einbeziehen.
+
+Standardspalten können sich zwischen Versionen ändern; Skripte brauchen -o.
+--json allein macht Zahlen nicht automatisch zu garantiert numerischen Typen;
+konkrete Ausgabe und Einheiten prüfen.
+Eine Liste von Mountpoints kann mehrzeilig sein und eignet sich nicht
+für blindes Splitten an Leerzeichen.
+
+AUSGABEN LESEN:
+Ein beispielhafter Baum:
+NAME       TYPE SIZE FSTYPE MOUNTPOINTS
+mmcblk0    disk 119G
+mmcblk0p1  part 512M vfat   /boot
+mmcblk0p2  part 118G ext4   /
+
+Das zeigt ein Systemmedium: niemals als freies Flashziel interpretieren.
+Ein ungemountetes Gerät kann dennoch wertvolle Partitionen enthalten.
+Eine kleine Partition ist kein Beweis, dass das ganze Medium klein ist.
+SIZE bezieht sich jeweils auf die Zeile: disk gegenüber part unterscheiden.
+
+Leere FSTYPE kann fehlende Rechte, unbekanntes Format oder fehlende Signatur
+bedeuten, nicht zwingend "unformatiert".
+UUID-Duplikate können nach Klonen auftreten.
+Kapazitätsdarstellung 119G versus Hersteller-128GB kann aus binären/dezimalen
+Einheiten entstehen; für Identitätsprüfung -b verwenden.
+
+FEHLERDIAGNOSE:
+Gerät fehlt:
+Physische Verbindung, Kernel-/Containerblick und Hotplugstatus prüfen.
+lsblk kann kein vom Host nicht durchgereichtes Gerät sichtbar machen.
+
+Ungültige Spalte:
+Lokale --help lesen; MOUNTPOINTS oder neuere Felder können fehlen.
+Ausgabe nicht durch unbekannte Spalten komplett verlieren.
+
+Zwei Geräte erscheinen gleich:
+Bridge kann Kennungen verschlucken. Buspfad und zusätzliche Eigenschaften
+lesend prüfen; nicht raten und dann schreiben.
+
+Dateisystemplatz stimmt nicht mit SIZE überein:
+Partitionierung, Dateisystemgröße und freie Blöcke sind verschiedene Ebenen.
+
+MOUNTPOINT ist leer, MOUNTPOINTS aber nicht:
+Mehrfachmounts und Namespace beachten.
+Rootbezug vor einer späteren gefährlichen Aktion separat mit findmnt abgleichen.
+
+ARBEITSABLAUF:
+1. Vollständigen aktuellen Gerätebaum lesen.
+2. Root-/Bootgeräte und deren Eltern ausschließen.
+3. Kandidaten mit Bytekapazität und Hardwaremerkmalen notieren.
+4. Nach Hotplug udev abwarten und erneut lesen.
+5. Partitionen, UUIDs und Mounts prüfen.
+6. Befund mit Zeitpunkt dokumentieren.
+7. Jede spätere Schreibaktion benötigt eine neue konkrete Identitätsprüfung.
+
+# Rein lesenden Gerätebefund speichern
+  $ lsblk -b -o NAME,PATH,TYPE,SIZE,MODEL,SERIAL,FSTYPE,UUID,MOUNTPOINTS,RO > ~/lsblk-befund.txt
+
+GRENZEN:
+lsblk ist keine Gesundheitsprüfung und kein schreibender Datenträgerhelfer.
+Ein virtueller/Containerblick bildet nicht zwangsläufig den Host vollständig ab.
+Kein dokumentierter Befehl mountet, formatiert oder löscht Daten.
+Die Beispiele wurden nicht ausgeführt.
+
+HILFE:
+# Verfügbare Spalten und Optionen lesen
+  $ lsblk --help
+# Topologie- und Ausgabehinweise nachlesen
+  $ man lsblk
+
+QUELLEN:
+https://kernel.googlesource.com/pub/scm/utils/util-linux/util-linux/+/refs/tags/v2.41.1/misc-utils/lsblk.8.adoc
+Geprüft: 2026-10-23

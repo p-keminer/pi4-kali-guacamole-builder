@@ -1,0 +1,195 @@
+TOOL: jq – JSON lesen, auswählen und zusammenfassen
+KATEGORIE: Linux und Text
+
+ZWECK:
+JSON als Datenstruktur lesen, filtern und neu zusammensetzen.
+jq ersetzt Suchmuster auf formatiertem JSON durch überprüfbare Pfade,
+Typen, Bedingungen und Transformationen.
+
+VORAUSSETZUNGEN:
+jq und eine Shell. Eigene gültige JSON-Datei verwenden.
+# Labor anlegen
+  $ mkdir -p ~/lab/jq
+# Labor öffnen
+  $ cd ~/lab/jq
+# Kleinen Dienstkatalog als eigene Übung schreiben
+  $ printf '%s\n' '{"standort":"Labor","dienste":[{"name":"web","port":443,"aktiv":true},{"name":"test","port":8080,"aktiv":false}]}' > dienste.json
+Dateien können mehrere aufeinanderfolgende JSON-Werte enthalten.
+Das ist nicht dasselbe wie genau ein JSON-Array.
+
+GRUNDLAGEN:
+Ein JSON-Objekt hat Schlüssel und Werte: {"name":"web"}.
+Ein Array ist eine geordnete Liste: [443,8080].
+Weitere Typen sind String, Zahl, Boolean und null.
+Schlüssel und Strings verwenden doppelte Anführungszeichen.
+
+Ein jq-Filter verarbeitet einen Eingabewert und kann null, einen oder viele
+Ausgabewerte erzeugen. Der Punkt . ist der aktuelle Wert.
+.name liest ein Objektfeld, .dienste[] erzeugt jeden Arrayeintrag einzeln.
+Eine Pipe | verbindet Filter, nicht Shellprozesse innerhalb der jq-Sprache.
+Eckige Klammern [...] sammeln mehrere Ergebnisse wieder zu einem Array.
+
+Shellquoting und JSONquoting sind getrennt.
+Den jq-Filter in der POSIX-Shell in einfache Anführungszeichen einschließen.
+Externe Werte mit --arg oder --argjson übergeben statt Filtertext zu bauen.
+--arg ergibt einen String; --argjson parst einen echten JSON-Wert.
+
+PLATZHALTER:
+DATEI: dienste.json oder eine eigene JSON-Datei.
+FILTER: jq-Ausdruck in einfachen Shellanführungszeichen.
+NAME: Stringwert, über --arg übergeben.
+PORT: Zahl, über --argjson übergeben.
+Fehlendes Feld: jq liefert gewöhnlich null, nicht automatisch einen Fehler.
+
+SCHNELLSTART:
+# JSON parsen und lesbar formatieren
+  $ jq . dienste.json
+# Standort als einfachen Text ausgeben
+  $ jq -r '.standort' dienste.json
+# Je Dienst nur Name und Port behalten
+  $ jq '.dienste[] | {name,port}' dienste.json
+# Nur aktive Dienste zu einem Array sammeln
+  $ jq '[.dienste[] | select(.aktiv == true)]' dienste.json
+
+BEISPIELE:
+1. Werte wählen und als TSV für weitere Textwerkzeuge ausgeben.
+# Pro Dienst Name und Port getrennt durch TAB ausgeben
+  $ jq -r '.dienste[] | [.name,.port] | @tsv' dienste.json
+
+2. Einen Suchwert ohne Filterinjektion übergeben.
+# Stringargument getrennt vom Filter halten
+  $ jq --arg name 'web' '.dienste[] | select(.name == $name)' dienste.json
+
+3. Numerisch vergleichen.
+Ein String "443" und die Zahl 443 sind verschiedene Werte.
+# Zahl aus externem Argument typgerecht vergleichen
+  $ jq --argjson port 443 '.dienste[] | select(.port == $port)' dienste.json
+
+4. Eine geänderte Kopie erstellen.
+|= aktualisiert einen ausgewählten Teil unter Erhalt des übrigen Objekts.
+# Ports in der Kopie um 1000 erhöhen
+  $ jq '.dienste |= map(.port += 1000)' dienste.json > dienste-lab.json
+# Original und neue Werte nebeneinander lesen
+  $ jq '.dienste[].port' dienste.json dienste-lab.json
+
+5. Eine Vorbedingung durch Exitstatus prüfen.
+# Genau ein Objekt mit einem nichtleeren Dienste-Array verlangen
+  $ jq -e 'type == "object" and (.dienste | type == "array" and length > 0)' dienste.json
+
+6. Sicher einen Fallback formulieren.
+// verwendet den rechten Wert für null oder false, nicht nur fehlende Felder.
+# Fehlenden optionalen Text mit einem Standard versehen
+  $ jq -r '.beschreibung // "keine Beschreibung"' dienste.json
+
+FORTGESCHRITTEN:
+map(FILTER) ist auf Arrays bequem; select verwirft nicht passende Werte.
+sort_by(.port) ordnet ein Array, group_by(.aktiv) gruppiert danach.
+group_by sortiert die Gruppen nach dem verwendeten Schlüssel.
+
+# Dienste nach Aktivstatus gruppiert mit Anzahl zusammenfassen
+  $ jq '.dienste | group_by(.aktiv) | map({aktiv:.[0].aktiv,anzahl:length})' dienste.json
+
+reduce verarbeitet einen Strom zu einem Akkumulator.
+# Ports zu einer Summe reduzieren
+  $ jq 'reduce .dienste[].port as $p (0; . + $p)' dienste.json
+
+-n startet ohne Eingabe; --arg macht daraus einen kleinen JSON-Generator.
+# Einen Bericht ohne manuelles JSONquoting erzeugen
+  $ jq -n --arg quelle 'Labor' --argjson anzahl 2 '{quelle:$quelle,anzahl:$anzahl}' > bericht.json
+
+-s sammelt alle JSON-Eingabewerte zu einem Array. Bei großen Dateien
+kann das viel RAM benötigen. --stream liefert Pfad-/Wert-Ereignisse und
+erfordert einen anderen Filter; es ist kein transparenter Schnellschalter.
+-c schreibt kompakt einen JSON-Wert pro Ausgabezeile.
+# Einzelne Dienstobjekte als JSON Lines ausgeben
+  $ jq -c '.dienste[]' dienste.json > dienste.jsonl
+
+try ... catch kann erwartete Fehler behandeln. Ein pauschales ? unterdrückt
+hingegen auch Hinweise auf falsche Strukturen; nur gezielt einsetzen.
+# Einen unbekannten Porttyp explizit konvertieren oder kenntlich machen
+  $ jq '.dienste[] | {name,port:(try (.port|tonumber) catch null)}' dienste.json
+
+OPTIONEN:
+-r / --raw-output   Strings ohne JSON-Anführungszeichen ausgeben.
+-c                  Kompakte JSON-Ausgabe.
+-e                  Ergebnisabhängiger Status, false/null gelten als falsch.
+-s / --slurp        Alle Eingabewerte vor dem Filter in einem Array sammeln.
+-n / --null-input   Filter ohne Eingabedatei ausführen.
+--arg K W           Variable $K als String W bereitstellen.
+--argjson K JSON    Variable $K als geparsten JSON-Wert bereitstellen.
+--slurpfile K DATEI JSON-Werte einer Datei als Arrayvariable bereitstellen.
+-S                  Objektschlüssel in der Ausgabe sortieren.
+--stream            Große Eingaben als Pfad-/Wert-Ereignisse verarbeiten.
+
+-r ist kein TSV-Escaping; für Zellen @tsv verwenden.
+Bei -e bestimmt der letzte Ausgabewert den Wahrheitsstatus.
+Für "alle Einträge erfüllen" all(...) verwenden, nicht viele Booleans ausgeben.
+-r kann bei null den Text null liefern; fehlende Werte bewusst behandeln.
+
+AUSGABEN LESEN:
+Ein projizierter Dienst sieht beispielsweise so aus:
+{
+  "name": "web",
+  "port": 443
+}
+
+Zwei nacheinander gedruckte Objekte sind kein gemeinsames Array.
+[.dienste[] | ...] erzeugt stattdessen genau ein Array.
+Ein leerer select-Strom ist nicht identisch mit null oder [].
+
+Mit -e gilt 0 für einen letzten Wert ungleich false/null,
+1 für false/null und 4, wenn kein gültiges Ergebnis erzeugt wurde.
+Syntax-, Nutzungs- und Eingabefehler haben weitere Fehlerstatus.
+Status und stderr gemeinsam bewerten.
+
+FEHLERDIAGNOSE:
+"parse error":
+Die Eingabe ist kein gültiges JSON, etwa ein HTML-Fehler oder ein Kommafehler.
+# Eingabe unabhängig vom gewünschten Filter parsen
+  $ jq . dienste.json
+
+"Cannot iterate over null":
+Der angenommene Arraypfad fehlt oder ist null. Struktur zuerst prüfen.
+# Tatsächliche Typen und Hauptschlüssel lesen
+  $ jq 'type, keys' dienste.json
+
+Eine Zahl wird nicht gefunden:
+String und Zahl unterscheiden. --argjson statt --arg für Zahl/Boolean nutzen.
+
+"syntax error" trotz gültigem JSON:
+Shell hat doppelte Quotes oder $Variablen im Filter verändert.
+Filter einfach quotieren; Werte getrennt als Argumente übergeben.
+
+Original wurde leer:
+jq DATEI > DATEI öffnet das Ziel vor dem Lesen. Immer neue Datei verwenden.
+-e meldet Erfolg trotz eines falschen Eintrags:
+Mit all die ganze Menge prüfen, statt nur auf den letzten Boolean zu sehen.
+
+ARBEITSABLAUF:
+1. Eingabe separat parsen und Struktur/Typen ansehen.
+2. Gewünschte Projektion an einem Eintrag entwickeln.
+3. Werte sicher mit --arg/--argjson übergeben.
+4. Bei vielen Ergebnissen bewusst Array oder JSON Lines wählen.
+5. In neue Datei schreiben und erneut parsen.
+6. Vor Übernahme Fachbedingungen mit -e und all/any prüfen.
+
+# Neue strukturierte Berichtskopie schreiben
+  $ jq '{standort,dienste:[.dienste[]|select(.aktiv)]}' dienste.json > aktiv.json
+# Alle verbleibenden Ports auf gültigen Zahlenbereich prüfen
+  $ jq -e 'all(.dienste[]; (.port|type)=="number" and .port>=1 and .port<=65535)' aktiv.json
+
+GRENZEN:
+jq ist kein JSON-Schema-Validator mit vollständigem Schemaformat.
+Sehr große Zahlen und Fließkommaoperationen brauchen eine bewusste
+Präzisionsbewertung; Originaldarstellung nicht gedankenlos umschreiben.
+Die Beispiele wurden nicht auf dem Zielsystem ausgeführt.
+
+HILFE:
+# Lokale Version und Startoptionen anzeigen
+  $ jq --version
+# Kurzreferenz lesen
+  $ jq --help
+
+QUELLEN:
+https://jqlang.org/manual/
+Geprüft: 2026-10-23

@@ -1,15 +1,20 @@
 Pi4 Guacamole UI extension, 2026-10-18
 
-The mobile controls, language selector, clipboard deferral and corresponding
-layout are adapted from p-keminer/network-sensor, deployment/guacamole/resources,
-Git commit 53b4dfe134d68b3021e0bc862875ba457960fdc6. That subtree was clean when
-copied. The original MIT license is included as LICENSE-network-sensor.txt.
+The mobile controls, language selector, clipboard behavior and corresponding
+layout are project code, Copyright (c) 2026 p-keminer, under the MIT license
+included as LICENSE.txt. Third-party assets retain the licenses listed below.
 
 Copied unchanged: fonts/IBMPlexSans-Medium.woff2,
 fonts/IBMPlexSans-SemiBold.woff2, icons/chevron-left.svg,
 icons/chevron-down.svg, icons/settings.svg, icons/x.svg.
 Copied unchanged from this project's builder/assets/icons: icons/eye.svg and
 icons/eye-off.svg, under the same Lucide licenses in icons/LICENSE.
+The inline clipboard SVG in shortcuts.js uses the unchanged Lucide clipboard
+geometry from https://github.com/lucide-icons/lucide/blob/main/icons/clipboard.svg
+(retrieved 2026-10-18), under the same licenses in icons/LICENSE.
+The unchanged icons/arrow-left.svg is from
+https://github.com/lucide-icons/lucide/blob/main/icons/arrow-left.svg
+(retrieved 2026-10-19), under the same licenses in icons/LICENSE.
 
 IBM Plex fonts: Copyright 2017 IBM Corp., SIL Open Font License 1.1.
 Full license: fonts/LICENSE.txt.

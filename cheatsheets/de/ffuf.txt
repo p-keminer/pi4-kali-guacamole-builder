@@ -1,0 +1,153 @@
+TOOL: ffuf – Bekannte Laborpfade mit kleiner Wortliste vergleichen
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+Eine markierte URL-Stelle aus einer kleinen eigenen Wortliste ersetzen.
+Die Beispiele prüfen Pfade, keine Anmeldung oder Zugangsdaten.
+
+VORAUSSETZUNGEN:
+Installiertes ffuf und eigener Laborserver; ausgabe/ besteht.
+lab/pfade.txt enthält wenige harmlose Pfade wie kontakt oder hilfe.
+
+GRUNDLAGEN:
+ffuf ersetzt einen Platzhalter durch Einträge einer Wortliste.
+Ein Eintrag erzeugt typischerweise einen Request; mehrere Listen können kombinieren.
+FUZZ ist der Standardmarker in URL, Header oder Body.
+Hier wird er für Pfadnamen und harmlose eigene Suchwerte verwendet.
+
+Matcher entscheidet, welche Antworten grundsätzlich als Ergebnis gelten.
+Filter entfernt anschließend Antworten nach Status, Größe, Wörtern oder Zeilen.
+Das ist eine Auswertungsentscheidung: Der Request wurde bereits gesendet.
+Eine Ergebniszeile enthält unter anderem Statuscode und Antwortgröße.
+Die Größe ist ein Vergleichsmerkmal, keine Bestätigung eines sinnvollen Seiteninhalts.
+
+Eine kleine Übungsliste kann nur hilfe, kontakt und fehlt enthalten.
+Die App sollte zwei bekannte Pfade und eine stabile 404-Seite liefern.
+Soft-404 liefert auch bei fehlt Status 200; dann benötigt man andere Merkmale.
+Threadzahl begrenzt Parallelität; -rate begrenzt den gesamten Versand pro Sekunde.
+Beides zusammen ist besser nachvollziehbar als bloß viele Worker zu pausieren.
+
+PLATZHALTER:
+FUZZ: Stelle, an der ffuf einen Wortlisteneintrag einsetzt.
+127.0.0.1:8080: lokale Anwendung; lab/pfade.txt: eigene kurze Liste.
+
+SCHNELLSTART:
+1. Einen existierenden und einen nicht existierenden Laborpfad ansehen.
+2. Wenige bekannte Namen in lab/pfade.txt eintragen.
+3. Liste mit einem Worker und niedriger Rate ausführen.
+4. Zuerst alle Statuscodes anzeigen, um die Fehlerantwort kennenzulernen.
+5. Erst danach einen begründeten Filter setzen.
+6. Ergebnisliste mit dem erwarteten Laborbestand abgleichen.
+
+BEISPIELE:
+# Pfade einzeln mit maximal zwei Anfragen pro Sekunde prüfen.
+  $ ffuf -w lab/pfade.txt -u http://127.0.0.1:8080/FUZZ -t 1 -rate 2
+
+# Ausschließlich erfolgreiche HTTP-Antworten anzeigen.
+  $ ffuf -w lab/pfade.txt -u http://127.0.0.1:8080/FUZZ -t 1 -mc 200
+
+# Antworten mit Status 404 aus der Ergebnisanzeige entfernen.
+  $ ffuf -w lab/pfade.txt -u http://127.0.0.1:8080/FUZZ -t 1 -fc 404
+
+# Ergebnis eines begrenzten Laborlaufs als JSON schreiben.
+  $ ffuf -w lab/pfade.txt -u http://127.0.0.1:8080/FUZZ -o ausgabe/ffuf.json
+
+# Lokale Fassung feststellen.
+  $ ffuf -V
+
+FORTGESCHRITTEN:
+Eigene Übungsdaten:
+Die folgenden Dateiaufrufe setzen vorhandene Verzeichnisse lab/ und ausgabe/ voraus.
+Sie enthalten absichtlich keine Zugangsdaten oder fremden Wortlisten.
+
+# Drei harmlose Laborpfade in eine kleine Liste schreiben.
+  $ printf '%s\n' hilfe kontakt fehlt > lab/pfade.txt
+
+# Erst alle Antwortklassen sichtbar machen, statt nur positive Codes anzusehen.
+  $ ffuf -w lab/pfade.txt -u http://127.0.0.1:8080/FUZZ -mc all -t 1 -rate 2
+
+Soft-404 untersuchen:
+Zuerst Inhalt und Länge eines sicher unbekannten Pfades bestimmen.
+-fs unterdrückt eine bekannte Fehlerlänge; dynamische Seiten können dabei variieren.
+-ac versucht eine automatische Kalibrierung und sendet dafür zusätzliche Requests.
+Deshalb Kalibrierung als eigenen Prüfanteil dokumentieren.
+Eine großzügige Filterregel kann echte Seiten mit gleicher Länge verbergen.
+
+Benannte Listen:
+Ein eigener Marker vermeidet Verwechslungen, wenn die Zeichenfolge FUZZ im Inhalt steht.
+Die Form DATEI:MARKER bindet den Marker ausdrücklich.
+
+# Einen sprechenden Marker für die eigene Pfadliste verwenden.
+  $ ffuf -w lab/pfade.txt:PFAD -u http://127.0.0.1:8080/PFAD -t 1 -rate 2
+
+Harmlose Parameterübung:
+Eine eigene Suchfunktion kann q-Werte wie rot und blau aus einer kleinen Liste lesen.
+Nur den vorgesehenen Suchparameter variieren, keine Session- oder Loginwerte.
+POST benötigt zusätzlich korrekten Content-Type und Body; Baseline zuerst verstehen.
+-maxtime begrenzt den gesamten Lauf; -maxtime-job gilt für einen einzelnen Job.
+Rekursion und mehrere Wortlisten vergrößern den Umfang deutlich.
+
+OPTIONEN:
+-w DATEI     Wortliste verwenden.
+-u URL       Ziel mit FUZZ-Markierung setzen.
+-t 1         Eine parallele Anfrage verwenden.
+-rate 2      Höchstens zwei Anfragen pro Sekunde senden.
+-mc CODE     Bestimmte Statuscodes als Treffer auswählen.
+-fc CODE     Statuscodes ausblenden.
+-maxtime N   Gesamtlaufzeit in Sekunden begrenzen.
+-o DATEI     Ergebnisdatei schreiben; Standardformat ist JSON.
+
+AUSGABEN LESEN:
+Illustratives eigenes Ergebnis:
+  hilfe   [Status: 200, Size: 128, Words: 12, Lines: 6]
+  fehlt   [Status: 404, Size: 42, Words: 4, Lines: 2]
+Status beschreibt die HTTP-Antwort, Size deren Nutzlastgröße.
+Gleiche Größe bei allen Einträgen spricht für Catch-all oder eine Anmeldeseite.
+Ein ausgefilterter Eintrag wurde trotzdem angefragt.
+JSON-Berichte trennen Treffer von Konsolenfortschritt.
+Durch einen Filter verschwundene Treffer sind nicht automatisch behoben.
+
+FEHLERDIAGNOSE:
+Keyword not found:
+Der Marker der Liste muss an der gewünschten Stelle im Request stehen.
+Bei benannten Listen DATEI:MARKER und URL-Marker exakt vergleichen.
+
+Alle Antworten sind 200:
+Unbekannte Baseline mit derselben Sitzung anfragen und Body vergleichen.
+Nicht pauschal 200 als positiven Existenznachweis zählen.
+
+Keine Ergebnisse trotz erreichbarer Seite:
+Matcher und Filter einzeln entfernen; zunächst -mc all verwenden.
+Häufig blendet eine zu breite Größen- oder Wortzahlregel echte Seiten aus.
+
+Viele 429- oder 503-Antworten:
+Last reduzieren, Rücksetz-/Wartebedingungen des eigenen Labors beachten.
+Diese Antworten nicht als neue gefundene Ressourcen ausgeben.
+
+JSON-Datei nicht verwertbar:
+Strukturiertes -o/-of von einer bloßen Terminalumleitung unterscheiden.
+Bestehende Datei und neuen vollständigen Lauf getrennt halten.
+
+ARBEITSABLAUF:
+1. Erwarteten kleinen Ressourcenbestand aufschreiben.
+2. Baseline für gültigen und ungültigen Pfad bestimmen.
+3. Ungefilterten kurzen Lauf mit niedriger Rate ausführen.
+4. Einen Filter aus einer überprüften Fehlerantwort ableiten.
+5. Gefilterten Lauf mit derselben Liste vergleichen.
+6. Einzelne Treffer im Browser oder mit dem eigenen Serverlog bestätigen.
+7. Kleine Parametervariationen getrennt vom Pfadtest dokumentieren.
+8. Liste, Filter, Toolversion und Ergebnis gemeinsam sichern.
+
+GRENZEN:
+Soft-404 und gleichförmige Fehlerseiten erzeugen Scheintreffer.
+Filter ändern nur die Anzeige, nicht bereits gesendete Anfragen.
+Ohne -rate/-t gelten höhere Standardwerte; kleine Listen beibehalten.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ ffuf -h
+
+QUELLEN:
+https://www.kali.org/tools/ffuf/
+https://github.com/ffuf/ffuf
+Geprüft: 2026-10-23

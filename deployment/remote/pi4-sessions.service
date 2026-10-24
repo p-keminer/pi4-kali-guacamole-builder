@@ -1,0 +1,23 @@
+[Unit]
+Description=Pi4 local desktop and shell lifecycle
+After=cloud-config.service
+
+[Service]
+Type=notify
+RuntimeDirectory=pi4-sessions
+RuntimeDirectoryMode=0755
+# The independent kali tmux service survives a control-daemon restart.
+RuntimeDirectoryPreserve=yes
+ExecStart=/usr/local/libexec/pi4-session-control --serve
+Restart=on-failure
+RestartSec=2
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/run/pi4-sessions
+NoNewPrivileges=true
+RestrictAddressFamilies=AF_UNIX
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

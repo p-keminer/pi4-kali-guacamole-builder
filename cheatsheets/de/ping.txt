@@ -1,0 +1,152 @@
+TOOL: ping – ICMP-Erreichbarkeit, Laufzeit, Verlust und Größenprobleme unterscheiden
+KATEGORIE: Netzwerk
+
+ZWECK:
+Mit begrenzten Echoanfragen feststellen, ob ein eigenes Ziel jetzt antwortet.
+DNS-Probleme, fehlende Route und mögliche Paketgrößenprobleme getrennt untersuchen,
+statt aus einem fehlenden Ping unmittelbar einen Dienstausfall zu folgern.
+
+VORAUSSETZUNGEN:
+iputils-ping sowie zulässige ICMP-Nutzung über Ping-Sockets oder Capabilities.
+sudo ist paketabhängig nicht nötig. Eigene erreichbare Labziele und kleine feste
+Messumfänge; keine Flood-, Broadcast- oder Lastprobe.
+
+GRUNDLAGEN:
+Echo Request und Echo Reply gehören zu ICMP. Ein Webserver kann trotz gefiltertem
+ICMP funktionieren. Eine Echoantwort beweist weder HTTPS-Vertrauen noch eine Anmeldung.
+
+RTT enthält Hin- und Rückweg plus Antwortverarbeitung. Das ist keine Messung der
+Latenz einer einzelnen Richtung. Kleine Stichproben sind keine Dauerverfügbarkeitsquote.
+
+Ein Hostname wird zunächst aufgelöst. Eine numerische IP trennt DNS von ICMP.
+-4 und -6 wählen die Familie; Erfolg mit einer Familie beweist nichts für die andere.
+
+-c begrenzt die Zahl gesendeter Anfragen, -w die Gesamtdauer und -W die Antwortfrist.
+Diese Grenzen haben verschiedene Aufgaben und können gemeinsam sinnvoll sein.
+
+PLATZHALTER:
+192.0.2.10 ist der eigene Labhost, 192.0.2.1 der eigene Laborrouter.
+198.51.100.10 ist ein zweites eigenes geroutetes Ziel.
+lab.example.test ist im eigenen DNS vorbereitet; eth_lab der eigene Labadapter.
+lab-ping.txt ist ein neuer eigener Textbericht.
+
+SCHNELLSTART:
+  # Vier Echoanfragen numerisch anzeigen.
+  $ ping -n -c 4 192.0.2.10
+  # Gesamtdauer der kleinen Probe auf sechs Sekunden begrenzen.
+  $ ping -n -c 4 -w 6 192.0.2.10
+
+BEISPIELE:
+1. DNS von der numerischen Erreichbarkeit trennen.
+  # Zuerst unabhängig von der Namensauflösung prüfen.
+  $ ping -4 -n -c 3 192.0.2.10
+  # Danach den im Labor eingerichteten Namen prüfen.
+  $ ping -4 -n -c 3 lab.example.test
+Funktioniert nur die IP, zuerst DNS prüfen. Ein anderer Funkkanal erklärt
+keine ausschließlich fehlgeschlagene Namensauflösung.
+
+2. Eine begrenzte Vergleichsstichprobe erfassen.
+  # Fünf Anfragen mit normalem Abstand und kurzer Antwortfrist verwenden.
+  $ ping -n -c 5 -i 1 -W 2 192.0.2.10
+Das Ergebnis gehört genau zu diesem Zeitraum und Weg. Für einen Vergleich dieselben
+Parameter nutzen und nicht gleichzeitig Adapter, Ziel und Paketgröße verändern.
+
+3. Mehrere eigene Interfaces unterscheiden.
+  # Normale Kernelroute zum gleichen Ziel lesen.
+  $ ip route get 192.0.2.10
+  # Den eigenen Testadapter ausdrücklich wählen.
+  $ ping -n -c 3 -I eth_lab 192.0.2.10
+-I erzeugt keine fehlende Adresse oder Route. Für Policy Routing zusätzlich die
+gewählte lokale Quelle und die zuständige Routingtabelle berücksichtigen.
+
+4. Den ersten eigenen Hop und das zweite Ziel nacheinander prüfen.
+  # Zuerst den eigenen Laborrouter prüfen.
+  $ ping -n -c 3 192.0.2.1
+  # Danach das eigene Ziel hinter diesem Router prüfen.
+  $ ping -n -c 3 198.51.100.10
+Antwortet nur der erste Hop, kommen Weiterleitung, Rückroute und Filter infrage.
+Der letzte erfolgreiche Host ist deshalb nicht automatisch der Verursacher.
+
+FORTGESCHRITTEN:
+IPv4-Größenprobleme kontrolliert vergleichen.
+  # Auf einem gewöhnlichen 1500-Byte-Pfad eine große DF-Probe senden.
+  $ ping -4 -n -c 3 -M do -s 1472 192.0.2.10
+  # Mit kleinerer ICMP-Nutzlast denselben eigenen Pfad vergleichen.
+  $ ping -4 -n -c 3 -M do -s 1200 192.0.2.10
+1472 plus gewöhnlicher IPv4-Header 20 und ICMP-Header 8 ergibt 1500 Byte.
+Tunnel und zusätzliche Header können die nutzbare Grenze senken. Fehlende große
+Antworten können aber auch Filterung sein; daraus nicht sofort eine MTU ändern.
+
+Berichte und Zeitbezug ergänzen.
+  # Zeitstempel zu einer kleinen Probe ergänzen und Ausgabe lokal speichern.
+  $ ping -n -D -c 5 -i 1 192.0.2.10 > lab-ping.txt
+  # Einzelantworten unterdrücken und nur die Zusammenfassung lesen.
+  $ ping -n -q -c 5 192.0.2.10
+Strg+C beendet einen normalen Lauf und liefert meist noch eine Zusammenfassung.
+Für ein automatisiertes Ergebnis den Rückgabecode und die Fehlermeldung auswerten.
+
+OPTIONEN:
+-c N: Sendeanzahl begrenzen; ohne Begrenzung läuft ping gewöhnlich weiter.
+-i SEK: Sendeabstand; keine extrem kurzen Intervalle für normale Diagnose.
+-W SEK: Antwortwartezeit in Sekunden bei iputils, nicht Millisekunden.
+-w SEK: Gesamtdauer, unabhängig von eventuell noch ausstehenden Antworten.
+-I IFACE/ADRESSE: eigenes Ausgangsinterface oder lokale Quelladresse wählen.
+-s BYTES: ICMP-Nutzlast, nicht die gesamte Ethernet-Framegröße.
+-M do: PMTU-Verhalten ohne lokale Fragmentierung der IPv4-Probe.
+-n / -4 / -6: numerische Anzeige und ausdrückliche Familie.
+-D / -q: Zeitstempel beziehungsweise kompakte Zusammenfassung.
+
+AUSGABEN LESEN:
+Illustrativ, kein tatsächlicher Messlauf:
+  64 bytes from 192.0.2.10: icmp_seq=1 ttl=64 time=0.72 ms
+  4 packets transmitted, 4 received, 0% packet loss
+  rtt min/avg/max/mdev = 0.60/0.72/0.90/0.11 ms
+icmp_seq ordnet die Antwort zur Anfrage. ttl ist der verbleibende Antwort-TTL,
+keine exakte Hopzahl ohne Kenntnis des ursprünglichen TTL-Werts der Gegenstelle.
+mdev beschreibt die Streuung dieser empfangenen Stichprobe.
+
+Bei iputils bedeutet Exit 0 gewöhnlich Erfolg, Exit 1 fehlende Antworten
+beziehungsweise eine nicht erfüllte Zähl-/Deadlinebedingung, Exit 2 anderen Fehler.
+Die Details bei Kombination von -c/-w im lokalen Handbuch nachlesen.
+
+FEHLERDIAGNOSE:
+Name or service not known: Schreibweise und Resolver prüfen; numerische IP testen.
+
+Network is unreachable: lokale Adresse und route get lesen. Längere Wartezeit
+erzeugt keine fehlende Kernelroute.
+
+Destination Host Unreachable: Absender der Meldung beachten. Kommt sie vom eigenen
+Rechner, sind etwa Nachbarauflösung und lokaler Link zu prüfen.
+
+100% Verlust ohne weitere Meldung: Ziel schweigt, ICMP wird gefiltert oder Rückweg
+fehlt.
+Mit dem wirklich benötigten eigenen Dienst und einem begrenzten Mitschnitt vergleichen.
+
+Message too long / Frag needed: angezeigte MTU, Nutzlast und Tunnel berücksichtigen.
+Kleinere Gegenprobe durchführen; keine globale MTU aus einer einzelnen Zeile ableiten.
+
+DUP!: doppelte Antworten möglich. Pakete und eigenes Netz prüfen; nicht als weitere
+erfolgreiche Ziele oder als eindeutigen Angriff interpretieren.
+
+ARBEITSABLAUF:
+1. Numerisches eigenes Ziel, Familie und Route festlegen.
+2. Kleine feste Probe mit Anzahl und sinnvoller Frist durchführen.
+3. Name separat prüfen; DNS-Probleme nicht mit Verluststatistik vermischen.
+4. Bei Pfadverdacht eigenen Router und dahinterliegendes Ziel vergleichen.
+5. Nur bei Größenverdacht kleine und große DF-Proben gegenüberstellen.
+6. Den tatsächlichen Anwendungsdienst prüfen und Zeitpunkt/Parameter dokumentieren.
+
+GRENZEN:
+ICMP kann anders priorisiert werden als Nutzverkehr. Erfolg ist kein Durchsatz-
+oder Dauertest. Die 1472-Rechnung gilt ausdrücklich für gewöhnliche IPv4-Header;
+IPv6 und Tunnel benötigen eine eigene Betrachtung.
+
+HILFE:
+  # Optionen der installierten iputils-Fassung lesen.
+  $ ping -h
+  # Fristen, Größen und Rückgabecodes ausführlich nachschlagen.
+  $ man ping
+
+QUELLEN:
+https://man7.org/linux/man-pages/man8/ping.8.html
+Geprüft: 2026-10-23

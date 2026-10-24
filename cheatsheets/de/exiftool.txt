@@ -1,0 +1,162 @@
+TOOL: exiftool – Metadaten eigener Bilder und Dokumente auslesen
+KATEGORIE: OSINT
+
+ZWECK:
+Dateieigenschaften, Kameradaten und eingebettete Metadaten lokal prüfen.
+Eine fortgeschrittene Übung ändert ausschließlich eine eigene vorbereitete Kopie.
+
+VORAUSSETZUNGEN:
+Installiertes ExifTool aus dem Paket libimage-exiftool-perl.
+Eigene Beispieldateien oder freigegebene Kopien; ausgabe/ besteht bereits.
+
+GRUNDLAGEN:
+Metadaten beschreiben eine Datei, sind aber nicht automatisch vertrauenswürdig.
+EXIF enthält etwa Kameradaten, XMP flexible strukturierte Felder.
+Ein Dokument kann zusätzlich Dateisystemzeiten und formatspezifische Angaben besitzen.
+Mehrere Gruppen können gleichnamige Tags mit unterschiedlichen Werten enthalten.
+Deshalb helfen -a und -G1 beim fachlichen Vergleich.
+
+Ohne Zuweisung liest ExifTool normalerweise Informationen.
+Ein Ausdruck -TAG=WERT schreibt dagegen in unterstützten Formaten.
+Eine Ausgabeumleitung schreibt einen Bericht, nicht die Originalmetadaten.
+Diese beiden Schreibarten klar auseinanderhalten.
+
+Dateisystem-Erstellzeit ist nicht automatisch Aufnahmezeit.
+Ein EXIF-Zeitwert kann ohne Zeitzone vorliegen.
+GPS-Koordinaten können fehlen, kopiert oder absichtlich geändert sein.
+Für eine Übung eigene Bilder mit und ohne eingebettete Daten verwenden.
+Originale erhalten und Veränderungen nur an ausdrücklich angelegten Kopien durchführen.
+
+PLATZHALTER:
+lab/bild.jpg: eigenes Foto; lab/dokument.pdf: eigenes Beispieldokument.
+lab/bilder/: eigener Bildordner ohne fremde private Aufnahmen.
+
+SCHNELLSTART:
+1. Eigenes Foto und unveränderte Sicherung auswählen.
+2. Allgemeine Ausgabe ansehen.
+3. Doppelte Tags mit Gruppe und technischem Namen sichtbar machen.
+4. Gewünschte Zeit-/Standortfelder einzeln abfragen.
+5. Werte mit dem bekannten eigenen Aufnahmeablauf vergleichen.
+6. Strukturierten Bericht speichern und private Angaben vor Weitergabe entfernen.
+
+BEISPIELE:
+# Metadaten eines eigenen Fotos lesen.
+  $ exiftool lab/bild.jpg
+
+# Doppelte Felder mit Gruppennamen und kurzen Tagnamen zeigen.
+  $ exiftool -a -G1 -s lab/bild.jpg
+
+# Dokumentmetadaten als JSON-Bericht sichern.
+  $ exiftool -j lab/dokument.pdf > ausgabe/metadaten.json
+
+# GPS-Felder eines eigenen Fotos ausdrücklich prüfen.
+  $ exiftool -GPSLatitude -GPSLongitude -GPSPosition lab/bild.jpg
+
+# Nur JPEG-Dateien im eigenen Ordner rekursiv auswerten.
+  $ exiftool -r -ext jpg -csv lab/bilder > ausgabe/bilder.csv
+
+FORTGESCHRITTEN:
+Gezielte Feldauswahl:
+Es ist oft hilfreicher, wenige relevante Tags als den gesamten Bestand zu vergleichen.
+Dateiname, Dateityp und eine Zeitgruppe zusammenhalten.
+-n kann Werte ohne druckfreundliche Umrechnung ausgeben.
+Die Bedeutung dieser Rohwerte vor maschineller Auswertung prüfen.
+
+# Zeitinformationen des eigenen Bilds gezielt lesen.
+  $ exiftool -a -G1 -s -time:all lab/bild.jpg
+
+# Ausgewählte Felder mehrerer eigener Bilder als Tabelle ausgeben.
+  $ exiftool -csv -FileName -DateTimeOriginal -Make -Model \
+    -ext jpg lab/bilder > ausgabe/kamera.csv
+
+Bewusste Metadatenpflege an einer Kopie:
+Fortgeschrittene Nutzung kann eigene Metadaten korrigieren.
+Vorher vorhandene Werte sichern und genau den gewünschten Tag wählen.
+ExifTool legt bei vielen Schreibvorgängen eine _original-Sicherung an.
+Das ist hilfreich, aber kein Ersatz für eine unabhängige Originalkopie.
+
+# Eigenen Kommentar ausschließlich an der ausdrücklich angelegten Bildkopie setzen.
+  $ exiftool -Comment='Eigene Laboraufnahme' lab/bild-kopie.jpg
+
+# Geschriebenen Tag samt Gruppe der Kopie kontrollieren.
+  $ exiftool -a -G1 -s -Comment lab/bild-kopie.jpg
+
+Nicht -overwrite_original verwenden, wenn die interne Sicherung erhalten bleiben soll.
+Ein Kommentarwechsel ist keine zuverlässige vollständige Anonymisierung.
+Manche Formate besitzen Vorschaubilder oder weitere eingebettete Metadatengruppen.
+Für Veröffentlichung alle relevanten Gruppen und exportierten Dateien prüfen.
+
+Rekursion:
+-r erweitert auf Unterordner; -ext begrenzt auf gewählte Dateitypen.
+Ein Ausgabebericht kann Dateipfade und Standortangaben enthalten.
+Eine CSV allein erhält nicht jede verschachtelte Metadatenstruktur.
+
+OPTIONEN:
+-a          Auch doppelte Tags anzeigen.
+-G1         Zugehörige Metadatengruppe ausgeben.
+-s          Kurze technische Tagnamen verwenden.
+-j          JSON-Ausgabe aktivieren.
+-csv        CSV-Ausgabe aktivieren.
+-r          Unterverzeichnisse einbeziehen.
+-ext TYP    Dateien nach Endung eingrenzen.
+-ver        Version ausgeben.
+
+AUSGABEN LESEN:
+Illustrative eigene Ausgabe:
+  [ExifIFD] DateTimeOriginal: 2024:06:01 12:30:00
+  [IFD0]   Model: Labor-Kamera
+Die Gruppenbezeichnung ordnet gleichnamige Felder ein.
+Ein Zeitpunkt ohne Offset ist nicht eindeutig als UTC interpretierbar.
+Model ist eine gespeicherte Behauptung, kein Echtheitsnachweis der Kamera.
+Nach Schreiben kann eine Meldung wie 1 image files updated erscheinen.
+Danach den konkreten Tag erneut lesen, nicht nur die Erfolgszahl akzeptieren.
+Die Beispielwerte sind erfunden und stammen nicht aus einer tatsächlichen Aufnahme.
+
+FEHLERDIAGNOSE:
+File not found:
+Pfad und Shellquotierung bei Leerzeichen prüfen.
+Keine Verwechslung zwischen Datei und Verzeichnis.
+
+Warning zu beschädigten Metadaten:
+Unveränderte Kopie erhalten und das betroffene Format prüfen.
+Warnung nicht als vollständige erfolgreiche Analyse ausgeben.
+
+Tag nicht vorhanden:
+Gruppen, doppelte Tags und formatabhängige Speicherung ansehen.
+Ein fehlender GPS-Tag beweist keine fehlenden Ortsdaten an anderer Stelle.
+
+Datum widersprüchlich:
+Dateisystemzeit, Aufnahmezeit, Bearbeitungszeit und Zeitzone getrennt vergleichen.
+Keinen unbekannten Offset nachträglich als Tatsache einsetzen.
+
+Schreiben nicht unterstützt:
+Format-/Tagunterstützung prüfen.
+Nicht das Original durch eine experimentelle Konvertierung ersetzen.
+
+Bericht enthält private Daten:
+Geteilte Fassung redigieren; Originalbeleg privat erhalten.
+
+ARBEITSABLAUF:
+1. Original und eigene Arbeitskopie unterscheiden.
+2. Relevante Metadatengruppen vollständig lesen.
+3. Felder und zeitlichen Bezug fachlich einordnen.
+4. Strukturierte Vergleichsansicht erstellen.
+5. Eigene Korrekturen nur an Kopien durchführen.
+6. Geschriebene Werte und eventuelle Sicherung erneut kontrollieren.
+7. Veröffentlichung auf verbleibende private Gruppen prüfen.
+8. Behauptete Metadaten von unabhängigen Ereignisbelegen trennen.
+
+GRENZEN:
+Metadaten können fehlen, manipuliert oder nachträglich kopiert sein.
+Zeitangaben nicht ohne Zeitzonenbezug als Ereigniszeit ausgeben. Koordinaten
+sind vertraulich. Die Schreibsyntax mit = verändert Dateien; die entsprechende
+Übung setzt eine eigene Arbeitskopie voraus. Berichte vor Veröffentlichung prüfen.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ exiftool -help
+
+QUELLEN:
+https://www.kali.org/tools/libimage-exiftool-perl/
+https://raw.githubusercontent.com/exiftool/exiftool/master/html/exiftool_pod.html
+Geprüft: 2026-10-23

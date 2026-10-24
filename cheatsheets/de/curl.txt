@@ -1,0 +1,210 @@
+TOOL: curl – HTTP, APIs, Downloads und TLS mit nachvollziehbaren Fehlern prüfen
+KATEGORIE: Netzwerk
+
+ZWECK:
+HTTP-Anfragen bewusst aufbauen, Antwort und Transport getrennt prüfen und eigene
+HTTPS-Ziele mit echter CA-/Namensprüfung testen. Für APIs, Dateien und Diagnose
+gezielte Einzelaufrufe statt undurchsichtiger großer Optionssammlungen verwenden.
+
+VORAUSSETZUNGEN:
+curl mit den benötigten Protokollen und TLS-Backend. Eigene Labserver und bei HTTPS
+passender Vertrauensanker. Schreiben nur in eigene neue Ausgabedateien.
+Keine Passwörter, Cookies oder Tokens in geteilte Befehle und Diagnoseprotokolle setzen.
+
+GRUNDLAGEN:
+Eine URL enthält Schema, Host, optional Port, Pfad und Query.
+GET liest typischerweise eine Ressource, HEAD fragt Header ohne normalen Body an.
+POST/PUT können Zustand verändern und brauchen eine passende eigene Testanwendung.
+
+curl schreibt Antwortdaten normalerweise nach stdout und Fortschritt nach stderr.
+-o speichert den Body, -D speichert Header, -w ergänzt Mess-/Statuswerte.
+-i mischt Header in die normale Ausgabe; für Dateien ist getrenntes Speichern klarer.
+
+Der Exitcode beschreibt zunächst den Transfer. HTTP 404 kann ohne --fail trotzdem
+Exit 0 liefern. Für Skripte Transportfehler, HTTP-Code und erwarteten Inhalt getrennt
+prüfen.
+
+HTTPS braucht sowohl eine vertrauenswürdige Kette als auch passenden Namen.
+SNI wählt den virtuellen Server; der Hostname der URL steuert die Namensprüfung.
+--resolve kann die Ziel-IP festlegen, ohne Name und SNI zu verlieren.
+
+DNS, TCP-Verbindung, TLS und Anwendung sind aufeinanderfolgende Ebenen.
+Ein Fehler beim Auflösen eines Namens wird nicht durch längere TLS-Zeitlimits behoben.
+Ein HTTP 403 ist keine fehlgeschlagene TCP-Verbindung.
+
+PLATZHALTER:
+192.0.2.10 ist der eigene Web-/API-Server mit gültigem Namen lab.example.test.
+lab-ca.pem enthält seine eigene CA, keine privaten Schlüssel.
+lab-request.json enthält harmlose eigene JSON-Testdaten.
+lab-body.json, lab-headers.txt und lab-download.bin sind neue lokale Dateien.
+Port 8080 ist ein eigener lokaler Testdienst; 443 sein TLS-Angebot.
+
+SCHNELLSTART:
+  # Eine eigene HTTP-Seite mit klarer Gesamtdauer lesen.
+  $ curl --max-time 5 http://192.0.2.10/
+  # HTTP-Fehler als Fehler behandeln und Meldungen trotz stiller Ausgabe zeigen.
+  $ curl --fail --silent --show-error --max-time 5 http://192.0.2.10/
+
+BEISPIELE:
+1. HEAD und GET bewusst vergleichen.
+  # Nur die Headerantwort einer HEAD-Anfrage lesen.
+  $ curl -I --max-time 5 http://192.0.2.10/
+  # Echte GET-Antwort mit Headern und Body in getrennten Dateien speichern.
+  $ curl --fail --show-error --max-time 5 -D lab-headers.txt \
+    -o lab-body.html http://192.0.2.10/
+Ein Server darf HEAD anders behandeln als GET. Eine erfolgreiche HEAD-Antwort
+ersetzt deshalb keinen Test des erwarteten GET-Inhalts.
+
+2. Eigenes HTTPS gegen feste IP bei erhaltener Identitätsprüfung testen.
+  # CA, URL-Namen und tatsächliche Ziel-IP ausdrücklich zusammenbinden.
+  $ curl --cacert lab-ca.pem --resolve lab.example.test:443:192.0.2.10 \
+    --fail --show-error --max-time 10 https://lab.example.test/
+Der URL-Name bleibt für SNI und Zertifikatsprüfung erhalten.
+Nur einen Host-Header zu einer numerischen HTTPS-URL hinzuzufügen ist nicht dasselbe.
+
+3. Eine eigene API-Antwort prüfen.
+  # JSON anfordern und Body lokal speichern.
+  $ curl --fail --show-error --max-time 5 -H 'Accept: application/json' \
+    -o lab-body.json http://192.0.2.10/api/status
+  # Vorhandenen JSON-Body syntaktisch einlesen.
+  $ jq . lab-body.json
+Content-Type und gültiges JSON beweisen noch keine fachlich richtigen Werte.
+Die erwarteten Schlüssel und Statuswerte der eigenen Anwendung zusätzlich prüfen.
+
+4. Harmlosen POST an eine eigene dafür vorbereitete Echo-API senden.
+  # Eigene JSON-Testdatei unverändert als Body übertragen.
+  $ curl --fail --show-error --max-time 5 \
+    -H 'Content-Type: application/json' --data-binary @lab-request.json \
+    http://192.0.2.10/api/echo
+--data-binary bewahrt den Dateiinhalt. -d hat andere Dateilesesemantik.
+Eine POST-Anfrage kann Zustand ändern; nur einen dafür vorgesehenen Labendpoint nehmen.
+
+5. Querywerte ohne kaputte Shell-/URL-Quotierung bilden.
+  # Ein eigenes Suchwort korrekt als Query kodieren lassen.
+  $ curl --get --data-urlencode 'q=Labor Test' --max-time 5 \
+    http://192.0.2.10/api/search
+& und ? in vollständigen URLs quotieren. Unquotiertes & würde in der Shell
+einen Hintergrundprozess bedeuten statt eines zweiten Queryparameters.
+
+6. Einzelne Datei herunterladen und Inhalt prüfen.
+  # In neue eigene Datei schreiben und HTTP-Fehler erkennen.
+  $ curl --fail --show-error --max-time 30 \
+    -o lab-download.bin http://192.0.2.10/data.bin
+  # Gegen die eigene vertrauenswürdig erhaltene Sollprüfliste prüfen.
+  $ sha256sum -c lab-download.bin.sha256
+Dateiname oder Content-Type allein bestätigt keine Integrität.
+Eine Fehlermeldungsseite darf nicht als Binärdatei weiterverarbeitet werden.
+
+FORTGESCHRITTEN:
+Antwortcode und Zeitanteile ohne Nutzdatenausgabe erfassen.
+  # HTTP-Code, verbundene IP und Gesamtdauer einer eigenen Anfrage ausgeben.
+  $ curl -sS --max-time 5 -o /dev/null \
+    -w 'code=%{http_code} ip=%{remote_ip} total=%{time_total}\n' \
+    http://192.0.2.10/
+  # Zeitpunkte der DNS-, TCP- und TLS-Phasen vergleichen.
+  $ curl -sS --cacert lab-ca.pem --max-time 10 -o /dev/null \
+    -w 'dns=%{time_namelookup} tcp=%{time_connect} tls=%{time_appconnect}\n' \
+    https://lab.example.test/
+Diese Werte sind Zeitpunkte seit Transferbeginn, keine unabhängig addierbaren
+Phasendauern. Für TLS-Dauer etwa appconnect minus connect betrachten.
+Wiederverwendung einer Verbindung kann die Bedeutung einzelner Werte ändern.
+
+Aufbaufrist und Gesamtdauer passend kombinieren.
+  # Kurzen Verbindungsaufbau, aber längere erlaubte Gesamtdauer festlegen.
+  $ curl --connect-timeout 2 --max-time 10 --fail \
+    http://192.0.2.10/
+--connect-timeout und --max-time haben verschiedene Grenzen.
+Bei DNS-/TLS-Aufbau zählen entsprechend auch diese Phasen zum Verbindungsaufbau.
+
+Redirects nur als bewusst geplanten eigenen Ablauf zulassen.
+  # Nur HTTPS-Folgeziele zulassen und höchstens drei Redirects verfolgen.
+  $ curl --cacert lab-ca.pem --location --max-redirs 3 \
+    --proto-redir '=https' --max-time 10 https://lab.example.test/start
+Vorher Scope und Zielkette prüfen. Redirects können Methode und Übertragung von
+Authentisierungsdaten beeinflussen. --location-trusted ist hier unnötig.
+
+Retry nur für eine tatsächlich wiederholbare eigene Leseoperation.
+  # Einen idempotenten Status-GET höchstens zweimal erneut versuchen.
+  $ curl --retry 2 --retry-delay 1 --max-time 5 --retry-max-time 15 \
+    --fail http://192.0.2.10/api/status
+Keine pauschalen Wiederholungen auf Zahlungen, Bestellungen oder andere
+zustandsändernde POSTs übertragen. Ein Timeout sagt nicht, ob der Server bereits
+handelte.
+
+Authentisierung ohne Passwort in der Kommandozeile.
+  # Am eigenen Testkonto Passwort erst interaktiv abfragen.
+  $ curl --user labuser --cacert lab-ca.pem --max-time 10 \
+    https://lab.example.test/private
+Nur verifiziertes HTTPS für ein solches Passwort verwenden.
+-v und Trace können sensible Header zeigen; Logdateien sind nicht automatisch redigiert.
+
+Lokale Benutzerdefaults für einen reproduzierbaren Vergleich ignorieren.
+  # -q muss als erste curl-Option stehen, damit keine .curlrc geladen wird.
+  $ curl -q --fail --show-error --max-time 5 http://192.0.2.10/
+Das entfernt keine Proxy-Umgebungsvariablen. Deren beabsichtigte Wirkung prüfen;
+nicht ungefragt einen vorgesehenen Proxy oder Sicherheitsweg umgehen.
+
+OPTIONEN:
+-I / --head: HEAD; -X ändert primär den Methodentext und ersetzt keine ganze Semantik.
+-o DATEI: Body; -D DATEI: Header; -w FORMAT: zusätzliche Transferwerte.
+-f / --fail: HTTP-Fehler ab 400 als Fehler; --fail-with-body bewahrt den Fehlerbody.
+-sS: Fortschritt still, Fehler sichtbar. -s allein kann wichtige Meldungen verstecken.
+--data-binary @DATEI: Dateiinhalt als Requestbody; -G macht Daten zur Query.
+-H: Header; bei Geheimnissen Shell-Historie und Diagnoseausgabe berücksichtigen.
+--connect-timeout / --max-time: Aufbaufrist gegenüber gesamter Transferdauer.
+--cacert / --resolve: Vertrauensanker gegenüber IP-Zuordnung bei erhaltenem Namen.
+-L / --max-redirs: bewusstes Folgen begrenzen; -q zuerst: Benutzerdefaults ignorieren.
+
+AUSGABEN LESEN:
+Illustrativ, keine reale Anfrage:
+  code=200 ip=192.0.2.10 total=0.024
+200 ist HTTP-Erfolg. Erst erwarteter Inhalt plus korrekte TLS-Prüfung ergeben den
+jeweils benötigten Funktionsbeleg. Ein numerischer Code 000 ist keine HTTP-Antwort.
+
+Wichtige typische curl-Exitcodes:
+6: Name nicht auflösbar. 7: Verbindung fehlgeschlagen.
+22: HTTP-Fehler bei aktivierter Fail-Option. 28: Zeitgrenze erreicht.
+60: Zertifikatsprüfung fehlgeschlagen. Andere TLS-Probleme können andere Codes liefern.
+Immer zugehörige Meldung und curl-Version mitlesen.
+
+FEHLERDIAGNOSE:
+IP funktioniert, Name nicht: DNS-Frage und Resolverintegration separat prüfen.
+Ein erfolgreiches --resolve-Experiment bestätigt gerade nicht die System-DNS-Auflösung.
+
+CA-Fehler: CA-Datei, Zwischenzertifikate, Name und Systemzeit prüfen.
+-k ist kein gültiger HTTPS-Abnahmebeleg.
+
+HTTP 301/302 statt Body: Redirectziel ansehen; nur nach Scopeprüfung -L ergänzen.
+HTTP 401/403: Anwendung und Berechtigung prüfen, nicht TCP-Erreichbarkeit beschuldigen.
+
+Leere/andere Daten: HEAD, Status, Content-Type und Bodydatei auseinanderhalten.
+Shellquotierung der URL und Query prüfen.
+
+Langer Dialog trotz Connect-Erfolg: --max-time setzen und Anwendung untersuchen.
+Retries können das Zeitfenster vergrößern; keine doppelte Mutation verursachen.
+
+ARBEITSABLAUF:
+1. Eigene URL, Methode, erwarteten Status und erwarteten Inhalt festlegen.
+2. DNS separat prüfen; bei HTTPS gültigen Namen und CA vorbereiten.
+3. Einen GET mit Fristen, getrennten Header-/Bodydateien und Fehlerbehandlung ausführen.
+4. Exitcode, HTTP-Code, Inhalt und gegebenenfalls Dateihash prüfen.
+5. Bei Fehlern DNS, TCP, TLS und Anwendung in dieser Reihenfolge unterscheiden.
+6. Nur einen Parameter pro Gegenprobe ändern; funktionierende --resolve-Probe klar
+benennen.
+7. Diagnoseprotokolle auf Geheimnisse prüfen, bevor sie weitergegeben werden.
+
+GRENZEN:
+curl führt JavaScript nicht wie ein Browser aus. Ein einzelner API-GET ist kein
+vollständiger Browser- oder Dauertest. Backend und Build bestimmen HTTP/2-/HTTP/3-
+und TLS-Fähigkeiten. Keine unbekannten Downloadinhalte direkt an eine Shell pipen.
+
+HILFE:
+  # Umfangreiche Optionen der installierten Version lesen.
+  $ curl --help all
+  # Build, Protokolle und TLS-Backend feststellen.
+  $ curl --version
+
+QUELLEN:
+https://curl.se/docs/manpage.html
+https://curl.se/docs/sslcerts.html
+Geprüft: 2026-10-23

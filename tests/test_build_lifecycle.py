@@ -97,6 +97,10 @@ class LifecycleTests(unittest.TestCase):
                     if args == ['losetup', '--detach', loop] and not resources['mounted']:
                         resources['attached'] = False
                         return ''
+                    if args == ['blockdev', '--flushbufs', loop] and not resources['mounted']:
+                        if options.get('cancellable') is not False:
+                            raise AssertionError('Cleanup must ignore cancellation')
+                        return ''
                     raise AssertionError(f'Unexpected external operation: {args[0]}')
 
             def isolated_path(value):
@@ -135,7 +139,9 @@ class LifecycleTests(unittest.TestCase):
                     self.assertIs(caught.exception, cancellation)
             else:
                 self.assertIsNone(build.cleanup_error)
-                self.assertEqual(calls[-2:], [('umount', str(build.root)), ('losetup', '--detach', loop)])
+                self.assertEqual(calls[-3:], [('umount', str(build.root)),
+                                            ('blockdev', '--flushbufs', loop),
+                                            ('losetup', '--detach', loop)])
                 self.assertEqual(resources, {'attached': False, 'mounted': False})
                 self.assertIsNone(build.loop)
                 self.assertFalse(build.root.parent.exists())

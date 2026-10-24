@@ -1,0 +1,203 @@
+TOOL: floss – Zeichenketten eigener Binärdateien untersuchen
+KATEGORIE: Reverse Engineering
+
+ZWECK:
+Lesbare und rekonstruierbare Strings aus eigenen ausführbaren Dateien
+gewinnen: statisch eingebettete, Stack-, Tight- und dekodierte Strings.
+Fundstellen und Stringtyp helfen, spätere Codeanalyse gezielt zu planen.
+
+VORAUSSETZUNGEN:
+FLOSS mit passendem Backend und unterstütztem Eingabeformat.
+Keine pauschale Kali-Vorinstallation oder ARM64-Unterstützung zugesagt.
+Eine eigene freigegebene Binärkopie.
+# Eigenes Labor anlegen
+  $ mkdir -p ~/lab/floss/berichte
+# Eigenes Programm als Analyseprobe kopieren
+  $ cp ~/lab/eigenes-programm.exe ~/lab/floss/eingabe.exe
+# Labor öffnen
+  $ cd ~/lab/floss
+# Originalhash speichern
+  $ sha256sum eingabe.exe > eingabe.sha256
+# Lokale Version und Filteroptionen lesen
+  $ floss --help
+
+GRUNDLAGEN:
+Statischer String: direkt in Dateibytes lesbare Zeichenfolge.
+Stackstring: durch Instruktionen auf dem Stack zusammengesetzter Text.
+Tightstring: dort erzeugter und weiter veränderter Text.
+Decoded string: durch erkannte Dekodierlogik rekonstruierte Zeichenfolge.
+Language string: sprach-/laufzeitspezifisch erfasster Text, je Version.
+
+Standardanalyse kann Disassemblierung und Emulation verwenden.
+Das ist kein normaler Betriebssystemstart des Programms,
+aber auch nicht bloß eine einfache Suche nach ASCII.
+Emulation/Parser bleiben komplexe ausführbare Analysekomponenten.
+Für unbekannte Dateien geeignete isolierte Analyseumgebung verwenden.
+
+Ein extrahierter String kann unbenutzt, Bibliotheksanteil oder Täuschtext sein.
+URL-/Pfad-/Befehlsähnlichkeit ist ein Hinweis, keine erfolgte Ausführung.
+Dateioffset, virtuelle Adresse und Dekodiereradresse können unterschiedliche
+Positionstypen sein; Ergebnisfeld und Stringtyp beachten.
+
+PLATZHALTER:
+eingabe.exe: eigene unveränderte unterstützte Datei.
+berichte: eigener neuer Ergebnisordner.
+REGEX: bewusst quotiertes Suchmuster.
+N: Mindestlänge oder Ausgabegrenze nach konkreter Option.
+--: beendet mehrwertige Optionen vor dem Dateinamen.
+Aktuelle Upstreamfilter können älteren installierten Versionen fehlen.
+
+SCHNELLSTART:
+# Gesamten normalen Stringbefund der eigenen Datei lesen
+  $ floss eingabe.exe
+# JSONbericht der eigenen Analyse speichern
+  $ floss -j eingabe.exe > berichte/floss.json
+# Nur statische Strings als engeren ersten Blick auswählen
+  $ floss --string-type static -- eingabe.exe
+# Eingabe nach Analyse erneut identifizieren
+  $ sha256sum -c eingabe.sha256
+
+BEISPIELE:
+1. Mindestlänge erhöhen.
+Kurze Strings verursachen mehr Rauschen; hohe Länge kann wichtige Werte ausblenden.
+# Eigene Strings ab acht Zeichen auswählen
+  $ floss -n8 eingabe.exe > berichte/laenge8.txt
+
+2. Nur rekonstruierte Kategorien lesen.
+--string-type nimmt mehrere Werte an, daher vor Dateinamen -- setzen.
+# Stack- und Tightstrings der eigenen Datei auswählen
+  $ floss --string-type stack tight -- eingabe.exe > berichte/stack-tight.txt
+
+3. Teure Kategorie bewusst weglassen.
+# Dekodierte Strings aus der eigenen Vergleichsansicht ausschließen
+  $ floss --no-string-type decoded -- eingabe.exe > berichte/ohne-decoded.txt
+--string-type und --no-string-type sind gegenseitig ausgeschlossen.
+
+4. Ergebnis ohne Farbsteuerzeichen speichern.
+Neuere Versionen bieten --plain und --color.
+# Eigene flache Textansicht ohne ANSI-Farben erzeugen
+  $ floss --plain --color never eingabe.exe > berichte/strings.txt
+Lokal prüfen; eine ältere Version kann diese Ausgabeoptionen nicht kennen.
+
+5. Übersichtsmetadaten lesen.
+# Eigene Kategorien-/Tagzusammenfassung anzeigen
+  $ floss --summary eingabe.exe
+
+6. Inhaltliche Suche erst nach vollständigem Befund.
+# Eigene bereits gespeicherte Textstrings nach Dokumentationsdomain durchsuchen
+  $ grep -nF 'example' berichte/strings.txt
+Ein Treffer ist eine Stringfundstelle, kein Netzwerkbeleg.
+
+FORTGESCHRITTEN:
+Neuere strukturierte Ausgabe:
+--columns wählt Anzeigeelemente wie tags,offset,structure,encoding.
+--section/--structure/--tag können eigene relevante Teilmengen begrenzen.
+--query verwendet reguläre Ausdrücke.
+Jede Auswahl kann relevante Werte verbergen.
+Erst ungekürzten Befund sichern, dann eine Arbeitsansicht erstellen.
+
+# Eigene Übersicht mit wichtigen Positionsinformationen auswählen
+  $ floss --columns offset encoding --color never -- eingabe.exe
+# Eigene Stringansicht anhand eines klaren Musters begrenzen
+  $ floss --query 'https?://' --color never -- eingabe.exe
+Mehrwertige Filter werden hier mit -- vor dem Dateinamen abgeschlossen.
+Die konkrete Filterverfügbarkeit zuerst mit der lokalen Hilfe abgleichen.
+
+Ausgabegrenzen:
+--max-strings N begrenzt emittierte Strings je Abschnitt/Gruppe gemäß Version.
+Das bedeutet nicht, dass keine weiteren Strings existieren.
+-L/--large-file erlaubt größere Eingaben; dies kann erheblich mehr RAM/CPU brauchen.
+Nicht als allgemeine Fehlerunterdrückung verwenden.
+
+Dekodiererbezug:
+1. Stringtyp und zugehörige Adressfelder lesen.
+2. Funktion im Disassembler derselben Eingabedatei öffnen.
+3. Dekodierkonstante, Datenquelle und Verwendung prüfen.
+4. Nur bestätigte Bedeutung im Bericht übernehmen.
+Eine rekonstruierte Zeichenfolge kann aus einem nicht erreichten Pfad stammen.
+
+Tags:
+CRT-/Compiler-/Bibliotheksstrings können Rauschen sein.
+--interesting oder --no-tag verändert die Sicht, nicht die Eingabedatei.
+Manche vermeintlichen Nutzstrings stammen aus eingebetteten Runtimebeständen.
+Ein fehlender String kann zur Laufzeit extern geladen oder anders verschlüsselt sein.
+
+OPTIONEN:
+-j / --json              Strukturierter Bericht.
+-n N                     Mindeststringlänge.
+--string-type TYPEN      Nur ausgewählte Typen, mit -- vor Eingabe abschließen.
+--no-string-type TYPEN   Ausgewählte Typen auslassen, nicht mit voriger Option.
+--summary                Übersicht nach aktueller Upstreamversion.
+--plain                  Flache Ausgabe.
+--color never            Keine ANSI-Farbcodes.
+--columns SPALTEN        Positions-/Taganzeige, mehrwertige Syntax prüfen.
+--query REGEX            Inhaltsfilter.
+--max-strings N          Ausgabe begrenzen.
+-L / --large-file        Größere Dateien ausdrücklich zulassen.
+-d / --debug             Diagnosedetails, kann umfangreich/sensibel werden.
+
+Ausgabefilter sind nicht immer Analysefilter: geringere Ausgabe bedeutet
+nicht zwangsläufig entsprechend weniger Aufwand.
+Mindestlänge zählt die vom Werkzeug definierte Stringlänge,
+nicht Dateigröße oder Anzahl der Treffer.
+
+AUSGABEN LESEN:
+Statische Strings besitzen häufig einen Dateioffset.
+Rekonstruierte Strings können Adresse der Dekodierfunktion oder des
+beobachteten Speicherbereichs nennen.
+Diese Werte nicht als austauschbare Navigationsadressen verwenden.
+
+ASCII/UTF-16LE beschreiben Kodierungen.
+Ein scheinbar doppelter String kann in mehreren Kodierungen/Bereichen liegen.
+Tags sind Analyselabels, keine Gefährlichkeitsstufe.
+JSONschema lesen, bevor ein Parser auf feste Feldpfade gebaut wird.
+
+Eine URL ist ein möglicher Indikator. Ob sie erreichbar oder benutzt war,
+belegt FLOSS allein nicht.
+Warnungen/Timeouts und Typauslassungen im Ergebnis vermerken.
+
+FEHLERDIAGNOSE:
+Datei wird als Optionstyp interpretiert:
+Nach mehrwertiger --string-type/--no-string-type-Auswahl -- setzen.
+
+Unbekannte neue Filteroption:
+Installierte Version ist älter als aktuelle Upstreamdoku.
+Lokale Hilfe verwenden; Kernanalyse -j/-n und Typauswahl prüfen.
+
+Keine dekodierten Strings:
+Möglicherweise kein passender Dekodierer, anderes Format oder Obfuskation.
+Keine generelle Abwesenheit von verborgenem Text behaupten.
+
+Sehr viele Runtime-/Compilerstrings:
+Tag-/Bereichsfilter als Arbeitsansicht verwenden, Rohbefund aufheben.
+
+Analyse braucht lange:
+Dateigröße und Emulations-/Typscope eingrenzen.
+-L erweitert die Eingabegrenze und kann das Problem vergrößern.
+
+Adressen passen nicht zum Disassembler:
+Feldtyp, Ladebasis und exakt gleiche Eingabedatei prüfen.
+
+ARBEITSABLAUF:
+1. Eigene Datei und Hash sichern.
+2. Version/Format/Grundumfang prüfen.
+3. Zuerst statischen, dann passenden rekonstruierten Befund lesen.
+4. Vollständiges JSON aufbewahren.
+5. Interessante Strings nach Typ/Fundort auswählen.
+6. Verwendung im eigenen Code/Disassembler gegenprüfen.
+7. Bericht mit belegtem Text und unbewiesener Nutzung getrennt schreiben.
+8. Originalhash kontrollieren; kein nativer Samplelauf.
+
+GRENZEN:
+Nicht alle Kodierer, Sprachen oder Laufzeitwerte sind erkennbar.
+Emulation ist keine echte vollständige Programmausführung.
+Keine Installations-/Plattformzusage; kein dokumentierter Aufruf wurde ausgeführt.
+
+HILFE:
+# Lokale Versionsoptionen und tatsächliche Filterregeln lesen
+  $ floss --help
+Die offizielle Usage-Datei erklärt Stringtypen und neuere Tags/Strukturfilter.
+
+QUELLEN:
+https://raw.githubusercontent.com/mandiant/flare-floss/master/doc/usage.md
+Geprüft: 2026-10-23

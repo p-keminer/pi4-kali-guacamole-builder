@@ -1,0 +1,193 @@
+TOOL: nmcli – NetworkManager-Profile erstellen, verbinden und gezielt diagnostizieren
+KATEGORIE: Netzwerk
+
+ZWECK:
+Den Unterschied zwischen gespeicherter Konfiguration und aktiver Verbindung
+verstehen. Eigene Ethernet-/WLAN-Profile anlegen, kontrolliert aktivieren und IP,
+DNS sowie Fehlerzustände prüfen.
+
+VORAUSSETZUNGEN:
+Laufender NetworkManager. Anzeigen ist meist unprivilegiert; Konfiguration braucht
+passende PolicyKit-Rechte oder sudo. Ein eigener separater Labadapter und ein
+zweiter Zugangsweg sind sinnvoll, bevor dessen Verbindung umgeschaltet wird.
+Keine Vorinstallation oder konkrete Interfacebezeichnung voraussetzen.
+
+GRUNDLAGEN:
+Syntax: nmcli [globale Optionen] OBJEKT BEFEHL [Argumente].
+device beschreibt das vorhandene Gerät. connection bezeichnet ein gespeichertes
+Profil mit Eigenschaften wie IP-Methode und Autoconnect. Ein Profil kann gespeichert,
+aber inaktiv sein; ein Gerät kann verschiedene Profile nacheinander verwenden.
+
+connection modify ändert das gespeicherte Profil. Die laufende Verbindung wird
+nicht bei jeder Eigenschaft sofort angepasst. Bewusstes up beziehungsweise device
+reapply kann Änderungen anwenden; nicht jede Eigenschaft ist reapply-fähig.
+
+IPv4-Methode auto bedeutet üblicherweise DHCP, manual eine selbst vorgegebene
+Adresse. Ein DNS-Server ist kein Gateway. Ein Profil für ein isoliertes Labornetz
+soll nicht versehentlich die Standardroute des Rechners übernehmen.
+
+UUIDs identifizieren Profile eindeutiger als möglicherweise doppelte Namen.
+In Skripten exakte UUIDs und ausdrücklich gewählte Ausgabefelder benutzen.
+
+PLATZHALTER:
+eth_lab und wlan_lab sind eigene separate Testadapter, keine Steuer-/Uplinkgeräte.
+Lab-Kabel ist ein neuer eigener Profilname. LabNet ist die eigene WLAN-SSID.
+192.0.2.20/24 ist eine freie lokale Adresse, 192.0.2.10 der eigene DNS-/Testserver.
+lab-profile.txt ist eine neue lokale Textdatei ohne geheime Felder.
+
+SCHNELLSTART:
+  # Gerätenamen und Zustände ohne Farbcodes ansehen.
+  $ nmcli -c no device status
+  # Namen, UUIDs und zugeordnete Geräte aller Profile lesen.
+  $ nmcli -c no -f NAME,UUID,TYPE,DEVICE connection show
+  # Nur tatsächlich aktive Verbindungen betrachten.
+  $ nmcli -c no connection show --active
+
+BEISPIELE:
+1. Den aktuellen Zustand eines Geräts erklären.
+  # IP-, Gateway- und DNS-Daten des eigenen Labadapters lesen.
+  $ nmcli -c no -f GENERAL,IP4,IP6 device show eth_lab
+  # Verbindungsfehler einschließlich des letzten Grundes sichtbar machen.
+  $ nmcli -c no -f GENERAL.STATE,GENERAL.REASON device show eth_lab
+Eine gespeicherte ipv4.dns-Eigenschaft kann von wirksamen IP4.DNS-Daten abweichen,
+weil zum Beispiel DHCP zusätzliche Werte liefert.
+
+2. Ein isoliertes statisches Ethernetprofil neu anlegen.
+  # Freie Labadresse ohne automatische Standardroute oder Autostart speichern.
+  $ sudo nmcli connection add type ethernet ifname eth_lab con-name Lab-Kabel \
+      ipv4.method manual ipv4.addresses 192.0.2.20/24 ipv4.never-default yes \
+      ipv6.method disabled connection.autoconnect no
+  # Gespeicherte IP-Konfiguration vor der Aktivierung prüfen.
+  $ nmcli -c no -f connection,ipv4,ipv6 connection show Lab-Kabel
+  # Profil ausschließlich auf dem vorgesehenen eigenen Adapter aktivieren.
+  $ sudo nmcli -w 20 connection up id Lab-Kabel ifname eth_lab
+IPv6 wird hier nur im eigens erstellten isolierten Profil ausgeschaltet, damit
+seine Adressierung eindeutig bleibt. Das ist keine allgemeine IPv6-Empfehlung.
+
+3. Einen eigenen Lab-DNS bewusst konfigurieren.
+  # Nur den eigenen Resolver im gespeicherten Profil setzen.
+  $ sudo nmcli connection modify Lab-Kabel ipv4.dns 192.0.2.10 \
+      ipv4.ignore-auto-dns yes
+  # Profil neu aktivieren und die tatsächlichen DNS-Werte danach lesen.
+  $ sudo nmcli -w 20 connection up id Lab-Kabel ifname eth_lab
+  # Wirksame Resolverzuweisung prüfen; daraus noch keine DNS-Antwort ableiten.
+  $ nmcli -g IP4.DNS device show eth_lab
+Die Einbindung in systemd-resolved oder resolv.conf hängt von der Installation ab.
+Eine tatsächliche DNS-Abfrage ist ein eigener Prüfschritt.
+
+4. Die eigene WLAN-Verbindung kontrolliert aufbauen.
+  # Vorhandene Scanergebnisse lesen, ohne hier einen neuen Scan anzufordern.
+  $ nmcli -c no device wifi list ifname wlan_lab --rescan no
+  # Einen neuen Scan nur am eigenen freien Testadapter anfordern.
+  $ sudo nmcli device wifi rescan ifname wlan_lab
+  # Mit verdeckter Passwortnachfrage am eigenen WLAN anmelden.
+  $ nmcli --ask device wifi connect LabNet ifname wlan_lab name Lab-WLAN
+Keine Passphrase als CLI-Argument verwenden. Die Anmeldung kann ein gespeichertes
+Profil erzeugen; anschließend dessen Autoconnect-Einstellung bewusst kontrollieren.
+
+5. Ein Testprofil deaktivieren und anschließend nur dieses Profil entfernen.
+  # Zuerst die eigene Testverbindung geordnet beenden.
+  $ sudo nmcli connection down id Lab-Kabel
+  # Nach Kontrolle des Namens das selbst angelegte Testprofil löschen.
+  $ sudo nmcli connection delete id Lab-Kabel
+Ein allgemeines networking off wäre viel umfassender und für diesen Ablauf unnötig.
+
+FORTGESCHRITTEN:
+DHCP auf einem eigenen Profil ausdrücklich statt der statischen Vorgaben verwenden.
+  # Nur das eigene Testprofil auf DHCP zurückstellen und statische Werte leeren.
+  $ sudo nmcli connection modify Lab-Kabel ipv4.method auto ipv4.addresses '' \
+      ipv4.gateway '' ipv4.dns '' ipv4.ignore-auto-dns no
+Dieser alternative Versuch erfolgt vor dem späteren Löschen des Profils und setzt
+einen eigenen DHCP-Server voraus. never-default kann für ein Labnetz aktiv bleiben.
+
+Mehrfachwerte unterscheiden sich von Skalaren. Ein führendes + ergänzt einen
+Listeneintrag; eine normale Zuweisung ersetzt die vorhandene Liste.
+  # Eine zusätzliche eigene DNS-Adresse zur bestehenden Liste ergänzen.
+  $ sudo nmcli connection modify Lab-Kabel +ipv4.dns 198.51.100.10
+Die zweite Adresse muss ein tatsächlich eigener erreichbarer Resolver sein.
+Keine zufälligen öffentlichen Resolver als vermeintliche Reparatur ergänzen.
+
+Maschinenlesbare Abfragen klein halten.
+  # UUIDs und Profilnamen mit deaktivierten Farben ausgeben.
+  $ nmcli -c no -t -f UUID,NAME connection show
+  # Eine einzelne Profileigenschaft ohne Feldpräfix abfragen.
+  $ nmcli -g connection.autoconnect connection show Lab-WLAN
+  # Änderungen an Geräten und Verbindungen verfolgen; Strg+C beendet.
+  $ nmcli monitor
+Terse-Ausgaben können Doppelpunkte und Backslashes escapen. Nicht blind an jedem
+Doppelpunkt teilen; UUIDs oder gezielte -g-Abfragen sind oft eindeutiger.
+
+OPTIONEN:
+-c no: Farben abschalten; beeinflusst keine Netzwerkparameter.
+-f LISTE: sichtbare Felder oder Abschnitte wählen; nicht die Konfiguration ändern.
+-g LISTE: Werte ausgeben; Reihenfolge und Mehrfachwerte selbst berücksichtigen.
+-t: terse Ausgabe; -e yes/no steuert dabei das Escaping.
+--ask: fehlende Geheimnisse interaktiv abfragen; ungeeignet für unbeaufsichtigte Jobs.
+-w SEKUNDEN: auf Abschluss warten; 0 wartet nicht auf die vollständige Operation.
+connection.autoconnect no: Profil nicht automatisch aktivieren, keine Funksperre.
+ipv4.never-default yes: dieses Profil nicht als IPv4-Standardroute verwenden.
+
+AUSGABEN LESEN:
+Illustratives Beispiel, keine Messung:
+  eth_lab ethernet connected Lab-Kabel
+  wlan_lab wifi disconnected --
+connected bezeichnet eine aktivierte Geräteverbindung. Es ist kein Nachweis für
+funktionierendes Internet oder einen bestimmten Anwendungsdienst.
+
+Illustrative Detailwerte:
+  GENERAL.STATE: 100 (connected)
+  IP4.ADDRESS[1]: 192.0.2.20/24
+  IP4.DNS[1]: 192.0.2.10
+Ein fehlendes IP4.GATEWAY ist bei einem isolierten lokalen Netz beabsichtigt.
+GENERAL.REASON hilft bei fehlgeschlagenem Aktivieren; Zahl und Text zusammen lesen.
+
+FEHLERDIAGNOSE:
+NetworkManager is not running: zuerst dessen Dienstzustand lesen. Ein laufendes
+anderes Netzwerksystem wird durch nmcli nicht automatisch verwaltbar.
+
+Device not available / unmanaged: Namen, Gerätetyp und Verwaltungszustand prüfen.
+Nicht jedes bewusst unmanaged gesetzte Gerät soll von NetworkManager übernommen werden.
+
+No suitable device found: Profiltyp, gespeicherter Interfacebezug und tatsächliches
+Gerät vergleichen. Ein Ethernetprofil passt nicht zu einer WLAN-Schnittstelle.
+
+Secrets were required: --ask nutzen oder den vorgesehenen Geheimnisagenten prüfen.
+Keine Passwörter in Shell-Historie, Screenshots oder geteilte Logs kopieren.
+
+Activation failed / IP configuration unavailable: bei auto DHCP-Server und Link
+prüfen; bei manual Adresse und Präfix. Danach GENERAL.REASON und Journal lesen.
+  # Nur die jüngsten NetworkManager-Meldungen ohne Änderungen lesen.
+  $ journalctl -u NetworkManager -b -n 60 --no-pager
+
+Name funktioniert nicht, numerische IP schon: wirksame DNS-Zuweisung und
+Resolverintegration untersuchen. WLAN-Passwortwechsel ist dafür kein erster Schritt.
+
+ARBEITSABLAUF:
+1. Gerät und bisher aktive Profile lesen; einen separaten Labadapter auswählen.
+2. Neues Profil mit eindeutiger Identität und autoconnect no anlegen.
+3. Gespeicherte Adresse, Gateway und DNS vor dem Aktivieren kontrollieren.
+4. Aktivieren und erst GENERAL.STATE, dann IP4/IP6 und konkrete DNS-Antwort prüfen.
+5. Einen eigenen Dienst auf der Labgegenstelle aufrufen; Internetstatus nicht ersetzen.
+6. Bei Fehlern genau Gerät, Profil-UUID, Zeitpunkt und GENERAL.REASON notieren.
+7. Eigene Testverbindung beenden, nur selbst erzeugtes Profil entfernen, Endzustand
+lesen.
+
+GRENZEN:
+Profile enthalten möglicherweise Geheimnisse. --show-secrets nicht für normale
+Diagnose oder Berichte einsetzen. Ein Profilwechsel kann bestehende Verbindungen
+unterbrechen; dieses Dokument ist keine Anweisung, das aktuelle Steuernetz zu ändern.
+Syntax und Fähigkeiten hängen auch von NetworkManager-Version und Plugin ab.
+
+HILFE:
+  # Allgemeine Syntax der installierten Fassung lesen.
+  $ nmcli help
+  # Eigenschaften und Arbeit mit Profilen nachschlagen.
+  $ nmcli connection help
+  # Offizielle Beispiele des installierten Pakets lesen.
+  $ man nmcli-examples
+
+QUELLEN:
+https://networkmanager.dev/docs/api/latest/nmcli.html
+https://networkmanager.dev/docs/api/latest/nmcli-examples.html
+https://networkmanager.dev/docs/api/latest/nm-settings-nmcli.html
+Geprüft: 2026-10-23

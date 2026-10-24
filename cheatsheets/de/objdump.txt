@@ -1,0 +1,203 @@
+TOOL: objdump – Objektdateien und Maschinencode anzeigen
+KATEGORIE: Reverse Engineering
+
+ZWECK:
+Objekt- und Programmdateien lesen: Header, Sektionen, Symbole,
+Relokationen und Maschinencode. objdump startet die untersuchte Datei nicht.
+
+VORAUSSETZUNGEN:
+GNU binutils mit passendem Architekturbackend.
+Eigene ELF-/Objektdateien; für die Übung optional ein C-Compiler.
+# Labor anlegen und öffnen
+  $ mkdir -p ~/lab/objdump
+# Arbeitsverzeichnis wählen
+  $ cd ~/lab/objdump
+# Eigenen kleinen C-Quelltext erstellen
+  $ printf 'int plus(int a,int b){return a+b;}\nint main(void){return plus(2,3);}\n' > demo.c
+# Eigenen Objektcode mit Debugdaten erstellen
+  $ cc -g -O0 -c -o demo.o demo.c
+# Eigenes Programm daraus linken
+  $ cc -g -O0 -o demo demo.o
+
+GRUNDLAGEN:
+Eine .o-Datei ist noch nicht fertig gelinkt.
+Relokationen beschreiben Stellen, die der Linker/Loader anpassen muss.
+Symbole benennen Funktionen/Daten, können aber entfernt oder optimiert sein.
+Sektionen organisieren Inhalte wie .text, .rodata, .data und .bss.
+
+Disassemblierung übersetzt Bytes gemäß einer Architektur in Instruktionen.
+-d bevorzugt als Code markierte Sektionen.
+-D versucht auch weitere Sektionen als Instruktionen darzustellen.
+Plausible Instruktionen aus Daten sind noch kein echter Programmcode.
+
+Adressen im Dump sind je nach Format virtuelle Adressen/Abschnittsbezüge,
+nicht einfach Dateioffsets.
+Ein x86-Build und ARM64-Build desselben Quelltexts sehen stark verschieden aus.
+Optimierung verändert Funktionsgrenzen und Variablenrepräsentation.
+
+Mindestens eine Anzeigeoperation wie -f, -h, -d oder -t angeben.
+-o ist bei objdump nicht das übliche Ausgabedateiargument; stdout mit >
+in einen neuen Bericht umleiten.
+
+PLATZHALTER:
+demo.o: eigener noch nicht fertig gelinkter Objektcode.
+demo: eigenes gelinktes Programm.
+plus: eigener Symbolname, zuvor in -t verifizieren.
+ADRESSE: im Dump konkret abgelesene Adresse.
+.text: Sektion, nur verwenden, wenn sie im eigenen Format existiert.
+
+SCHNELLSTART:
+# Format und Architektur lesen
+  $ objdump -f demo
+# Sektionen mit Größen und Adressen lesen
+  $ objdump -h demo
+# Symbole des eigenen Objektcodes lesen
+  $ objdump -t demo.o
+# Code des eigenen Programms disassemblieren
+  $ objdump -d demo
+# Relokationen im Objektcode neben Instruktionen anzeigen
+  $ objdump -dr demo.o
+
+BEISPIELE:
+1. Einzelne eigene Funktion begrenzen.
+# Nur das tatsächlich vorhandene Symbol plus disassemblieren
+  $ objdump -d --disassemble=plus demo
+
+2. Quelltext und Instruktionen gemeinsam betrachten.
+-g beim Kompilieren und verfügbarer Quellpfad sind Voraussetzung.
+# Debugzuordnung des eigenen Builds lesen
+  $ objdump -S -l demo
+
+3. Rohbytes einer Sektion ansehen.
+# Codebytes ohne Instruktionsinterpretation darstellen
+  $ objdump -s -j .text demo
+
+4. Dynamische Importe/Symbole untersuchen.
+Nur bei passenden dynamischen Objekten sinnvoll.
+# Dynamische Symboltabelle des eigenen Programms lesen
+  $ objdump -T demo
+
+5. Dateispezifische Header lesen.
+# Loaderbezogene Zusatzinformationen anzeigen
+  $ objdump -p demo
+
+6. Architekturabhängige Syntax auswählen.
+Intel-Syntax gilt nur für x86/x86-64, nicht für ARM64.
+# Auf einem eigenen x86-Build Intel-Syntax anfordern
+  $ objdump -d -M intel demo
+Auf einer anderen Architektur diese Option weglassen und Backendhilfe lesen.
+
+FORTGESCHRITTEN:
+Ein eigener Aufruf plus kann in demo.o eine Relokation tragen,
+während im gelinkten demo bereits ein konkretes Ziel vorhanden ist.
+-dr verbindet Instruktionsposition mit zugehöriger Linkeranpassung.
+Das ist hilfreicher als einen Nullplatzhalter als echtes Sprungziel zu deuten.
+
+Adressbereiche begrenzen die Menge, nicht die Dateigröße.
+Die Adressen müssen zum betreffenden Objekt passen.
+# Ausschnitt nur anhand zuvor gelesener eigener Adressen erzeugen
+  $ objdump -d --start-address=0x1000 --stop-address=0x1100 demo
+0x1000/0x1100 sind hier zu prüfende Beispielwerte, keine universellen
+main-Adressen. Symbolbasierte Auswahl ist für den Einstieg robuster.
+
+-C demangelt C++-Symbolnamen, verändert aber keine Programmdaten.
+# Lange Symbolnamen ohne Kürzung lesen
+  $ objdump -t -C -w demo
+
+-i zeigt unterstützte Formate/Architekturen der installierten binutils.
+Ein Cross-objdump kann für fremde Architektur erforderlich sein.
+Nicht wahllos -m setzen, wenn das Format eine gültige Architektur angibt.
+# Lokale Backendunterstützung lesen
+  $ objdump -i
+
+Automatisches Auflösen externer Debuginformationen kann je nach Version
+und Umgebung Netzverbindungen versuchen. Für reine lokale Befunde
+DEBUGINFOD_URLS leer setzen und passende no-follow-Debugoptionen der
+lokalen Version prüfen.
+# Lokale Quellen-/Debugzuordnung ohne Debuginfod-Server lesen
+  $ DEBUGINFOD_URLS= objdump -S demo
+
+OPTIONEN:
+-f                  Dateikopf und Architektur.
+-h                  Sektionsköpfe.
+-t / -T             Statische / dynamische Symboltabelle.
+-d / -D             Code / alle geeigneten Sektionen disassemblieren.
+--disassemble=NAME  Einzelnes Symbol disassemblieren.
+-r / -R             Normale / dynamische Relokationen.
+-s                  Vollständige Sektionsbytes anzeigen.
+-j SEKTION          Ausgabe auf Sektion begrenzen.
+-S / -l             Quelltext / Zeilenzuordnung mit Instruktionen.
+-C                  C++-Namen demangeln.
+-M OPTIONEN         Architekturabhängige Disassembleroptionen.
+-w                  Breite Anzeige, Namen nicht verkürzen.
+--start-address     Startadresse einer Anzeige.
+--stop-address      Ende einer Anzeige.
+
+-D ist keine stärkere Wahrheitsprüfung als -d.
+-S ist ohne Debugdaten oder passende Quellpfade begrenzt.
+-t kann nach Strip leer/unvollständig sein, während -T noch Importe zeigt.
+
+AUSGABEN LESEN:
+Ein Dump enthält typischerweise:
+Adresse <plus>:
+  Adresse:  Bytes   Instruktion Operanden
+
+Die Bytes sind Eingabedaten, Instruktion/Name sind deren Interpretation.
+*UND* in der Symboltabelle bedeutet nicht hier definiert.
+.text ist gewöhnlich Code, .rodata oft konstante Daten.
+.bss kann Speichergröße ohne entsprechende gespeicherte Nutzbytes besitzen.
+
+Eine R_* Relokation verweist auf eine nötige Linkeranpassung.
+Ein fehlender Symbolname beweist keine fehlende Funktion.
+Eine nach Inlineoptimierung verschwundene Funktion kann in Aufrufercode
+eingearbeitet sein.
+Fehlerstatus und stderr bei unbekannten Formaten/Backends lesen.
+
+FEHLERDIAGNOSE:
+"file format not recognized":
+Dateityp, Dateigröße, Kompression oder beschädigte Eingabe prüfen.
+# Eigene Eingabe unabhängig identifizieren
+  $ file demo
+
+"can't disassemble for architecture":
+Installiertes Backend fehlt oder falsches Werkzeug verwendet.
+-i lesen und passende binutils-Ausgabe wählen.
+
+Keine Quellzeilen:
+Build ohne -g, falscher Quellpfad oder Optimierung. Eigenes Lehrprogramm
+mit -g -O0 neu erzeugen, unbekannte Dateien nicht dafür ausführen.
+
+Hexwerte wirken wie Adressen, passen aber nicht zum Dateihexeditor:
+Virtuelle Adresse und Dateioffset unterscheiden; -h liefert Zuordnung.
+
+Ein großer -D-Dump enthält sinnlosen Code:
+Daten werden als Instruktionen interpretiert. Mit -d/ -j und Kontrollfluss
+auf echten Code eingrenzen.
+
+ARBEITSABLAUF:
+1. Eigene Datei identifizieren und Architektur lesen.
+2. Sektionen und Symbole erfassen.
+3. .o mit -dr untersuchen und Relokationen verstehen.
+4. Gelinkte Funktion mit --disassemble auswählen.
+5. Quell-/Zeilenzuordnung des eigenen Debugbuilds vergleichen.
+6. Befund mit Dateihash und verwendeten Optionen speichern.
+
+# Begrenzten lesbaren Funktionsbericht erzeugen
+  $ objdump -d --disassemble=plus demo > plus-bericht.txt
+# Zugehörigen Eingabehash sichern
+  $ sha256sum demo > demo.sha256
+
+GRENZEN:
+Disassemblierung zeigt keine vollständige Programmlogik oder Laufhistorie.
+Dynamisch erzeugter/verschlüsselter Code ist statisch nicht unbedingt sichtbar.
+Alle Compiler-/Analyseaufrufe sind dokumentierte Laborbeispiele, nicht ausgeführt.
+
+HILFE:
+# Lokale Optionen lesen
+  $ objdump --help
+# Backends prüfen
+  $ objdump -i
+
+QUELLEN:
+https://sourceware.org/binutils/docs/binutils/objdump.html
+Geprüft: 2026-10-23

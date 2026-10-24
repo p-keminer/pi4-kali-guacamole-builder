@@ -1,0 +1,43 @@
+/* Guacamole writes innerHeight/innerWidth inline, but Safari's visible area can
+   be smaller and panned while its keyboard is open. Clip rather than creating a
+   scroll container: native focus scrolling must not move the whole desktop. */
+.viewport.pi4-desktop-viewport,
+.viewport.pi4-shell-viewport,
+.viewport.pi4-credential-viewport {
+  position: fixed; bottom: auto; right: auto;
+  top: var(--pi4-visible-top); left: var(--pi4-visible-left);
+  width: var(--pi4-visible-width) !important;
+  height: var(--pi4-visible-height) !important;
+  overflow: clip;
+}
+/* The native Linux form stays in Safari's actual visible rectangle. Its own
+   scroll area keeps all fields/actions reachable instead of moving the outer
+   viewport that Guacamole's innerHeight poll continually attempts to realign. */
+.viewport.pi4-credential-viewport .client-status-modal {
+  position: fixed; top: var(--pi4-visible-top); left: var(--pi4-visible-left);
+  width: var(--pi4-visible-width);
+  height: max(1px, calc(var(--pi4-visible-height) - var(--pi4-toolbar-height, 0px)));
+}
+.viewport.pi4-credential-viewport .notification.parameters-required {
+  max-height: max(1px, calc(var(--pi4-visible-height) - var(--pi4-toolbar-height, 0px) - 32px));
+  overflow-y: auto; overscroll-behavior-y: contain; scroll-padding-block: 12px;
+}
+/* Keep the remote desktop's dimensions independent of the software keyboard.
+   The controls follow the visible viewport; the desktop continues behind it. */
+.client-view-content.pi4-stable-desktop > .client-body {
+  position: absolute; top: 0; left: 0; right: auto;
+  width: var(--pi4-desktop-width, 100svw);
+  height: var(--pi4-desktop-height, max(1px, calc(100svh - var(--pi4-toolbar-height, 0px))));
+}
+.client-view-content.pi4-stable-shell > .client-body {
+  position: absolute; top: 0; left: 0; right: auto; width: 100%;
+  height: max(1px, calc(var(--pi4-shell-height, var(--pi4-visible-height)) - var(--pi4-toolbar-height, 0px) - var(--pi4-toolbar-extra-height, 0px)));
+}
+/* Keep terminal rows at the top while the server acknowledges a new height.
+   Native vertical centering otherwise moves the old, shorter canvas halfway
+   down the newly expanded shell until that resize reply arrives. */
+.pi4-stable-shell .displayMiddle { vertical-align: top; }
+.client-view-content.pi4-stable-desktop > .client-bottom,
+.client-view-content.pi4-stable-shell > .client-bottom {
+  position: absolute; bottom: 0; left: 0; right: 0;
+}

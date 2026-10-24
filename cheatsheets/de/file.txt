@@ -1,0 +1,147 @@
+TOOL: file – Dateiformate, MIME-Typen und Zeichensätze einordnen
+KATEGORIE: Forensik und Dateien
+
+ZWECK:
+file beantwortet die erste Frage vor einer Analyse: Welche Art von Daten liegt
+wirklich vor? Die Endung .jpg oder .bin ist lediglich ein Name. file untersucht
+Dateisystemmerkmale, bekannte Signaturen und anschließend Textmerkmale.
+Das Ergebnis hilft bei der Wahl des nächsten Werkzeugs, führt die Datei aber
+nicht wie ein Programm aus.
+
+VORAUSSETZUNGEN:
+Das Paket file stellt Programm und Magic-Datenbank bereit. Leserechte auf die
+Eingabe reichen normalerweise. Eine aktuelle Datenbank erkennt mehr Formate;
+verschiedene Versionen können dieselbe Datei unterschiedlich beschreiben.
+Für Übungen nur selbst angelegte Dateien oder Analysekopien verwenden.
+
+GRUNDLAGEN:
+Aufbau: file [OPTIONEN] -- DATEI ...
+Die Shell ersetzt Dateimuster vor dem Aufruf. file erhält also z.B. alle Namen,
+die zu lab/*.bin passen. Ein Verzeichnis wird nicht automatisch rekursiv gelesen.
+
+Die Magic-Datenbank enthält Regeln für Bytefolgen, Positionen und Struktur.
+Ein Treffer wie ELF beschreibt mehr als nur eine Dateiendung. Texttests können
+einen Zeichensatz vermuten; das ist bei kurzen oder gemischten Daten unsicher.
+
+MIME-Typen wie text/plain oder application/pdf sind maschinenlesbare Einordnungen.
+Der MIME-Zeichensatz, etwa us-ascii, ist eine zweite Information. Er ist kein
+Beweis, dass jede Anwendung den Inhalt korrekt oder ungefährlich verarbeiten kann.
+
+PLATZHALTER:
+lab-dateien/ ist ein eigener Arbeitsordner. lab.bin bezeichnet eine Kopie.
+lab-typen.txt ist ein neuer Bericht. Bindestriche am Namensanfang sind möglich;
+-- trennt daher Optionen von Dateinamen.
+
+SCHNELLSTART:
+  # Einen kleinen eigenen Text als kontrollierte Übung anlegen
+  $ mkdir -p lab-dateien
+  # Bekannten Inhalt schreiben; > ersetzt die genannte Übungsdatei
+  $ printf 'Hallo Labor\n' > lab-dateien/notiz.txt
+  # Zunächst die normale Formatbeschreibung lesen
+  $ file -- lab-dateien/notiz.txt
+  # Dieselbe Datei als MIME-Typ plus Zeichensatz einordnen
+  $ file --mime -- lab-dateien/notiz.txt
+Erwartbar ist eine Beschreibung als ASCII-Text. Der konkrete Wortlaut hängt von
+Version und Locale ab. Die Datei wurde hier absichtlich selbst erzeugt.
+
+BEISPIELE:
+  # Eine unbekannte Kopie vor weiteren Parsern grob einordnen
+  $ file -- lab.bin
+  # Nur den MIME-Typ ausgeben, etwa für ein nachfolgendes Skript
+  $ file --mime-type -- lab.bin
+  # Ausschließlich die vermutete Zeichenkodierung ausgeben
+  $ file --mime-encoding -- lab.bin
+  # Bei genau einer Datei den Namenspräfix weglassen
+  $ file -b -- lab-dateien/notiz.txt
+  # Einige ausdrücklich ausgewählte Dateien in einem Aufruf prüfen
+  $ file -- lab-dateien/notiz.txt lab.bin
+  # Lesenden Bericht sichern und anschließend ansehen
+  $ file -- lab-dateien/* > lab-typen.txt
+  # Den Bericht seitenweise öffnen
+  $ less lab-typen.txt
+-b ist bei mehreren Dateien zum menschlichen Lesen oft unpraktisch: Die Zuordnung
+zwischen Name und Ergebnis geht verloren. Das Werkzeug wird dadurch nicht genauer.
+
+FORTGESCHRITTEN:
+  # Nach dem ersten passenden Magic-Treffer weitere mögliche Treffer zulassen
+  $ file -k -- lab.bin
+  # In eine unterstützte komprimierte Labdatei hineinschauen
+  $ file -z -- lab-archiv.gz
+  # Statt der Standarddatenbank eine eigene geprüfte Magic-Datei verwenden
+  $ file -m lab.magic -- lab.bin
+  # Dateinamen robust mit find übergeben, auch bei Leerzeichen oder Zeilenumbrüchen
+  $ find lab-dateien -type f -exec file -- {} +
+  # Linkziel bewusst untersuchen statt nur die Symlink-Art zu berichten
+  $ file -L -- lab-link
+-z ist keine allgemeine Archivauflistung. Es kann Entpacklogik bzw. zusätzliche
+Hilfsprogramme nutzen. Für unbekannte komprimierte Inhalte in einer getrennten
+Analyseumgebung arbeiten. -k kann mehrere überlappende Hinweise erzeugen.
+
+OPTIONEN:
+  -b / --brief: keinen Dateinamen vor die Beschreibung setzen.
+  -i / --mime: MIME-Typ und Zeichensatz ausgeben.
+  --mime-type: nur den Medientyp ausgeben.
+  --mime-encoding: nur die vermutete Textkodierung ausgeben.
+  -k / --keep-going: nach dem ersten Treffer weitere Regeln berücksichtigen.
+  -L / --dereference: symbolischen Links folgen.
+  -h / --no-dereference: symbolischen Links nicht folgen.
+  -z / --uncompress: unterstützte komprimierte Inhalte mit untersuchen.
+  -Z: bei solcher Dekompression nur den Inhalt beschreiben, nicht die Hülle.
+  -m DATEI: andere bzw. eigene Magic-Regeln verwenden.
+  -f DATEI: Dateinamen aus einer Liste lesen, ein Name pro Zeile.
+  -F TEXT: Trenner zwischen Dateiname und Beschreibung ändern.
+  -0: NUL nach dem Namen ausgeben; zweimal -0 trennt auch das Ergebnis mit NUL.
+  --version: Programm- und Datenbankinformationen lesen.
+  --: alle folgenden Argumente als Dateinamen behandeln.
+-f ist keine NUL-Liste. Für beliebige Dateinamen eignet sich find -exec ... {} +
+besser als eine durch Zeilenumbrüche mehrdeutige Namensliste.
+
+AUSGABEN LESEN:
+Illustrativ, kein auf deinem System gemessener Befund:
+  notiz.txt: ASCII text
+  archiv.zip: Zip archive data, ...
+  programm: ELF 64-bit LSB executable, ARM aarch64, ...
+  unbekannt: data
+
+ELF benennt ein Binärformat, 64-bit die Klasse, LSB die Byte-Reihenfolge und
+ARM aarch64 die Zielarchitektur. Das sagt noch nicht, ob das Programm startet.
+data bedeutet: Keine spezifischere Regel hat gegriffen. Es bedeutet weder
+verschlüsselt noch leer. application/octet-stream ist ähnlich unspezifisch.
+
+FEHLERDIAGNOSE:
+Datei wird nicht gefunden:
+  Mit pwd und dem tatsächlichen Namen prüfen, ob der relative Pfad stimmt.
+  Dateinamen zitieren und Groß-/Kleinschreibung beachten.
+Permission denied:
+  Leserecht und Zugriffsrechte der übergeordneten Verzeichnisse prüfen.
+  Nicht automatisch mit sudo fortsetzen, wenn die Quelle gar nicht gemeint war.
+Nur die Symlinkbeschreibung erscheint:
+  Das kann der gewählte Linkmodus sein. Mit -L bewusst das Ziel prüfen.
+Falsches oder sehr allgemeines Format:
+  Version/Datenbank prüfen, erste Bytes mit xxd lesen, zweite Methode verwenden.
+  Beschädigte Header und Polyglott-Dateien können widersprüchliche Hinweise liefern.
+Ein Muster lab/*.bin wird wörtlich als fehlende Datei gemeldet:
+  Die Shell fand eventuell keinen Treffer; Ordner und Muster zuerst kontrollieren.
+
+ARBEITSABLAUF:
+1. Original und Kopie benennen; mit sha256sum eine Ausgangsprüfsumme festhalten.
+2. file auf genau diese Kopie anwenden, Wortlaut und Version protokollieren.
+3. MIME-Ausgabe getrennt lesen, wenn eine automatisierte Sortierung geplant ist.
+4. Mit xxd/strings den Hinweis bestätigen; bei Containern deren Inhalte gezielt lesen.
+5. Erst dann den passenden PDF-, APK-, ELF- oder Archivparser auswählen.
+6. Bei widersprüchlichen Ergebnissen beide Befunde erhalten, nicht einen löschen.
+
+GRENZEN:
+file ist ein Klassifikator, kein Virenscanner und kein Vollständigkeitsnachweis.
+Signaturen lassen sich nachbilden; eine ungefährlich wirkende Beschreibung schützt
+nicht vor Parserfehlern nachfolgender Werkzeuge. Rekursion ist Aufgabe des Aufrufers.
+
+HILFE:
+  # Kurzoptionen der tatsächlich installierten Fassung lesen
+  $ file --help
+  # Bedeutung der Magic-Regeln und Formaterkennung nachschlagen
+  $ man file
+QUELLEN:
+https://manpages.debian.org/trixie/file/file.1.en.html
+https://manpages.debian.org/trixie/libmagic1t64/magic.5.en.html
+Geprüft: 2026-10-23

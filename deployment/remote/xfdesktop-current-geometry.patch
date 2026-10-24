@@ -1,0 +1,74 @@
+--- a/src/xfdesktop-backdrop-manager.c
++++ b/src/xfdesktop-backdrop-manager.c
+@@ -196,12 +196,6 @@
+     return monitor->identifier;
+ }
+ 
+-static GdkRectangle *
+-monitor_get_device_geometry(Monitor *monitor) {
+-    g_return_val_if_fail(monitor != NULL, NULL);
+-    return &monitor->device_geometry;
+-}
+-
+ static Monitor *
+ monitor_get(GPtrArray *monitors, guint index) {
+     g_return_val_if_fail(monitors != NULL, NULL);
+@@ -705,6 +699,22 @@
+     }
+ }
+ 
++/* Read current geometry at render time rather than relying on notify order.
++ * Narrow backport of the geometry reads in upstream commit 801ec7e1ddd5. */
++static void
++compute_spanning_geometry(XfdesktopBackdropManager *manager, GdkRectangle *geometry) {
++    GList *monitors = xfw_screen_get_monitors(manager->xfw_screen);
++    *geometry = (GdkRectangle){ 0 };
++    if (monitors != NULL) {
++        xfw_monitor_get_physical_geometry(XFW_MONITOR(monitors->data), geometry);
++        for (GList *l = monitors->next; l != NULL; l = l->next) {
++            GdkRectangle geom;
++            xfw_monitor_get_physical_geometry(XFW_MONITOR(l->data), &geom);
++            gdk_rectangle_union(&geom, geometry, geometry);
++        }
++    }
++}
++
+ static void
+ screen_monitor_removed(XfwScreen *screen, XfwMonitor *xfwmonitor, XfdesktopBackdropManager *manager) {
+     for (guint i = 0; i < manager->monitors->len; ++i) {
+@@ -732,7 +742,8 @@
+     g_return_if_fail(monitor != NULL);
+     g_return_if_fail(callback != NULL);
+ 
+-    GdkRectangle region = *monitor_get_device_geometry(monitor);
++    GdkRectangle region;
++    xfw_monitor_get_physical_geometry(monitor->xfwmonitor, &region);
+     if (!is_spanning) {
+         region.x = region.y = 0;
+     }
+@@ -903,11 +914,11 @@
+     GFile *image_file = image_filename != NULL ? g_file_new_for_path(image_filename) : NULL;
+     g_free(image_filename);
+ 
+-    GdkRectangle *geom;
++    GdkRectangle geom;
+     if (is_spanning) {
+-        geom = &manager->screen_geometry;
++        compute_spanning_geometry(manager, &geom);
+     } else {
+-        geom = monitor_get_device_geometry(monitor);
++        xfw_monitor_get_physical_geometry(monitor->xfwmonitor, &geom);
+     }
+ 
+     RenderData *rdata = g_new0(RenderData, 1);
+@@ -937,8 +948,8 @@
+                               &color2,
+                               image_style,
+                               image_file,
+-                              geom->width,
+-                              geom->height,
++                              geom.width,
++                              geom.height,
+                               render_finished,
+                               rdata);
+ }

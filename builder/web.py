@@ -11,7 +11,8 @@ import time
 import webbrowser
 
 from .config import ConfigError, validate
-from .packages import read_bundle
+from . import components as component_bundle
+from . import defaults
 
 REPO = Path(__file__).resolve().parent.parent
 BASE = json.loads((REPO / "base-image.json").read_text())
@@ -35,42 +36,44 @@ class Application:
         self.cancel_file = None
         self.picking_image = False
 
-    def start(self, payload, download_only=False):
-        config = {}
-        if not download_only:
-            config = {"ssid": payload.get("ssid"), "devices": payload.get("devices")}
-            if "keyboard_layout" in payload:
-                config["keyboard_layout"] = payload["keyboard_layout"]
-            if self.remote_enabled:
-                config["remote"] = payload.get("remote")
-            elif "remote" in payload:
-                raise ConfigError("Dieser Builder erstellt ausschließlich das Steuer-WLAN.")
-            validate(config)
+    def start(self, payload):
+        allowed = {"image", "ssid", "devices", "keyboard_layout", "fan", "remote", "hostname"}
+        if not isinstance(payload, dict) or set(payload) - allowed:
+            raise ConfigError("Ungültige Imagebau-Anfrage.")
+        selected = defaults.selections(include_fan="fan" in payload)
+        components = component_bundle.load_selected(selected)
+        config = {"components": [dict(id=item.id, version=item.version, sha256=item.sha256,
+                                     archive=str(Path(item.archive).resolve())) for item in selected],
+                  "ssid": payload.get("ssid"), "devices": payload.get("devices")}
+        if "keyboard_layout" in payload:
+            config["keyboard_layout"] = payload["keyboard_layout"]
+        if "hostname" in payload:
+            config["hostname"] = payload["hostname"]
+        if "fan" in payload:
+            config["fan"] = payload["fan"]
+        if self.remote_enabled:
+            config["remote"] = payload.get("remote")
+        elif "remote" in payload:
+            raise ConfigError("Dieser Builder erstellt ausschließlich das Steuer-WLAN.")
+        validate(config)
         image = Path(payload.get("image", ""))
         if not image.is_file():
             raise ConfigError("Vorhandene Kali-Imagedatei auswählen.")
-        packages = payload.get("packages", "")
-        if not isinstance(packages, str):
-            raise ConfigError("Ungültiger Paketordner.")
-        packages = Path(packages) if packages.strip() and not download_only else None
-        if packages:
-            read_bundle(packages, BASE["sha256"], include_remote=self.remote_enabled)
+        packages = defaults.cached_packages(BASE["sha256"], components, include_remote=self.remote_enabled)
         with self.lock:
             if self.state["status"] == "running" or self.picking_image:
                 raise ConfigError("Laufenden Imagebau oder Dateiauswahl zuerst abschließen.")
-            category = "cache" if download_only else "dist"
-            prefix = "packages-" if download_only else "build-"
-            output = REPO / category / (time.strftime(prefix + "%Y%m%d-%H%M%S-") + secrets.token_hex(3))
+            output = REPO / "dist" / (time.strftime("build-%Y%m%d-%H%M%S-") + secrets.token_hex(3))
             output.mkdir(parents=True)
             self.cancel_file = output / "cancel.request"
             self.state = {"status": "running", "percent": 0, "message": "Bauumgebung starten",
-                          "operation": "packages" if download_only else "image"}
-            threading.Thread(target=self.worker, args=(image, output, config, packages, download_only), daemon=True).start()
+                          "operation": "image"}
+            threading.Thread(target=self.worker, args=(image, output, config, packages), daemon=True).start()
 
     def pick_image(self, initial, kind="image", language="de"):
         if not isinstance(initial, str):
             raise ConfigError("Ungültiger Dateipfad.")
-        if kind not in ("image", "packages"):
+        if kind != "image":
             raise ConfigError("Ungültige Dateiauswahl.")
         if language not in ("de", "en"):
             raise ConfigError("Ungültige Sprache.")
@@ -90,15 +93,15 @@ class Application:
             with self.lock:
                 self.picking_image = False
 
-    def worker(self, image, output, config, packages=None, download_only=False):
+    def worker(self, image, output, config, packages=None):
         try:
+            config = {**config}
+            if "components" in config:
+                config["components"] = [{**item, "archive": linux_path(item["archive"])}
+                                        for item in config["components"]]
             args = ["python3", "-m", "builder.image", "--image", linux_path(image),
                     "--output", linux_path(output), "--cancel-file", linux_path(self.cancel_file)]
-            if download_only:
-                args += ["--download-packages"]
-                if self.remote_enabled:
-                    args += ["--with-remote"]
-            elif packages:
+            if packages:
                 args += ["--packages", linux_path(packages)]
             if os.name == "nt":
                 args = ["wsl.exe", "-d", "Ubuntu-24.04", "-u", "root", "--cd", linux_path(REPO), "--exec", *args]
@@ -126,7 +129,7 @@ class Application:
                 if self.state["status"] == "running" or (code and self.state["status"] == "complete"):
                     self.state.update(status="failed", message="Bauprozess fehlgeschlagen. worker.log im Ausgabeordner prüfen.")
                 if self.state["status"] == "complete":
-                    self.state["output"] = str(output / ("packages" if download_only else "pi4-wlan.img.xz"))
+                    self.state["output"] = str(output / "pi4-wlan.img.xz")
         except Exception as error:
             with self.lock:
                 self.state.update(status="failed", message=str(error))
@@ -136,7 +139,6 @@ class Application:
             if self.state["status"] == "running" and self.cancel_file:
                 self.cancel_file.touch()
                 self.state["message"] = "Abbruch angefordert; Imagekopie wird ausgehängt"
-
 
 def serve(open_browser=True, remote_enabled=True):
     app = Application(remote_enabled=remote_enabled)
@@ -186,8 +188,6 @@ def serve(open_browser=True, remote_enabled=True):
                 payload = json.loads(self.rfile.read(size))
                 if self.path == "/api/build":
                     app.start(payload)
-                elif self.path == "/api/packages":
-                    app.start(payload, download_only=True)
                 elif self.path == "/api/cancel":
                     app.cancel()
                 elif self.path == "/api/browse":

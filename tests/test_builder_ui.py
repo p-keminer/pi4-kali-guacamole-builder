@@ -18,6 +18,25 @@ BROWSER = next((str(path) for path in (
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
 ) if path and Path(path).is_file()), None)
 
+# Reviewed English diagnostics from tor_provider.py. Keep this explicit: a new
+# or changed backend message must still receive a translation review. The
+# collector substitutes "diagnostic" for dynamic details in these examples.
+ENGLISH_DIAGNOSTICS = {
+    "A Tor provider cache requires the selected Tor component.",
+    "Cannot determine the installed Tor version.",
+    "Installed Tor does not match the reviewed provider version: diagnostic.",
+    "Managed Tor provider file was replaced: diagnostic",
+    "Refusing to downgrade installed Tor diagnostic to diagnostic.",
+    "Refusing to overwrite an existing Tor provider file: diagnostic",
+    "The fixed Tor provider files are missing or unsafe.",
+    "The fixed Tor provider lock or public key has changed.",
+    "Tor package cache does not match the reviewed provider/key; download a new package bundle.",
+    "Tor package cache requires diagnostic; download a new package bundle.",
+    "Tor provider path leaves the working copy.",
+    "Tor provider public key changed during preparation.",
+    "Tor provider requires a mounted working copy.",
+}
+
 
 def visible_backend_messages():
     """Representative values of the actual validation/progress message contract."""
@@ -76,8 +95,10 @@ window.addEventListener('load', async () => {
     } else {
       assert(!document.querySelector('#remote-username'), 'Internal username must not be a field');
       const first = document.querySelector('.device');
+      const hostname = document.querySelector('#hostname');
+      assert(hostname.value === 'kali-pi4', 'Hostname default missing');
+      hostname.value = 'Field-Pi';
       document.querySelector('#ssid').value = 'Test network';
-      document.querySelector('#packages').value = 'fixture/packages';
       first.querySelector('[name=name]').value = 'My phone';
       first.querySelector('[name=mac]').value = '02:11:22:33:44:55';
       first.querySelector('[name=password]').value = 'WiFi1234';
@@ -89,6 +110,8 @@ window.addEventListener('load', async () => {
       assert(JSON.stringify(snapshot()) === before, 'Language switch altered inputs or their states');
       assert(first === document.querySelector('.device'), 'Device DOM replaced');
       assert(document.querySelector('#build').textContent === 'Build image', 'Button label not translated');
+      assert(document.querySelector('label[for=hostname]').textContent === 'Device name (hostname)', 'Hostname label not translated');
+      assert(!hostname.hasAttribute('aria-describedby') && !document.querySelector('#hostname-help'), 'Obsolete hostname help remains');
       assert(document.querySelector('#reveal-guacamole').getAttribute('aria-label') === 'Hide Guacamole password', 'Eye state lost');
       document.querySelector('#add').click();
       assert(document.querySelector('#devices').lastElementChild.querySelector('[data-i18n]').textContent === 'Name', 'New device language wrong');
@@ -102,13 +125,51 @@ window.addEventListener('load', async () => {
       document.querySelector('[data-language=de]').click();
       assert(name.validationMessage === 'Dieses Feld ausfüllen.', 'Validation did not switch back');
       name.value = 'My phone'; name.dispatchEvent(new Event('input', {bubbles:true}));
+      hostname.value = 'invalid/name';
+      const beforeInvalidHostname = window.fixtureRequests.length;
+      await document.querySelector('#builder').onsubmit({preventDefault(){}});
+      assert(window.fixtureRequests.length === beforeInvalidHostname, 'Invalid hostname reached builder');
+      assert(document.activeElement === hostname && hostname.getAttribute('aria-invalid') === 'true', 'Hostname error not focused/marked');
+      assert(hostname.getAttribute('aria-describedby') === 'message', 'Hostname error association missing');
+      setLanguage('en');
+      assert(hostname.validationMessage.startsWith('Device name:'), 'Hostname error not translated');
+      hostname.value = 'Field-Pi'; hostname.dispatchEvent(new Event('input', {bubbles:true}));
+      assert(hostname.getAttribute('aria-invalid') === 'false' && !hostname.hasAttribute('aria-describedby'), 'Hostname error did not clear');
       for (const [selectedLanguage, layout] of [['de','de'],['en','us']]) {
         document.querySelector(`[data-language=${selectedLanguage}]`).click();
         await document.querySelector('#builder').onsubmit({preventDefault(){}});
         assert(window.fixtureRequests.at(-1).payload.keyboard_layout === layout, 'Image keyboard does not match active language');
+        assert(window.fixtureRequests.at(-1).payload.hostname === 'field-pi', 'Hostname did not reach build payload');
         display({status:'idle',percent:0,message:'Bereit'});
       }
       const status = document.querySelector('#status');
+      assert(!document.querySelector('#packages') && !document.querySelector('#components-folder'), 'Manual package/component controls remain');
+      assert(document.querySelector('#fan-settings').hidden && document.querySelector('#fan-on').disabled, 'Fan must be omitted by default');
+      await document.querySelector('#builder').onsubmit({preventDefault(){}});
+      assert(!Object.hasOwn(window.fixtureRequests.at(-1).payload,'fan'), 'Unchecked fan sent a policy');
+      assert(!Object.hasOwn(window.fixtureRequests.at(-1).payload,'components') && !Object.hasOwn(window.fixtureRequests.at(-1).payload,'packages'), 'UI sent manual build internals');
+      display({status:'idle',percent:0,message:'Bereit'});
+      document.querySelector('#fan-enabled').click();
+      assert(!document.querySelector('#fan-settings').hidden && !document.querySelector('#fan-on').disabled, 'Selecting fan did not enable thresholds');
+      document.querySelector('#fan-on').value = '65'; document.querySelector('#fan-off').value = '55';
+      setLanguage('de'); setLanguage('en');
+      assert(document.querySelector('#fan-enabled').checked && document.querySelector('#fan-on').value === '65', 'Language change lost fan settings');
+      assert(document.querySelector('#fan-heading').textContent === 'Fan control', 'Fan heading not translated');
+      document.querySelector('#fan-off').value = '65';
+      const calls = window.fixtureRequests.length;
+      await document.querySelector('#builder').onsubmit({preventDefault(){}});
+      assert(window.fixtureRequests.length === calls, 'Invalid fan thresholds reached builder');
+      document.querySelector('#fan-off').value = '55';
+      document.querySelector('#fan-off').dispatchEvent(new Event('input',{bubbles:true}));
+      await document.querySelector('#builder').onsubmit({preventDefault(){}});
+      assert(JSON.stringify(window.fixtureRequests.at(-1).payload.fan) === JSON.stringify({enabled:true,on_celsius:65,off_celsius:55}), 'Custom fan policy lost');
+      assert([...document.querySelectorAll('#fan-settings input')].every(input => input.disabled), 'Build did not lock fan controls');
+      display({status:'idle',percent:0,message:'Bereit'});
+      document.querySelector('#fan-enabled').click();
+      assert(document.querySelector('#fan-settings').hidden && document.querySelector('#fan-on').disabled, 'Deselecting fan left thresholds active');
+      await document.querySelector('#builder').onsubmit({preventDefault(){}});
+      assert(!Object.hasOwn(window.fixtureRequests.at(-1).payload,'fan'), 'Deselected fan still sent a policy');
+      display({status:'idle',percent:0,message:'Bereit'});
       display({status:'running',percent:68,message:'Desktop und Shell einrichten',operation:'image'});
       const runningBefore = JSON.stringify(snapshot());
       document.querySelector('[data-language=en]').click();
@@ -120,7 +181,16 @@ window.addEventListener('load', async () => {
       document.querySelector('[data-language=de]').click();
       assert(document.querySelector('#message').textContent.startsWith('Steuergerät 2:'), 'Original error lost');
       document.querySelector('[data-language=en]').click();
-      for (const message of window.backendMessages) assert(translate(message) !== message, 'Missing message translation: ' + message);
+      const englishDiagnostics = new Set(window.englishDiagnostics);
+      const missingTranslations = [], changedDiagnostics = [];
+      for (const message of window.backendMessages) {
+        const translated = translate(message);
+        if (englishDiagnostics.has(message)) {
+          if (translated !== message) changedDiagnostics.push(message);
+        } else if (translated === message) missingTranslations.push(message);
+      }
+      assert(!changedDiagnostics.length, 'English diagnostic must pass through unchanged: ' + changedDiagnostics.join('\n'));
+      assert(!missingTranslations.length, 'Missing message translation: ' + missingTranslations.join('\n'));
       localStorage.setItem('fixture-reload', 'yes');
       location.reload();
       return;
@@ -130,7 +200,10 @@ window.addEventListener('load', async () => {
 });
 </script>"""
         source = source.replace("<script>", fixture + "<script>", 1)
-        source = source.replace("</html>", "<script>window.backendMessages=" + json.dumps(visible_backend_messages()) + ";</script>" + checks + "</html>")
+        backend_messages = visible_backend_messages()
+        self.assertFalse(ENGLISH_DIAGNOSTICS - set(backend_messages), "Obsolete English diagnostic examples; review the explicit passthrough list")
+        source = source.replace("</html>", "<script>window.backendMessages=" + json.dumps(backend_messages)
+            + ";window.englishDiagnostics=" + json.dumps(sorted(ENGLISH_DIAGNOSTICS)) + ";</script>" + checks + "</html>")
         with tempfile.TemporaryDirectory(prefix="pi4-ui-test-") as temporary:
             folder = Path(temporary)
             page = folder / "fixture.html"

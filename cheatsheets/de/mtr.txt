@@ -1,0 +1,153 @@
+TOOL: mtr – Wiederholte Pfadproben, Verlust und Laufzeiten richtig vergleichen
+KATEGORIE: Netzwerk
+
+ZWECK:
+Eine einmalige Routeansicht um mehrere kleine Messzyklen ergänzen.
+Fehlende Zwischenhop-Antworten von Verlust bis zum eigenen Ziel unterscheiden
+und einen nachvollziehbaren Bericht erzeugen.
+
+VORAUSSETZUNGEN:
+mtr mit funktionsfähigem mtr-packet-Helfer und vorgesehenen Berechtigungen.
+Eigene Labroute sowie bekannte eigene Dienstports.
+Begrenzter Berichtmodus statt ungeplanter unbegrenzter Langmessung.
+
+GRUNDLAGEN:
+Ein Messzyklus umfasst mehrere Hops. -c 10 erzeugt deshalb nicht nur zehn Pakete.
+Wartezeiten und Pfadlänge beeinflussen Dauer und Verkehr.
+
+Die RTT eines Routers enthält dessen gesamten Antwortweg.
+Ein Router kann seine eigenen Diagnoseantworten drosseln und Nutzpakete
+trotzdem weiterleiten. Besonders wichtig ist deshalb die Zielzeile.
+
+-r erzeugt nach den Messzyklen eine Abschlussübersicht.
+Ohne Berichtoption kann eine laufend aktualisierte Terminalansicht entstehen.
+Eine kleine Stichprobe ist keine dauerhafte Verfügbarkeitsquote.
+
+TCP und ICMP können verschieden beantwortet oder geroutet werden.
+Ein anderer Probenport ist kein Ersatz für eine echte Anwendungstransaktion.
+
+PLATZHALTER:
+198.51.100.10 ist ein eigenes geroutetes Labziel.
+443 ist dessen bekannter TLS-Port; 33434 ein eigener UDP-Diagnoseport.
+lab-mtr.txt und lab-mtr.json sind neue lokale Berichtsdateien.
+
+SCHNELLSTART:
+  # Nach fünf Zyklen einen numerischen Abschlussbericht erzeugen.
+  $ mtr -r -n -c 5 198.51.100.10
+  # Breite Berichtsspalten für die gleiche kleine Probe verwenden.
+  $ mtr -r -w -n -c 5 198.51.100.10
+
+BEISPIELE:
+1. Eine kleine wiederholbare Basis erfassen.
+  # Fünf Zyklen mit normalem größerem Probeabstand vergleichen.
+  $ mtr -r -n -c 5 -i 2 198.51.100.10
+Parameter und Zeitpunkt notieren. Nicht gleichzeitig Ziel, Protokoll und
+Abstand ändern und anschließend eine einzige Ursache behaupten.
+
+2. Den bekannten eigenen TCP-Port vergleichen.
+  # TCP-SYN-Diagnose zum freigegebenen eigenen Dienstport wählen.
+  $ mtr -r -n -c 5 -T -P 443 198.51.100.10
+Das prüft weder Zertifikatsvertrauen noch eine HTTP-Antwort.
+Unterschiede zu ICMP zunächst als Unterschiede der Diagnoseproben festhalten.
+
+3. UDP als ausdrücklich anderen Vergleich auswählen.
+  # Nur den vereinbarten UDP-Diagnoseport mit wenigen Zyklen benutzen.
+  $ mtr -r -n -c 5 -u -P 33434 198.51.100.10
+Eine ausbleibende UDP-Zielantwort ist mehrdeutig. Die Probe enthält keine
+inhaltlich gültige Anfrage an einen beliebigen Anwendungsdienst.
+
+4. Text und strukturierte Ergebnisse dokumentieren.
+  # Kleinen numerischen Bericht lokal speichern.
+  $ mtr -r -n -c 10 -i 2 198.51.100.10 > lab-mtr.txt
+  # Bei einer unterstützten Fassung JSON für eigene Auswertung erzeugen.
+  $ mtr -j -n -c 5 198.51.100.10 > lab-mtr.json
+Das konkrete JSON-Schema zuerst ansehen. Ausgerichtete Spalten nicht blind
+durch Leerzeichen aufteilen, wenn Namen oder Felder variieren können.
+
+FORTGESCHRITTEN:
+Den sichtbaren Pfad bewusst begrenzen.
+  # Höchstens zehn TTL-Stufen mit fünf Zyklen untersuchen.
+  $ mtr -r -n -m 10 -c 5 198.51.100.10
+Liegt das Ziel dahinter, fehlt seine Zielzeile. Ein abgeschnittener Bericht
+belegt deshalb keine Ende-zu-Ende-Verlustquote.
+
+Familie und Quellroute eindeutig halten.
+  # IPv4 ausdrücklich für den numerischen Zielhost verwenden.
+  $ mtr -4 -r -n -c 5 198.51.100.10
+  # Vorher die gewöhnliche Kernelentscheidung lesen.
+  $ ip route get 198.51.100.10
+Mehrere Uplinks und Policy Routing können unterschiedliche Ergebnisse erklären.
+Die lokale Quelle gehört zum eigenen Messprotokoll.
+
+Einen bewussten interaktiven kurzen Vergleich beobachten.
+  # Terminalansicht starten; q beendet die eigene Messung.
+  $ mtr -t -n 198.51.100.10
+Diese Variante ist hier nicht zeitlich begrenzt. Für geteilte Belege den
+vorhersehbaren Berichtmodus verwenden und tatsächliche Dauer nennen.
+
+Messreihen nicht nur anhand des schlechtesten Einzelwerts bewerten.
+Ein einzelner Ausreißer bei zehn Proben ist etwas anderes als steigender
+Verlust und hohe RTT bis zum Ziel über mehrere gleiche kurze Fenster.
+
+OPTIONEN:
+-r: Abschlussbericht; -w: breite Ausgabe, kein anderes Probeverfahren.
+-c N: Zyklen, nicht gesamte Paketanzahl.
+-n: keine Reverse-DNS-Auflösung der Hopadressen.
+-i SEK: Probeabstand; normale Diagnose braucht keine extrem kurzen Intervalle.
+-T / -u: TCP beziehungsweise UDP statt gewöhnlicher ICMP-Proben.
+-P PORT: Zielport für TCP/UDP; kein Portscanbereich.
+-m N: Hopgrenze; -4/-6: ausdrückliche Adressfamilie.
+-j: JSON-Ausgabe, soweit die installierte Fassung sie bereitstellt.
+
+AUSGABEN LESEN:
+Illustrativ, keine reale Messung:
+  Hop 1: Loss% 0.0  Snt 10  Avg 0.8  Best 0.6  Wrst 1.1  StDev 0.2
+  Hop 2: Loss% 50.0 Snt 10  Avg 1.3
+  Ziel:  Loss% 0.0  Snt 10  Avg 2.2
+Der Zwischenhop hat nur die Hälfte der Diagnoseproben beantwortet.
+Da das Ziel vollständig antwortet, sind daraus keine 50% Nutzdatenverlust belegt.
+
+Snt ist die Anzahl Proben für diese Zeile.
+Avg beschreibt die mittlere empfangene RTT, Best/Wrst die Extremwerte.
+Wenige empfangene Antworten können einen scheinbar guten Durchschnitt verzerren.
+
+FEHLERDIAGNOSE:
+Failure to start mtr-packet / Permission denied: vorgesehenen Helfer und seine
+Paketberechtigungen prüfen. Nicht Systemschutz pauschal deaktivieren.
+
+???-Hops: Antworten fehlen oder der Pfad ist teilweise unsichtbar.
+Ziel und echten Dienst dennoch separat prüfen.
+
+Zwischenverlust ohne Zielverlust: Antwortdrosselung ist plausibel.
+Keine Geräteänderung allein aus einer solchen Zeile ableiten.
+
+Verlust setzt sich bis zum Ziel fort: Störung möglich, aber Rückwege,
+Lastverteilung und Antwortpriorität weiterhin auseinanderhalten.
+Mit eigenen Logs im gleichen Zeitfenster vergleichen.
+
+TCP anders als ICMP: Parameter und Zeit dokumentieren.
+Weder Filterumgehung noch bessere Anwendungsfunktion daraus ableiten.
+
+ARBEITSABLAUF:
+1. Eigenes Ziel und tatsächlich benötigten Dienst bestimmen.
+2. Fünf bis zehn numerische Zyklen mit normalem Abstand erfassen.
+3. Zuerst Zielzeile, dann Fortsetzung möglicher Zwischenverluste lesen.
+4. Bei Bedarf einen begrenzten Protokollvergleich unter sonst gleichen Bedingungen
+machen.
+5. Reale Clientantwort und eigene Routerlogs zeitlich zuordnen.
+6. Schlussfolgerung auf Messfenster, Familie und Probeart begrenzen.
+
+GRENZEN:
+mtr ist keine Bandbreitenmessung und keine vollständige Routerüberwachung.
+Kleine Stichproben ergeben keine Langzeitgarantie.
+Wechselnde Hopadressen können Lastverteilung statt Geräteausfall bedeuten.
+
+HILFE:
+  # Lokale Ausgabe- und Probeoptionen nachlesen.
+  $ mtr --help
+  # Felder und Betriebsarten ausführlich nachschlagen.
+  $ man mtr
+
+QUELLEN:
+https://github.com/traviscross/mtr/blob/master/man/mtr.8.in
+Geprüft: 2026-10-23

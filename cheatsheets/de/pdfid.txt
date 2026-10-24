@@ -1,0 +1,212 @@
+TOOL: pdfid – PDF-Strukturen für eine erste Sichtung zählen
+KATEGORIE: Dokumentanalyse
+
+ZWECK:
+PDFdateien zuerst grob inventarisieren: interessante Schlüsselwörter,
+Objekt-/Streamzahlen und zusätzliche Strukturhinweise.
+PDFiD ist Triage, kein vollständiger PDFparser und kein Sicherheitszertifikat.
+
+VORAUSSETZUNGEN:
+PDFiD; Kali kann den Wrapper pdfid bereitstellen.
+Upstreamskript heißt pdfid.py und kann ausdrücklich mit Python gestartet werden.
+Eigene lokal erzeugte PDFkopie, etwa Export eines eigenen Textdokuments.
+Keinen unbekannten PDFinhalt im Browser/Viewer für diese Übung öffnen.
+# Eigenes Labor anlegen
+  $ mkdir -p ~/lab/pdfid/berichte
+# Eigene PDFkopie übernehmen
+  $ cp ~/lab/eigenes-dokument.pdf ~/lab/pdfid/eingabe.pdf
+# Labor öffnen
+  $ cd ~/lab/pdfid
+# Originalhash speichern
+  $ sha256sum eingabe.pdf > eingabe.sha256
+
+GRUNDLAGEN:
+PDF besteht aus Objekten, Referenzen, Streams und Verwaltungsstrukturen.
+Namen beginnen mit /, etwa /Page oder /JavaScript.
+Streams können komprimierte Bild-/Text-/Programmdaten enthalten.
+Objektstreams können weitere Objekte verpacken.
+
+PDFiD zählt ausgewählte Byte-/Namensmerkmale und normalisiert manche
+Namenskodierungen. Ein Escape wie #xx kann den sichtbaren Text verändern.
+Die Zahl hinter einem Schlüsselwort ist ein Anhaltspunkt,
+keine vollständige semantische Auswertung.
+
+Interessant sind unter anderem:
+/JS und /JavaScript: mögliche Skriptbezüge.
+/OpenAction und /AA: mögliche automatische Aktionen.
+/Launch: Startaktion.
+/EmbeddedFile: eingebettete Datei.
+/ObjStm: Objektstream.
+/Encrypt: Verschlüsselungsbezug.
+
+Ein positiver Treffer kann legitim sein.
+Null Treffer bedeutet keine bewiesene Harmlosigkeit.
+Kompression, Verschlüsselung, ungewöhnliche Strukturen und Parsergrenzen
+können die Sicht einschränken.
+
+PLATZHALTER:
+eingabe.pdf: eigene unveränderte lokale PDFdatei.
+berichte: neue eigene Berichte.
+SCHLUESSEL: tatsächlich gezählter PDFname.
+Objekt-ID: später mit pdf-parser zu ermitteln, nicht die PDFiD-Zählzahl.
+Lokale Datei: die Werkzeuge können zusätzliche Eingabeformen unterstützen;
+hier keine URL oder externe Abfrage verwenden.
+
+SCHNELLSTART:
+# Groben lokalen PDFbefund lesen
+  $ pdfid eingabe.pdf
+# Zusätzliche Metadaten/Strukturhinweise ausgeben
+  $ pdfid -e eingabe.pdf
+# Nur von null verschiedene Zählungen zeigen
+  $ pdfid -n eingabe.pdf
+# Unveränderte Eingabe kontrollieren
+  $ sha256sum -c eingabe.sha256
+
+BEISPIELE:
+1. Vollständigen Anfangsbefund sichern.
+# Eigene Standardtriage in neue Textdatei schreiben
+  $ pdfid eingabe.pdf > berichte/grundlage.txt
+
+2. Alle erkannten Namen statt nur Standardliste anzeigen.
+# Größere Namensübersicht für eigene Datei speichern
+  $ pdfid -a eingabe.pdf > berichte/alle-namen.txt
+
+3. Zusatzinformationen für weitere Planung lesen.
+# Extraansicht des eigenen PDFs erzeugen
+  $ pdfid -e eingabe.pdf > berichte/extra.txt
+Datums-/EOF-/Entropiehinweise je Version im Kontext interpretieren.
+
+4. Leere Zählungen aus einer menschlichen Arbeitsansicht auslassen.
+# Kompakten eigenen Befund schreiben
+  $ pdfid -n -e eingabe.pdf > berichte/kompakt.txt
+Für Vergleiche vollständigen Basisbericht zusätzlich aufheben.
+
+5. Dateinamen ausdrücklich wörtlich behandeln.
+# Eigene Eingabe ohne internen Wildcardvergleich auswählen
+  $ pdfid -l eingabe.pdf
+
+6. Verdachtsstellen mit echtem Objektparser vertiefen.
+# Statistik und Objektarten der eigenen Datei lesen
+  $ pdf-parser -a eingabe.pdf
+# Nach konkretem Namen in Objektwörterbüchern suchen
+  $ pdf-parser -s /OpenAction eingabe.pdf
+Das zweite Werkzeug liefert die Lokalisierung, die eine Zählung allein nicht gibt.
+
+FORTGESCHRITTEN:
+Triagefolge:
+1. PDFheader und Grundstruktur lesen.
+2. Auffällige Namen und jeweilige Anzahl notieren.
+3. Mögliche Obfuscation-/Escapehinweise getrennt notieren.
+4. Im Objektparser zu konkreten IDs/Referenzen gehen.
+5. Aktionen und Streams im Zusammenhang lesen.
+6. Nicht aus einem Schlüsselwort einen erfolgreichen Angriff ableiten.
+
+Objektstreams:
+Wenn /ObjStm vorhanden ist, muss nachfolgende Analyse auch die enthaltenen
+Objekte einbeziehen. Ein normaler Textgrep auf der Datei kann sie übersehen.
+pdf-parser -O kann dafür passende Objektstreams auswerten.
+
+Verschlüsselung:
+Ein /Encrypt-Bezug schränkt Klartexteinsicht ein.
+Ohne eigenes erlaubtes Passwort keine Vollständigkeit behaupten.
+Die Abwesenheit sichtbarer JavaScriptwörter ist dann besonders schwach.
+
+Entropie:
+Hohe Entropie kann Kompression oder Verschlüsselung bedeuten.
+Sie ist keine Malwareentscheidung.
+Bilddaten können legitim hohe Entropie haben.
+Zusätzliche Bytes nach EOF können aus Incremental Updates oder anderen
+Ursachen entstehen und benötigen Kontext.
+
+Plugins:
+-p lädt Analysecode. Nur eigene geprüfte Plugins verwenden.
+Ein Pluginscore ist eine weitere Heuristik, kein allgemein gültiges Urteil.
+Für einfache Übung ist kein Plugin nötig.
+
+-d/--disarm erzeugt eine veränderte Variante mit bearbeiteten Aktionsnamen.
+Das ist keine zuverlässige PDFdesinfektion und kein sicherer Viewerersatz.
+Original und veränderte Datei getrennt identifizieren; dieses Blatt benutzt
+keinen Disarm-Schritt für eine Sicherheitsfreigabe.
+
+OPTIONEN:
+-a / --all              Alle erkannten Namen anzeigen.
+-e / --extra            Zusatzdaten wie Zeiten/Entropie/EOFhinweise.
+-n / --nozero           Nullzählungen ausblenden.
+-l / --literalfilenames Dateinamen wörtlich behandeln.
+-o DATEI                Bericht in eigene Logdatei schreiben.
+-s / --scan             Verzeichnisauswahl, Umfang lokal prüfen.
+--recursedir            Rekursive Auswahl, nur eigener kleiner Bestand.
+-f / --force            Auch ohne normalen PDFheader versuchen.
+-p PLUGINS              Analyseplugins laden, nur vertrauenswürdig.
+-v / --verbose          Diagnosedetails.
+-d / --disarm           Veränderte Datei erzeugen, keine sichere Sanierung.
+
+-f macht beschädigte Dateien nicht korrekt.
+-n verändert die Darstellung, nicht den Scan.
+-a kann viel Ausgabe erzeugen; Standardliste für erste Orientierung behalten.
+
+AUSGABEN LESEN:
+Eine Zeile /JavaScript 1 bedeutet einen erkannten Namensbezug.
+Sie benennt weder die Objekt-ID noch den tatsächlichen Ausführungspfad.
+Eine Klammer-/Zusatzanzahl kann maskierte Namensformen betreffen;
+genaue lokale Ausgaberegel lesen.
+
+obj/endobj und stream/endstream sind Strukturzählungen.
+Abweichungen können Gründe für genauere Untersuchung sein,
+sind aber keine vollständige PDFkonsistenzprüfung.
+EOFhinweise beschreiben Dateistruktur, nicht automatisch Manipulation.
+
+Eine reine Text-PDF kann trotzdem viele komprimierte Streams enthalten.
+Ein kleines Dateiformatfeature ist nicht gleich einem Dokumentinhalt.
+Status, Fehlermeldungen und Vollständigkeit getrennt bewerten.
+
+FEHLERDIAGNOSE:
+pdfid nicht gefunden:
+Kaliwrapper und tatsächlichen Upstreampfad unterscheiden.
+Keine beliebige gleichnamige Datei aus dem Netz starten.
+
+Kein PDFheader:
+Dateityp, Vollständigkeit und vorgeschaltete Bytes prüfen.
+-f nur als ausdrücklich begrenzte Diagnose verwenden.
+
+Viele interessante Keywords:
+Objekte und Referenzen weiter untersuchen; Standardwerte sind keine Freigabe.
+
+Keine Keywords trotz verdächtigem Kontext:
+Verschlüsselung, Streams und Analysegrenzen prüfen.
+Nullzählung nicht als "sicher" bezeichnen.
+
+Berichte sind zwischen Versionen verschieden:
+Tool-/Regel-/Optionsstand vergleichen, nicht sofort Dateiveränderung behaupten.
+
+Analyse versucht URLzugriff:
+Eigene lokale Eingabe und wörtlichen Dateinamen wählen,
+keine externe Quelle versehentlich als Argument übernehmen.
+
+ARBEITSABLAUF:
+1. Eigene PDFkopie und Hash sichern.
+2. Grund- und Extraansicht erzeugen.
+3. Auffällige Namen, Struktur- und Verschlüsselungshinweise notieren.
+4. Konkrete Objekt-IDs mit pdf-parser bestimmen.
+5. Aktionen/Referenzen/Streams statisch verfolgen.
+6. Bericht als Triage mit verbleibenden Grenzen formulieren.
+7. Originalhash kontrollieren, keinen Viewer-/Skriptstart auslösen.
+
+# Eingabe abschließend gegen eigenen Hash prüfen
+  $ sha256sum -c eingabe.sha256
+
+GRENZEN:
+Keywordtriage ist keine vollständige semantische PDFanalyse.
+Ein Disarmprodukt ist kein bewiesenes sicheres Dokument.
+Kein PDFiD-/Vieweraufruf wurde hier ausgeführt.
+
+HILFE:
+# Lokale Wrapperoptionen lesen
+  $ pdfid --help
+Bei explizitem Upstreamskript dessen vorhandenen Pfad mit python3 und -h öffnen;
+keinen Installationspfad erfinden.
+
+QUELLEN:
+https://www.kali.org/tools/pdfid/
+https://raw.githubusercontent.com/DidierStevens/DidierStevensSuite/master/pdfid.py
+Geprüft: 2026-10-23

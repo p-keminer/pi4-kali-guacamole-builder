@@ -1,0 +1,202 @@
+TOOL: uniq – Benachbarte doppelte Zeilen erkennen
+KATEGORIE: Linux und Text
+
+ZWECK:
+Direkt benachbarte gleiche Zeilen zu Gruppen zusammenfassen, zählen
+oder gezielt ausgeben. uniq ist ein Gruppenfilter, kein globales Suchregister.
+
+VORAUSSETZUNGEN:
+GNU coreutils und eigene zeilenorientierte Textdaten.
+# Laborverzeichnis anlegen
+  $ mkdir -p ~/lab/uniq
+# In das Labor wechseln
+  $ cd ~/lab/uniq
+# Absichtlich getrennte gleiche Zeilen erzeugen
+  $ printf 'rot\nrot\nblau\nrot\ngruen\ngruen\n' > farben.txt
+
+GRUNDLAGEN:
+Grundform: uniq OPTIONEN [EINGABE [AUSGABE]]
+Ohne Dateinamen liest uniq von stdin und schreibt nach stdout.
+Die zweite Datei ist bereits eine Ausgabe, keine zweite Eingabe.
+
+Eine Gruppe besteht aus unmittelbar aufeinanderfolgenden gleichen Zeilen.
+In rot, rot, blau, rot sind die beiden ersten rot eine Gruppe,
+das letzte rot ist eine andere Gruppe.
+Deshalb braucht globale Häufigkeitsanalyse üblicherweise zuerst sort.
+
+Standardmäßig bleibt von jeder Gruppe die erste Zeile übrig.
+-c setzt die Gruppengröße davor.
+-d gibt nur Gruppen aus, die mindestens zwei Mitglieder haben.
+-u gibt nur Gruppen mit exakt einem Mitglied aus.
+Keine dieser Optionen prüft von allein die gesamte Datei auf globale Häufigkeit.
+
+Gleichheit kann auf Teilbereiche beschränkt werden: Felder oder Zeichen
+überspringen, Zeichenanzahl begrenzen, Großschreibung ignorieren.
+Diese Regeln sollten zur vorgelagerten Sortierung passen.
+
+PLATZHALTER:
+EINGABE: eigene Textdatei, hier farben.txt.
+AUSGABE: neu anzulegende Ergebnisdatei.
+GRUPPE: benachbarte Zeilen mit gleichem Vergleichsbereich.
+Locale: beeinflusst unter anderem Groß-/Kleinschreibungsvergleich.
+
+SCHNELLSTART:
+# Nur benachbarte Wiederholungen zusammenfassen
+  $ uniq farben.txt
+# Die vorhandenen benachbarten Gruppen zählen
+  $ uniq -c farben.txt
+# Gleiche Werte erst zusammenbringen und dann global zählen
+  $ LC_ALL=C sort farben.txt | uniq -c
+# Häufigste Werte zuerst ausgeben
+  $ LC_ALL=C sort farben.txt | uniq -c | sort -nr
+
+BEISPIELE:
+1. Tatsächlich mehrfach vorkommende Werte erkennen.
+# Nach Sortierung nur die mehrfachen Werte ausgeben
+  $ LC_ALL=C sort farben.txt | uniq -d
+
+2. Werte auswählen, die global genau einmal vorkommen.
+# Sortieren und Einzelgruppen auswählen
+  $ LC_ALL=C sort farben.txt | uniq -u
+
+3. Alle Zeilen der Mehrfachgruppen behalten.
+-D gibt alle wiederholten Mitglieder aus, nicht nur einen Vertreter.
+# Vollständige Mehrfachgruppen zur Untersuchung ausgeben
+  $ LC_ALL=C sort farben.txt | uniq -D
+
+4. Groß-/Kleinschreibung bei der Gleichheit ignorieren.
+Die dazu passende Sortierung muss gleiche Vergleichswerte benachbart machen.
+# Eigene Schreibvarianten erzeugen
+  $ printf 'Alpha\nalpha\nBETA\nbeta\n' > namen.txt
+# Ohne Beachtung der Großschreibung gruppieren
+  $ LC_ALL=C sort -f namen.txt | uniq -i -c
+
+5. Zeitstempel oder laufende Nummer bei Gleichheit ignorieren.
+-f zählt durch Leerraum getrennte Felder, nicht TAB-Spalten eines CSV-Parsers.
+# Zwei benachbarte gleiche Meldungen mit verschiedenen Nummern anlegen
+  $ printf '001 OK\n002 OK\n003 WARN\n' > meldungen.txt
+# Erstes Feld beim Vergleich überspringen
+  $ uniq -f 1 -c meldungen.txt
+
+FORTGESCHRITTEN:
+-s N überspringt Zeichen nach eventuell übersprungenen Feldern.
+-w N begrenzt danach den Vergleich auf N Zeichen.
+Die ausgegebene Originalzeile wird durch diese Optionen nicht abgeschnitten.
+Wird eine Vergleichsgrenze falsch gewählt, können verschiedene Datensätze
+in derselben Gruppe landen.
+
+# Nur drei Anfangszeichen benachbarter Zeilen vergleichen
+  $ printf 'abc-1\nabc-2\nxyz-1\n' | uniq -w 3 -c
+
+--group kann Gruppen sichtbar voneinander absetzen. Die hinzugefügten
+Leerzeilen sind ein Darstellungsformat und verändern den Datenstrom.
+# Gruppen zur menschlichen Sichtprüfung trennen
+  $ LC_ALL=C sort farben.txt | uniq --group=separate
+
+Mit -z sind Datensätze NUL-getrennt. Das ist für Dateinamen mit
+Zeilenumbrüchen brauchbar. Die gesamte Pipeline muss dabei NUL erhalten.
+# Pfadliste sicher sortieren und deduplizieren
+  $ find ~/lab/uniq -type f -print0 | LC_ALL=C sort -z | uniq -z > pfade.nul
+
+sort -u und sort | uniq sind für vollständige normale Zeilen oft gleich.
+sort -n -u hingegen betrachtet numerisch gleiche Schlüssel als gleich,
+während sort -n | uniq anschließend die ganzen Originalzeilen vergleicht.
+# Den Unterschied an verschieden geschriebenen Zahlen sichtbar machen
+  $ printf '1\n01\n1.0\n' | sort -n | uniq -c
+
+Für häufigste Meldungen erst einen bewusst definierten Wert extrahieren,
+dann sortieren und zählen. Unbeabsichtigt mitzählende Zeitstempel verhindern
+sonst das Gruppieren derselben Nachricht.
+
+OPTIONEN:
+-c           Anzahl je benachbarter Gruppe voranstellen.
+-d           Nur einen Vertreter von Mehrfachgruppen ausgeben.
+-u           Nur Vertreter von Einzelgruppen ausgeben.
+-D           Alle Mitglieder von Mehrfachgruppen ausgeben.
+-i           Groß-/Kleinschreibung ignorieren.
+-f N         N durch Leerraum begrenzte Felder überspringen.
+-s N         Danach N Zeichen überspringen.
+-w N         Vergleich auf N weitere Zeichen begrenzen.
+-z           NUL statt LF als Datensatzende.
+--group      Alle Gruppen mit auswählbarer Trennung ausgeben.
+
+-c verändert das Ausgabeformat um eine Zahl und Leerraum.
+Es ist anschließend keine unveränderte Eingabedatei mehr.
+-d/-u beziehen sich auf Gruppen, nicht auf das Alter oder die Reihenfolge
+eines Datensatzes. -D und -c sind kein beliebig kombinierbares Paar;
+die lokale Hilfe nennt unzulässige Kombinationen.
+
+-f ist keine Auswahl des Trennzeichens. Für klar definierte TSV-Spalten
+vorher cut/awk verwenden und die gewünschte Vergleichsspalte extrahieren.
+
+AUSGABEN LESEN:
+Für die sortierte Beispieldatei meldet uniq -c sinngemäß:
+      1 blau
+      2 gruen
+      3 rot
+
+Die Anzahl steht vor dem Wert. Führende Leerzeichen sind Auffüllung.
+Das Ergebnis sagt nichts darüber, wann rot vorkam.
+Die unsortierte Eingabe liefert dagegen zwei getrennte rot-Gruppen.
+
+Exit 0 bedeutet erfolgreichen Lauf, auch wenn -d/-u keine Zeile findet.
+Ein leerer Datenstrom ist daher kein Fehlerstatus.
+Ein von 0 verschiedener Status weist auf einen Verarbeitungsfehler hin.
+Für inhaltliche Bedingungen muss der Aufrufer den Datenstrom bewerten.
+
+FEHLERDIAGNOSE:
+Ein Wert erscheint zweimal im Ergebnis:
+Vermutlich lagen seine Vorkommen nicht benachbart.
+# Benachbarte und globale Gruppen nebeneinander untersuchen
+  $ uniq -c farben.txt
+# Dieselben Daten vor dem Zählen sortieren
+  $ LC_ALL=C sort farben.txt | uniq -c
+
+Optisch gleiche Zeilen bleiben getrennt:
+Leerzeichen, TABs oder CR am Zeilenende können unterschiedlich sein.
+# Steuerzeichen und Zeilenenden darstellen
+  $ sed -n l farben.txt
+
+Eine Gruppe ist unerwartet groß:
+-i/-f/-s/-w haben die Gleichheitsregel verändert. Ohne diese Optionen
+gegenprüfen und die relevante Spalte bewusst extrahieren.
+
+Die Häufigkeitssortierung ist falsch:
+Die vorangestellte Zahl muss numerisch sortiert werden.
+# Zählwerte numerisch absteigend ordnen
+  $ LC_ALL=C sort farben.txt | uniq -c | sort -nr
+
+Nur eine Datei blieb erhalten:
+Bei uniq EINGABE AUSGABE ist das zweite Argument ein Schreibziel.
+Eigene Eingangsdaten und Ergebnisdateien eindeutig benennen.
+
+ARBEITSABLAUF:
+1. Entscheiden: benachbarte Wiederholungen oder globale Häufigkeit?
+2. Exakte Gleichheitsregel festlegen; relevante Spalte separat auswählen.
+3. Bei globaler Analyse mit kompatibler Locale sortieren.
+4. Zählen und die Anzahl numerisch ordnen.
+5. Ergebnis mit einer kleinen bekannten Gruppe plausibilisieren.
+6. Rohdaten behalten, damit Reihenfolge und Zeitbezug rekonstruierbar bleiben.
+
+# Reproduzierbare Häufigkeitsliste speichern
+  $ LC_ALL=C sort farben.txt | uniq -c | sort -nr > haeufigkeit.txt
+# Originaldaten weiterhin separat ansehen
+  $ cat farben.txt
+# Bericht lesen
+  $ cat haeufigkeit.txt
+
+GRENZEN:
+uniq ist kein Datenbank-GROUP-BY und bewahrt bei globaler Sortierung
+nicht die ursprüngliche zeitliche Reihenfolge.
+Komplexe Unicode-Normalisierung ist eine getrennte Vorverarbeitung.
+Die dokumentierten Laborbeispiele wurden nicht ausgeführt.
+
+HILFE:
+# Verfügbare Optionen der lokalen GNU-Version anzeigen
+  $ uniq --help
+# Detaillierte lokale Beschreibung lesen
+  $ info coreutils 'uniq invocation'
+
+QUELLEN:
+https://www.gnu.org/s/coreutils/manual/html_node/uniq-invocation.html
+Geprüft: 2026-10-23

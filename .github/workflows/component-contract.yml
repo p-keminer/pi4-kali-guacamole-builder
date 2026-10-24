@@ -1,0 +1,95 @@
+name: Builder contracts
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: builder-contract-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.group }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        group:
+          - archives-and-assembly
+          - bundled-components
+          - configuration-and-policy
+          - selection-and-ui
+          - package-locks
+          - worker-lifecycle
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUNBUFFERED: '1'
+      TEST_GROUP: ${{ matrix.group }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test public sources and fixtures without a Kali image
+        shell: bash
+        env:
+          CI_OUTPUT: ${{ runner.temp }}/pi4-builder-ci/${{ matrix.group }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$CI_OUTPUT"
+          case "$TEST_GROUP" in
+            archives-and-assembly)
+              sudo --preserve-env=PYTHONDONTWRITEBYTECODE,PYTHONUNBUFFERED python3 -m unittest \
+                tests.test_components tests.test_component_sets tests.test_cheatsheets -v 2>&1 | tee "$CI_OUTPUT/tests.log"
+              python3 tools/check_cheatsheets.py --shell-syntax 2>&1 | tee -a "$CI_OUTPUT/tests.log"
+              ;;
+            bundled-components)
+              sudo --preserve-env=PYTHONDONTWRITEBYTECODE,PYTHONUNBUFFERED python3 \
+                .github/scripts/check_bundled_components.py \
+                --output "$CI_OUTPUT/bundled-components.json" 2>&1 | tee "$CI_OUTPUT/tests.log"
+              ;;
+            configuration-and-policy)
+              python3 -m unittest \
+                tests.test_config tests.test_config_network tests.test_hostname \
+                tests.test_keyboard tests.test_fan tests.test_sslh_generator \
+                tests.test_certificates tests.test_remote.XfdesktopInstallerTests \
+                tests.test_web_access.WebAccessInstallTests -v 2>&1 | tee "$CI_OUTPUT/tests.log"
+              ;;
+            selection-and-ui)
+              export PI4_TEST_BROWSER="$(command -v google-chrome)"
+              test -x "$PI4_TEST_BROWSER"
+              python3 -m unittest tests.test_web_inputs tests.test_builder_ui \
+                tests.test_hostname_ui tests.test_file_picker -v 2>&1 | tee "$CI_OUTPUT/tests.log"
+              ;;
+            package-locks)
+              python3 -m unittest tests.test_packages \
+                tests.test_wifi_driver.SourceVerificationTests -v 2>&1 | tee "$CI_OUTPUT/tests.log"
+              ;;
+            worker-lifecycle)
+              sudo apt-get update
+              sudo apt-get install -y --no-install-recommends dosfstools
+              # Non-root: image preflights stay skipped; commands/mounts in the
+              # lifecycle tests are simulated. Native FAT tests use disposable
+              # regular files; the root loop/mount integration stays skipped.
+              python3 -m unittest tests.test_build_lifecycle tests.test_fat_state -v 2>&1 | tee "$CI_OUTPUT/tests.log"
+              ;;
+            *)
+              printf 'Unknown test group: %s\n' "$TEST_GROUP" >&2
+              exit 2
+              ;;
+          esac
+      - name: Retain test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: builder-${{ matrix.group }}
+          path: |
+            ${{ runner.temp }}/pi4-builder-ci/${{ matrix.group }}/tests.log
+            ${{ runner.temp }}/pi4-builder-ci/${{ matrix.group }}/bundled-components.json
+          if-no-files-found: warn
+          retention-days: 14

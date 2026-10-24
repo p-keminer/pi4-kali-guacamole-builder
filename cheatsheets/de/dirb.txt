@@ -1,0 +1,147 @@
+TOOL: dirb – Kleine Pfadlisten gegen eine eigene Website prüfen
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+HTTP-Ressourcen anhand einer vorgegebenen Wortliste finden.
+Die Beispiele suchen Inhalte und testen keine Zugangsdaten.
+
+VORAUSSETZUNGEN:
+Installiertes DIRB und eigener Laborserver; ausgabe/ besteht.
+lab/pfade.txt enthält wenige harmlose Pfadnamen, keine fremde große Liste.
+
+GRUNDLAGEN:
+DIRB kombiniert eine Grund-URL mit Wortlisteneinträgen und bewertet Antworten.
+Es ist ein Pfadfinder; es führt keine vollständige Anwendungssitzung nach.
+Ein gefundener Ordner kann standardmäßig weitere rekursive Suche auslösen.
+Das kleine -r unterbindet Rekursion; das große -R fragt interaktiv danach.
+Diese Groß-/Kleinschreibung verändert den Arbeitsablauf wesentlich.
+
+Die Verzögerung -z wird in Millisekunden angegeben.
+500 bedeutet eine halbe Sekunde zwischen Anfragen, nicht 500 Sekunden.
+Eine eigene Liste macht den erwarteten Umfang nachvollziehbar.
+Vorbereitete große Standardlisten können wesentlich mehr Verkehr erzeugen.
+
+Dateiendungen erweitern die Namensvarianten; bereits vollständige Dateinamen
+in der Liste sind davon zu unterscheiden.
+Ein Slash am Ende kann die Antwort des Servers ändern.
+Ein 301 zu /docs/ ist oft normale URL-Normalisierung statt eigenständiger Fund.
+
+PLATZHALTER:
+127.0.0.1:8080: eigener lokaler Webserver.
+lab/pfade.txt: eigene kleine Textliste, ein Pfad pro Zeile.
+
+SCHNELLSTART:
+1. Eigene Liste aus wenigen bekannten Namen und einem unbekannten Namen erstellen.
+2. Eine existierende und eine fehlende Labor-URL im Browser prüfen.
+3. Mit -r und einer Verzögerung einen nichtrekursiven Lauf starten.
+4. Im ersten Versuch -v für sichtbare negative Antworten nutzen.
+5. Nur tatsächlich unterschiedliche Ressourcen weiter untersuchen.
+6. Den Originalbericht unverändert erhalten.
+
+BEISPIELE:
+# Ohne Rekursion mit einer halben Sekunde Anfrageabstand prüfen.
+  $ dirb http://127.0.0.1:8080/ lab/pfade.txt -r -z 500
+
+# Auch sonst ausgeblendete Antwortcodes anzeigen.
+  $ dirb http://127.0.0.1:8080/ lab/pfade.txt -r -v -z 500
+
+# Textbericht für den eigenen Laborlauf schreiben.
+  $ dirb http://127.0.0.1:8080/ lab/pfade.txt -r -o ausgabe/dirb.txt
+
+# Einen zuvor abgegrenzten Unterpfad prüfen.
+  $ dirb http://127.0.0.1:8080/hilfe/ lab/pfade.txt -r -z 500
+
+FORTGESCHRITTEN:
+Eigene Übungsdatei:
+lab/ muss bereits vorhanden sein. Die Datei enthält nur harmlose Pfadnamen.
+
+# Kleine nachvollziehbare Liste schreiben.
+  $ printf '%s\n' hilfe docs unbekannt > lab/pfade.txt
+
+Endungen und Unterpfade:
+-X erwartet eine kommagetrennte Erweiterungsauswahl.
+Die Erweiterung enthält im DIRB-Beispiel den Punkt.
+Vorhandene eigene Namen können dadurch als .html/.txt geprüft werden.
+
+# Nur eigene harmlose HTML-/Textdateivarianten im Labor prüfen.
+  $ dirb http://127.0.0.1:8080/ lab/pfade.txt -r -X .html,.txt -z 500
+
+Fehlerklasse:
+-N setzt einen Code, der als nicht gefunden gelten soll.
+Das kann bei einer bekannten Laborfehlerseite helfen, ist aber kein Inhaltsvergleich.
+Ein pauschales Ausblenden von 403 kann geschützte echte Pfade unsichtbar machen.
+-v ist für die Kalibrierung oft hilfreicher als sofort möglichst wenige Zeilen.
+
+Gezieltes Nachprüfen:
+Einen gefundenen Unterpfad als neue bewusste Grund-URL behandeln.
+Vorher sicherstellen, dass Redirects im eigenen Bereich bleiben.
+So bleibt der Übergang zwischen zwei Suchschritten nachvollziehbar.
+
+# Den eigenen Dokumentationsbereich getrennt und nichtrekursiv prüfen.
+  $ dirb http://127.0.0.1:8080/docs/ lab/pfade.txt -r -v -z 500
+
+Keinen Lauf mit einer größeren Liste als bloße Bestätigung desselben Tests ausgeben.
+Wortliste, Erweiterungsauswahl und Rekursionsverhalten gehören zum Befund.
+
+OPTIONEN:
+-r        Rekursion abschalten.
+-z N      Abstand zwischen Anfragen in Millisekunden setzen.
+-o DATEI  Bericht schreiben.
+-v        Auch nicht gefundene Seiten anzeigen.
+-N CODE   Einen HTTP-Code als nicht gefunden behandeln.
+-X LISTE  Angegebene Dateiendungen ergänzen, etwa .txt,.html.
+
+AUSGABEN LESEN:
+Illustrative eigene Zeile:
+  + http://127.0.0.1:8080/hilfe (CODE:200|SIZE:128)
+CODE bezeichnet den HTTP-Status; SIZE ist die Antwortlänge.
+DIRECTORY kennzeichnet einen Ansatz für Verzeichnisnavigation.
+Ein gefundener Ordner kann ohne -r eine weitere Suche auslösen.
+Eine Liste aus gleichen 200-/SIZE-Werten kann auf eine Catch-all-Seite hindeuten.
+Die Zahl erzeugter Wörter ist nicht identisch mit bestätigten Ressourcen.
+
+FEHLERDIAGNOSE:
+Liste nicht gefunden:
+Pfad und Leserechte kontrollieren; relative Pfade gelten ab aktuellem Arbeitsordner.
+Nicht unbeabsichtigt auf die große Standardliste zurückfallen.
+
+Not-found-Erkennung warnt:
+Bekannten fehlenden Pfad selbst prüfen und Body vergleichen.
+Warnungen nicht pauschal mit -w unterdrücken.
+
+Lauf geht in Unterordner:
+Groß-/Kleinschreibung prüfen: -r, nicht -R.
+Ein neuer Unterpfad sollte ein dokumentierter zweiter Testschritt sein.
+
+Alle Dateivarianten fehlen:
+Punkt und Trennzeichen bei -X sowie tatsächliche Dateinamen prüfen.
+Die Liste kann bereits vollständige Endungen enthalten.
+
+Server meldet 429:
+Verzögerung erhöhen und eigenen Laborzustand stabilisieren.
+Ein Limitfehler ist kein zusätzlicher Pfadfund.
+
+ARBEITSABLAUF:
+1. Kleine Liste und erwartete Ressourcen vorbereiten.
+2. Baselineantworten für gültig/fehlend vergleichen.
+3. Nichtrekursiven Lauf mit sichtbaren negativen Antworten ausführen.
+4. Normalisierungsredirects von echten zusätzlichen Ressourcen unterscheiden.
+5. Endungen nur als gesonderte Varianten hinzufügen.
+6. Einen interessanten Unterpfad ausdrücklich als nächsten Arbeitsschritt prüfen.
+7. Bericht und Liste zusammen aufbewahren.
+8. Aussagegrenzen bei dynamischer Fehlerseite dokumentieren.
+
+GRENZEN:
+Nicht mit -R verwechseln: Das große R aktiviert interaktive Rekursion.
+Soft-404 können erfolgreiche Pfade vortäuschen. Die Gesamtlaufzeit hängt
+von Wortliste, Verzögerung und Erreichbarkeit ab. Ohne eigene kurze Liste
+kann der Standardumfang wesentlich größer sein. Keine Lücke aus Status 200
+allein ableiten; Inhalt und Serverlog vergleichen.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ man dirb
+
+QUELLEN:
+https://www.kali.org/tools/dirb/
+Geprüft: 2026-10-23

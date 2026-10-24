@@ -1,0 +1,194 @@
+TOOL: tcpdump – Eigene Pakete erfassen, Capturefilter bauen und Spuren auswerten
+KATEGORIE: Netzwerk
+
+ZWECK:
+Eine konkrete Netzwerkfrage durch einen kleinen passenden Mitschnitt beantworten:
+Kommt eine DNS-Anfrage an? Geht eine Antwort zurück? Wird TCP aufgebaut?
+Captureumfang, Dateiformat und Aussagegrenzen bewusst kontrollieren.
+
+VORAUSSETZUNGEN:
+tcpdump und libpcap. Live-Capture braucht passende Rechte, meist sudo.
+Offline-Dateien lassen sich normalerweise ohne erhöhte Rechte lesen.
+Nur eigenes Labnetz beziehungsweise freigegebenen eigenen Verkehr aufnehmen.
+Ein eigener leerer Ausgabeordner und ausreichend Speicher sind nötig.
+
+GRUNDLAGEN:
+-i wählt die Schnittstelle, -r liest eine Datei statt des Netzes, -w schreibt
+binäre Capturedateien. Ohne -w erscheint eine textuelle Paketbeschreibung.
+Shellumleitung der Textausgabe erzeugt keine PCAP-Datei.
+
+Der letzte Ausdruck ist ein libpcap-Capturefilter.
+host, net, port, tcp, udp und arp werden mit and/or/not kombiniert.
+Klammern und der ganze Ausdruck werden gequotet, damit die Shell sie nicht auswertet.
+
+Ein Capturefilter verwirft nicht passende Pakete vor der Speicherung.
+Ein späterer Filter auf einer Datei kann nie Pakete zurückholen, die beim
+Aufnehmen ausgeschlossen oder durch zu kleine Snaplength abgeschnitten wurden.
+
+-c begrenzt passende verarbeitete Pakete, keine Sekunden.
+Ohne passende Pakete kann der Aufruf weiter warten.
+Ein äußerer timeout begrenzt den eigenen Aufnahmezeitraum unabhängig davon.
+
+Die Aufnahmestelle ist Teil der Aussage.
+Loopback, ein konkretes Ethernet und Linux-any können verschiedene Header,
+Richtungsangaben und sichtbare Pakete liefern.
+Ein Mitschnitt auf dem falschen Interface ist kein Nachweis fehlenden Verkehrs.
+
+PLATZHALTER:
+eth_lab ist das eigene isolierte Labnetz, lo die lokale Loopback-Schnittstelle.
+192.0.2.10 ist ein eigener Server, 192.0.2.20 der eigene Client.
+8080 ist ein eigener lokaler HTTP-Testport. lab.pcap ist eine neue Capturedatei.
+lab-ring.pcap ist ein bewusst eigener neuer Rotationspräfix.
+
+SCHNELLSTART:
+  # Verfügbare Captureinterfaces ohne Aufnahme auflisten.
+  $ tcpdump -D
+  # Zehn lokale TCP-Pakete des eigenen Testdienstes ansehen.
+  $ sudo tcpdump -nn -i lo -c 10 'tcp port 8080'
+
+BEISPIELE:
+1. Eigene DNS-Kommunikation eng erfassen.
+  # Nur UDP-DNS zum/vom eigenen Server höchstens 15 Sekunden aufnehmen.
+  $ sudo timeout 15s tcpdump -nn -i eth_lab -s 0 -w lab-dns.pcap \
+    'host 192.0.2.10 and udp port 53'
+Währenddessen in einem anderen Terminal eine eigene definierte DNS-Frage stellen.
+UDP-only schließt TCP-Fallback aus. Für die gesamte DNS-Frage beide Transporte erfassen.
+
+2. Frage und Antwort über UDP oder TCP speichern.
+  # Beide üblichen DNS-Transporte des eigenen Servers einschließen.
+  $ sudo timeout 15s tcpdump -nn -i eth_lab -s 0 -w lab.pcap \
+    'host 192.0.2.10 and (udp port 53 or tcp port 53)'
+timeout kann nach normalem Zeitablauf Exit 124 liefern.
+Das ist nicht automatisch ein defekter Capture; Abschlussmeldungen und Datei prüfen.
+
+3. Eigene Datei offline lesen.
+  # Numerische Übersicht mit voller Zeitdarstellung aus der Datei anzeigen.
+  $ tcpdump -nn -tttt -r lab.pcap
+  # Nur DNS-Pakete aus dem vorhandenen Bestand ausführlicher lesen.
+  $ tcpdump -nn -vv -r lab.pcap 'port 53'
+-r macht aus der Datei keine Liveaufnahme. Ein fehlendes Paket kann bereits bei
+der ursprünglichen Aufnahme gefiltert oder verloren gegangen sein.
+
+4. Einen eigenen TCP-Aufbau untersuchen.
+  # Nur Verkehr zwischen eigenem Client und Server am bekannten Webport erfassen.
+  $ sudo timeout 15s tcpdump -nn -i eth_lab -s 0 -w lab-web.pcap \
+    'host 192.0.2.20 and host 192.0.2.10 and tcp port 80'
+  # Die gleiche Datei danach mit relativen Sequenznummern lesen.
+  $ tcpdump -nn -tttt -r lab-web.pcap
+SYN, SYN/ACK und ACK gehören zum Aufbau. Eine wiederholte SYN-Probe ohne passende
+Antwort ist noch kein eindeutiger Beweis, auf welcher Seite gefiltert wird.
+
+5. ARP von IP-Problemen trennen.
+  # Nur eigene ARP-Anfragen/-Antworten zur Serveradresse kurz beobachten.
+  $ sudo timeout 10s tcpdump -nn -i eth_lab 'arp and host 192.0.2.10'
+ARP wirkt nur auf dem lokalen Layer-2-Segment.
+Für ein geroutetes Ziel wird gewöhnlich die MAC des Gateways aufgelöst.
+
+FORTGESCHRITTEN:
+Paketlänge und Speicherbedarf nach der Frage auswählen.
+  # Nur Headerausschnitte einer eigenen Verbindung speichern.
+  $ sudo timeout 15s tcpdump -nn -i eth_lab -s 128 -w lab-header.pcap \
+    'host 192.0.2.10 and tcp port 443'
+128 Byte reichen nicht für beliebige TLS-/HTTP-Nutzdatenanalysen.
+Snaplength ist ein Datenschutz-/Platzkompromiss, kein universell guter Wert.
+
+Richtung ausdrücklich filtern.
+  # Nur Pakete mit dem eigenen Client als IP-Absender lesen.
+  $ tcpdump -nn -r lab-web.pcap 'src host 192.0.2.20 and dst port 80'
+src/dst beziehen sich auf Paketfelder. Sie sind nicht gleichbedeutend mit einer
+pauschalen physischen Richtung auf allen virtuellen Interfaces.
+
+Ringdateien bewusst auf eigene Namen begrenzen.
+  # Eigene kurze Aufnahme mit Größenrotation und höchstens drei Dateien anlegen.
+  $ sudo timeout 30s tcpdump -nn -i eth_lab -s 128 -C 1 -W 3 \
+    -w lab-ring.pcap 'host 192.0.2.10'
+-C verwendet Millionen Byte je Datei. -W begrenzt hier einen rotierenden Bestand;
+alte eigene Ringdateien können überschrieben werden.
+Nur einen neuen ausdrücklich dafür gewählten Präfix benutzen.
+
+Filter vor dem Mitschnitt prüfen.
+  # Den eigenen Filter kompilieren und anzeigen, ohne Pakete aufzunehmen.
+  $ tcpdump -d 'host 192.0.2.10 and (tcp port 80 or tcp port 443)'
+Das bestätigt Syntax für die gewählte Umgebung, nicht fachliche Vollständigkeit.
+Bei VLANs und anderem Linktyp kann ein Filter gesonderte Aufmerksamkeit brauchen.
+
+Hex-/Textansicht nur für harmlose eigene Inhalte verwenden.
+  # Kleine eigene Loopbackaufzeichnung mit Hexbytes und Textspalte lesen.
+  $ tcpdump -nn -X -r lab-local.pcap 'tcp port 8080'
+-X kann Nutzdaten oder Geheimnisse zeigen. TLS wird dadurch nicht entschlüsselt.
+Nicht den Eindruck erwecken, jede sichtbare Zeichenfolge sei Klartext der Anwendung.
+
+OPTIONEN:
+-i NAME: Aufnahmestelle; -D: verfügbare Interfaces anzeigen.
+-n / -nn: numerische Namen/Ports; genaue Fassung im lokalen Handbuch beachten.
+-c N: Paketanzahl, nicht Sekunden.
+-s N: Snaplength; -s 0 verwendet die ausreichend große Standardvollaufnahme.
+-w DATEI: binäre Capturedatei; -r DATEI: offline lesen.
+-v / -vv: mehr Dekodierungsdetails; -X: zusätzlich Hex-/Textbytes.
+-tttt: Datum/Uhrzeit; -tt: Sekunden seit Epoch für eigenen Zeitvergleich.
+-C MB / -W N: Größenrotation und Ringanzahl; kann eigene alte Ringe überschreiben.
+-B KiB: Capturepuffer, kein Ersatz für passenden Filter und begrenzten Umfang.
+-d: Filter kompilieren, keine Aufnahme starten.
+
+AUSGABEN LESEN:
+Illustrativ, keine tatsächliche Paketspur:
+  IP 192.0.2.20.45000 > 192.0.2.10.80: Flags [S], seq 100, win 64240
+  IP 192.0.2.10.80 > 192.0.2.20.45000: Flags [S.], seq 200, ack 101
+[S] ist SYN, [S.] SYN plus ACK. Der Punkt steht hier für ACK, nicht für Fehler.
+length 0 bedeutet keine TCP-Nutzdaten in diesem Segment, nicht fehlenden TCP-Header.
+
+Illustrative Captureabschlusswerte:
+  12 packets captured
+  0 packets dropped by kernel
+captured zählt verarbeitete passende Pakete. Kernel-Drops weisen auf lokale
+Captureverluste hin. Zählersemantik kann je nach Betriebssystem abweichen.
+Null Drops beweist nicht, dass ein anderes Interface nichts gesehen hätte.
+
+FEHLERDIAGNOSE:
+Permission denied: Captureberechtigung und Interface prüfen.
+Nicht die GUI oder unbekannte Parser pauschal als root starten.
+
+Keine Pakete: Interface, Namespace, Familie, Transport und Filter prüfen.
+Definierte eigene Anfrage während des Zeitfensters auslösen.
+Ein host-Filter kann IPv6-Verkehr ausschließen, wenn er nur eine IPv4 nennt.
+
+Datei erscheint unlesbar im Editor: -w erzeugt binäres PCAP.
+Mit -r beziehungsweise Wireshark lesen, nicht als Logtext reparieren.
+
+Checksum incorrect bei lokalem Ausgang: Offloading kann erklären, warum der
+Capture vor der Hardwareberechnung liegt. Nicht aus einer solchen Zeile allein
+fehlerhafte Leitung oder Serverdaten ableiten.
+
+truncated / fehlende Felder: Snaplength oder tatsächlich kurze Aufnahme prüfen.
+Abgeschnittene Bytes lassen sich später nicht wiederherstellen.
+
+Viele Drops: enger filtern, GUI-/Textlast reduzieren und Puffer nur gezielt anpassen.
+Ein größerer Puffer macht einen ungeeigneten Mitschnitt nicht vollständig.
+
+ARBEITSABLAUF:
+1. Eine konkrete Paketfrage, eigene Endpunkte und passenden Transport festlegen.
+2. Interface/Namespace bestimmen und Filter vorab syntaktisch prüfen.
+3. Neue eigene Datei wählen, Zeit und Größe begrenzen.
+4. Eine definierte eigene Aktion im Aufnahmefenster durchführen.
+5. Capture kontrolliert beenden und Abschlusszähler notieren.
+6. Offline Frage/Antwort beziehungsweise TCP-Aufbau mit gleicher Zeitbasis lesen.
+7. Rohdatei, Filter, Snaplength und Werkzeugversion zum Befund erhalten.
+
+GRENZEN:
+Paketbeobachtung erklärt nicht automatisch die Serverlogik.
+TLS-Inhalte bleiben verschlüsselt; Headerdaten können trotzdem vertraulich sein.
+Filter, Aufnahmestelle, Offloading, Zeitbasis und lokale Drops begrenzen jede Aussage.
+PCAP-Dateien vor Weitergabe auf personenbezogene Inhalte prüfen.
+
+HILFE:
+  # Optionen der lokalen tcpdump-Version anzeigen.
+  $ tcpdump --help
+  # Capturefiltergrammatik gesondert nachschlagen.
+  $ man pcap-filter
+  # Zähler- und Rotationssemantik lesen.
+  $ man tcpdump
+
+QUELLEN:
+https://raw.githubusercontent.com/the-tcpdump-group/tcpdump/master/tcpdump.1.in
+https://www.kali.org/tools/tcpdump/
+Geprüft: 2026-10-23

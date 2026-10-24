@@ -1,0 +1,241 @@
+TOOL: ssh – Verschlüsselt am eigenen Laborhost anmelden
+KATEGORIE: Linux und Text
+
+ZWECK:
+Verschlüsselt an einem autorisierten Rechner anmelden, Befehle ausführen
+und gezielt Verbindungen tunneln. SSH trennt Serveridentität,
+Benutzerauthentifizierung und die anschließend erlaubten Aktionen.
+
+VORAUSSETZUNGEN:
+OpenSSH-Client, eigener freigegebener Serverzugang und dessen verifizierter
+Hostschlüssel-Fingerprint aus einem unabhängigen vertrauenswürdigen Kanal.
+labhost.example ist ein zu ersetzender Dokumentationsname.
+Keine Hostschlüsselprüfung deaktivieren, keine Passwörter in Argumente schreiben.
+
+# Clientversion lesen
+  $ ssh -V
+# Eigene SSH-Konfiguration ohne Verbindung auswerten
+  $ ssh -G labuser@labhost.example
+Die Konfigurationsauswertung kann benutzerdefinierte Match-exec-Regeln
+enthalten; die eigene Konfiguration sollte bekannt sein.
+
+GRUNDLAGEN:
+Der Server besitzt Hostschlüssel: damit prüft der Client die Gegenstelle.
+Der Benutzer besitzt optional ein eigenes Schlüsselpaar:
+öffentlicher Schlüssel .pub darf für autorisierte Anmeldung hinterlegt werden,
+privater Schlüssel bleibt beim Benutzer und wird durch eine Passphrase geschützt.
+
+known_hosts speichert bekannte Serveridentitäten.
+authorized_keys auf dem Server enthält zugelassene Benutzer-Schlüssel.
+Diese beiden Dateien erfüllen unterschiedliche Aufgaben.
+
+Grundform: ssh OPTIONEN BENUTZER@HOST [REMOTE_BEFEHL]
+Ohne Remote-Befehl wird üblicherweise eine interaktive Sitzung geöffnet.
+Mit Befehl läuft dieser auf dem Server unter dem gewählten Konto.
+Hostoption -p ist der SSH-Port. Bei scp ist der Portschalter dagegen -P.
+
+Beim ersten Kontakt Fingerprint vor Annahme vergleichen.
+Ein geänderter Hostschlüssel kann einen Neuaufbau oder einen Angriffsversuch
+bedeuten. Nicht einfach alte Einträge löschen, ohne die Ursache zu prüfen.
+
+Shellquotes wirken zuerst lokal. Ein Remote-Befehl wird üblicherweise
+noch durch eine entfernte Shell interpretiert. Daten und Programmtext
+nicht bedenkenlos miteinander verketten.
+
+PLATZHALTER:
+labuser: eigenes freigegebenes Konto.
+labhost.example: eigener Servername.
+2222: Beispiel für einen abweichenden bekannten SSH-Port.
+~/.ssh/id_ed25519_lab: separater eigener privater Laborschlüssel.
+127.0.0.1: lokale Loopbackadresse der jeweils beschriebenen Seite.
+Öffentlichen und privaten Schlüssel niemals verwechseln.
+
+SCHNELLSTART:
+# Am eigenen Server anmelden; Fingerprint unabhängig vergleichen
+  $ ssh labuser@labhost.example
+# An einem ausdrücklich bekannten alternativen Port anmelden
+  $ ssh -p 2222 labuser@labhost.example
+# Einen harmlosen Remote-Lesebefehl ausführen
+  $ ssh labuser@labhost.example 'id'
+# Mit explizitem eigenen Schlüssel verbinden
+  $ ssh -i ~/.ssh/id_ed25519_lab -o IdentitiesOnly=yes labuser@labhost.example
+Eine interaktive Sitzung mit exit oder Strg-D beenden.
+Das schaltet den entfernten Rechner nicht aus.
+
+BEISPIELE:
+1. Separaten eigenen Schlüssel erstellen.
+Keine leere Passphrase erzwingen und keinen existierenden Schlüssel überschreiben.
+# Schlüssel nur unter neuem Labornamen interaktiv erzeugen
+  $ ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_lab -C 'eigenes-ssh-labor'
+# Fingerprint des öffentlichen Schlüssels lesen
+  $ ssh-keygen -lf ~/.ssh/id_ed25519_lab.pub
+
+2. Autorisierte Hinterlegung.
+Den öffentlichen .pub-Schlüssel über einen bereits vertrauenswürdigen Zugang
+oder einen Administrator im eigenen Konto hinterlegen.
+ssh-copy-id ist ein zusätzlicher Helfer, nicht in jedem OpenSSH-Paket vorhanden.
+# Eigenen öffentlichen Schlüssel über bestätigten Zugang hinterlegen
+  $ ssh-copy-id -i ~/.ssh/id_ed25519_lab.pub labuser@labhost.example
+Danach Anmeldung mit -i testen, bevor eine bestehende Sitzung beendet wird.
+
+3. Verbindung mit begrenzter Wartezeit diagnostizieren.
+# Diagnose ohne Passwortoffenlegung starten
+  $ ssh -v -o ConnectTimeout=10 labuser@labhost.example 'id'
+-vv/-vvv liefern mehr Metadaten, die vor Weitergabe redigiert werden sollten.
+
+4. Übertragungen mit SFTP vornehmen.
+# Eigenes Remote-Dateikonto interaktiv öffnen
+  $ sftp labuser@labhost.example
+Im sftp-Prompt ohne $:
+pwd zeigt das entfernte Arbeitsverzeichnis.
+lpwd zeigt das lokale Arbeitsverzeichnis.
+ls listet entfernt, lls lokal.
+put ~/lab/notiz.txt lädt die eigene Datei in das aktuelle Remoteziel.
+get notiz.txt notiz-kopie.txt lädt in einen bewusst neuen lokalen Namen.
+bye beendet SFTP.
+
+5. Effektive Konfiguration einer eigenen Hostkurzform lesen.
+# Konfigurationswerte für einen Alias ohne Login prüfen
+  $ ssh -G labpi
+
+6. Agentstatus lesen, ohne Schlüsselmaterial auszugeben.
+# Fingerprints der im Agent verfügbaren Identitäten ansehen
+  $ ssh-add -l
+
+FORTGESCHRITTEN:
+Ein eigener Hostblock in ~/.ssh/config kann so aussehen:
+Host labpi
+    HostName labhost.example
+    User labuser
+    Port 2222
+    IdentityFile ~/.ssh/id_ed25519_lab
+    IdentitiesOnly yes
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
+
+Das ist Konfigurationstext, kein Shellbefehl.
+Spezifische Hostblöcke vor allgemeinen Host-* Defaults anordnen:
+für viele Optionen gilt der zuerst erhaltene Wert.
+Private Dateien mit restriktiven Rechten halten; vorhandene Konfiguration
+redaktionell ergänzen, nicht pauschal überschreiben.
+
+Lokaler Tunnel -L:
+Der Client lauscht lokal, der Server verbindet zum angegebenen Ziel.
+127.0.0.1 hinter dem zweiten Doppelpunkt meint den Server selbst.
+# Eigenen entfernten Webdienst nur lokal zugänglich tunneln
+  $ ssh -N -T -o ExitOnForwardFailure=yes -L 127.0.0.1:8443:127.0.0.1:8080 labuser@labhost.example
+Im lokalen Browser wäre http://127.0.0.1:8443 der Tunnelzugang.
+Die Anwendung wird dadurch nicht automatisch HTTPS.
+Strg-C beendet den Tunnel und gibt den lokalen Port frei.
+Ein erfolgreicher Tunnelstart beweist noch keine erfolgreiche Zielverbindung.
+
+-R kehrt die Lauscherseite um: der Server lauscht, der Client erreicht das Ziel.
+Bindadresse und GatewayPorts des Servers beeinflussen die Reichweite.
+Für eigenes eng begrenztes Labor:
+# Eigenen lokalen Dienst am entfernten Loopbackport bereitstellen
+  $ ssh -N -T -o ExitOnForwardFailure=yes -R 127.0.0.1:9000:127.0.0.1:8080 labuser@labhost.example
+
+-J verbindet über einen freigegebenen Sprunghost.
+# Eigenes Ziel über einen autorisierten Zwischenrechner erreichen
+  $ ssh -J labuser@jump.example labuser@innen.example
+
+-D stellt einen SOCKS-Proxy am Client bereit; Anwendungen müssen ihn gezielt
+verwenden, einschließlich gewünschter DNS-Auflösung.
+Agentforwarding -A kann Vertrauensgrenzen erweitern. Für einfache Logins
+ist es nicht nötig. Stattdessen geeignete Schlüssel und ProxyJump bevorzugen.
+
+Ein Core-/Agent-/Tunnelzugang ist keine Sandbox. Remote-Befehle besitzen
+die Rechte des Kontos. Unbekannte Skripte nicht durch SSH "sicher" ausführen.
+
+OPTIONEN:
+-p PORT                   Zielport des SSH-Servers.
+-i DATEI                  Privater Schlüssel für die Authentifizierung.
+-o KEY=VALUE              Einzelne Clientkonfiguration setzen.
+-F DATEI                  Explizite eigene Konfigurationsdatei wählen.
+-v / -vv / -vvv           Diagnosedetails stufenweise erhöhen.
+-G                        Effektive Konfiguration ausgeben, keine Sitzung.
+-N                        Kein Remote-Kommando, etwa für Tunnel.
+-T / -t                   Pseudoterminal verhindern / anfordern.
+-L / -R / -D              Lokale / entfernte / SOCKS-Weiterleitung.
+-J HOST                   Sprunghost.
+-o IdentitiesOnly=yes      Angebotene Identitäten auf gewählte begrenzen.
+-o BatchMode=yes           Interaktive Authentifizierungsrückfragen vermeiden.
+-o ExitOnForwardFailure=yes Startfehler angeforderter Listener ernst nehmen.
+
+BatchMode kann den ersten Hostkontakt oder nötige Passworteingabe verhindern.
+-T ist für reine Datenströme sinnvoll; -t kann Steuerzeichen und Zeilenenden
+verändern und eignet sich nicht für beliebige Binärübertragung.
+
+AUSGABEN LESEN:
+"Connection established" belegt nur die TCP-Verbindung.
+"Authenticating to ..." zeigt Ziel und Benutzer, noch keinen Login-Erfolg.
+"Offering public key" bedeutet Angebot, nicht Annahme.
+"Authenticated to ..." zeigt erfolgreiche Authentifizierung.
+"Exit status 0" betrifft den entfernten Befehl, nicht jede denkbare Fachfunktion.
+
+"REMOTE HOST IDENTIFICATION HAS CHANGED" ist eine Identitätswarnung.
+Den aktuellen Fingerprint unabhängig verifizieren und Wiederaufbau klären.
+ssh-keyscan liefert nur einen vom Netz behaupteten Schlüssel,
+keinen unabhängigen Vertrauensnachweis.
+
+SSH gibt gewöhnlich den Status des Remote-Befehls zurück;
+255 bezeichnet typischerweise einen SSH-/Verbindungsfehler.
+Eine nach Login ausgeführte Anwendung kann ebenfalls Nichtnull liefern.
+
+FEHLERDIAGNOSE:
+Connection timed out:
+Name/IP, Routing, Firewall und richtigen Port prüfen.
+Connection refused:
+Gegenstelle erreichbar, aber am Port kein erreichbarer Listener.
+
+Permission denied (publickey):
+Benutzer, Schlüssel, Serverfreigabe und Rechte unterscheiden.
+-v zeigt, welcher Schlüssel angeboten wird; privaten Schlüssel nie veröffentlichen.
+
+Too many authentication failures:
+Viele Agentidentitäten können das Serverlimit erschöpfen.
+-i zusammen mit IdentitiesOnly=yes verwenden.
+
+Unprotected private key file:
+Rechte des konkreten eigenen privaten Schlüssels prüfen und restriktiv setzen.
+# Nur den eigenen Laborschlüssel für den Besitzer les-/schreibbar halten
+  $ chmod 600 ~/.ssh/id_ed25519_lab
+
+Hostschlüssel geändert:
+Erst unabhängig verifizieren. Danach nur den bestätigten Eintrag gezielt
+aktualisieren; kein StrictHostKeyChecking=no als Abkürzung.
+
+Tunnelport belegt:
+Andere eigene Sitzung oder lokaler Dienst kann lauschen.
+# Bekannten lokalen Tunnelport lesend zuordnen
+  $ lsof -nP -iTCP:8443 -sTCP:LISTEN
+
+ARBEITSABLAUF:
+1. Ziel, Konto, Port und Serverfingerprint über vertrauenswürdigen Kanal klären.
+2. Ersten Login mit Hostprüfung durchführen.
+3. Separaten eigenen Schlüssel mit Passphrase erzeugen.
+4. Nur öffentlichen Schlüssel autorisiert hinterlegen.
+5. Neue Anmeldung testen, bestehende Sitzung als Rückweg offen halten.
+6. Hostalias konfigurieren und mit -G gegenlesen.
+7. Dateitransfer oder eng gebundenen Tunnel bei Bedarf einzeln verwenden.
+8. Sitzungen mit exit, Tunnel mit Strg-C beenden.
+9. Entbehrliche Labor-Schlüsselfreigabe auf dem Server gezielt wieder entfernen;
+private Schlüssel nicht unkoordiniert löschen, solange sie noch gebraucht werden.
+
+GRENZEN:
+Transportverschlüsselung schützt keine kompromittierte Gegenstelle.
+DNSname, Fingerprint und Benutzerrechte sind unterschiedliche Ebenen.
+Remote-Dateinamen und Shellquotes erfordern besondere Sorgfalt.
+Keine Verbindung und kein Beispiel dieses Blatts wurde ausgeführt.
+
+HILFE:
+# Clientoptionen nachlesen
+  $ man ssh
+# Konfiguration und Prioritäten lesen
+  $ man ssh_config
+# Schlüsselverwaltung nachlesen
+  $ man ssh-keygen
+
+QUELLEN:
+https://man.openbsd.org/ssh
+Geprüft: 2026-10-23

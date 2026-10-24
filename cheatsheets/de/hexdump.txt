@@ -1,0 +1,137 @@
+TOOL: hexdump – Rohbytes, Offsets und Zahlenformate sicher lesen
+KATEGORIE: Forensik und Dateien
+
+ZWECK:
+hexdump stellt Bytes als Hex-, Oktal- oder Dezimalwerte dar. Es ist hilfreich,
+wenn Texteditoren Nullbytes verstecken oder eine Dateistruktur untersucht wird.
+Die gezeigten hexdump-Aufrufe lesen die Eingabe, ohne sie zurückzuschreiben.
+
+VORAUSSETZUNGEN:
+util-linux-Version von hexdump, wie sie unter Kali üblich ist. Für das Lesen
+normaler Dateien ist kein sudo nötig. Einen eigenen Übungsinhalt verwenden,
+damit Position und Darstellung mit bekannten Bytes verglichen werden können.
+
+GRUNDLAGEN:
+Aufbau: hexdump [OPTIONEN] [DATEI ...]
+Ohne Datei liest das Programm stdin. Mehrere Eingabedateien werden wie ein
+zusammenhängender Datenstrom behandelt; ein neuer Name beginnt nicht zwingend
+bei Offset null.
+
+-C ist die kanonische Ansicht: links Hexoffset, mittig einzelne Hexbytes,
+rechts eine Textspalte. Nicht druckbare Bytes erscheinen dort als Punkte.
+Die letzte Zeile nennt den Offset nach dem letzten gelesenen Byte.
+
+Die Standardansicht ohne -C verwendet Wortwerte. Deren Darstellung kann von
+der Byte-Reihenfolge des Rechners abhängen. Für exakte Bytefolgen -C oder ein
+explizites Einbyteformat wählen. -b bedeutet Oktal und NICHT Binär oder Hex.
+
+PLATZHALTER:
+lab-hex.bin ist eine selbst erzeugte Datei. lab.img ist eine vorhandene Kopie.
+Alle Offsets und Längen sind in den Beispielen Bytewerte. Eine Sektorposition
+muss zuerst anhand der tatsächlichen Sektorgröße umgerechnet werden.
+
+SCHNELLSTART:
+  # Kleine Eingabe mit Text, Nullbyte und Zeilenumbruch erzeugen
+  $ printf 'AB\000CD\n' > lab-hex.bin
+  # Jedes Byte in der kanonischen Ansicht zeigen
+  $ hexdump -C lab-hex.bin
+  # Dieselbe Ansicht direkt aus einer Pipe erzeugen
+  $ printf 'AB\000CD\n' | hexdump -C
+Erwartete Hexwerte sind 41 42 00 43 44 0a. Die lesbare Spalte ist nur eine
+zusätzliche Anzeige; für den tatsächlichen Inhalt immer die Zahlenwerte nutzen.
+
+BEISPIELE:
+  # Nur die ersten 128 Bytes einer Kopie lesen
+  $ hexdump -C -n 128 lab.img
+  # Ab Byte 256 einen kleinen Bereich untersuchen
+  $ hexdump -C -s 256 -n 64 lab.img
+  # Identische Zeilen vollständig statt als Stern zusammenfassen
+  $ hexdump -Cv -n 256 lab.img
+  # Einzelne Bytes ausdrücklich oktal ausgeben
+  $ hexdump -b lab-hex.bin
+  # Einzelbytezeichen mit Escape-Darstellung vergleichen
+  $ hexdump -c lab-hex.bin
+  # Einen begrenzten Befund in einen eigenen Textbericht schreiben
+  $ hexdump -Cv -s 256 -n 64 lab.img > lab-hexdump.txt
+-s überspringt Eingabebytes; -n begrenzt die danach gelesene Datenmenge. Die
+beiden Werte haben unterschiedliche Aufgaben und werden nicht addiert eingegeben.
+
+FORTGESCHRITTEN:
+Das Format von -e besteht aus Wiederholungszahl, Byteanzahl und printf-ähnlicher
+Darstellung. Ein Format muss genau zur gewünschten Datenbreite passen.
+  # Jedes Byte als zweistellige Hexzahl ohne Standardspalten ausgeben
+  $ hexdump -v -e '1/1 "%02x "' lab-hex.bin
+  # Dieselben Einbytewerte dezimal darstellen
+  $ hexdump -v -e '1/1 "%03u "' lab-hex.bin
+  # Beispielhaft 16 Bytes pro Zeile als reine Hexwerte anzeigen
+  $ hexdump -v -e '16/1 "%02x " "\n"' lab-hex.bin
+  # Eine bekannte Byteposition mit einer zweiten Methode bestätigen
+  $ xxd -g 1 -s 256 -l 64 lab.img
+Die ersten beiden benutzerdefinierten Formate hängen selbst keinen Zeilenumbruch
+an. Das ist ein Darstellungsmerkmal, keine unvollständige Datei. Bei mehrbyteigen
+Zahlenformaten zusätzlich die Host-Endianness und das Quellformat beachten.
+
+OPTIONEN:
+  -C: kanonische Hex-/Textansicht mit einzeln erkennbaren Bytes.
+  -n N: höchstens N Bytes ab dem gewählten Start lesen.
+  -s N: N Bytes am Anfang überspringen.
+  -v: Wiederholungen vollständig ausgeben.
+  -b: Einbyte-Oktalwerte, typischerweise drei Ziffern pro Byte.
+  -c: Einbyte-Zeichenansicht mit Darstellung bestimmter Steuerzeichen.
+  -d: Zweibyte-Dezimalwerte.
+  -o: Zweibyte-Oktalwerte.
+  -x: Zweibyte-Hexwerte.
+  -e FORMAT: benutzerdefiniertes Darstellungsformat.
+  -f DATEI: Formatdefinitionen aus einer eigenen Datei laden.
+  --help: die tatsächlich angebotenen Optionen lesen.
+Neuere util-linux-Fassungen besitzen weitere Darstellungen und Farboptionen.
+Diese nicht ungeprüft als auf jedem älteren Kali vorhandene Syntax übernehmen.
+
+AUSGABEN LESEN:
+Illustrativ:
+  00000000  41 42 00 43 44 0a  |AB.CD.|
+  00000006
+Die zweite Zeile bedeutet: Nach sechs Bytes ist die Eingabe zu Ende. Sie ist
+keine zusätzliche Datennutzlast. Ein einzelnes * in einer längeren Ausgabe
+steht für ausgelassene gleiche Ausgabezeilen, nicht für ein Sternbyte im Image.
+
+Ein Feldwert kann mehrbyteig sein, etwa 01 00. Ob das die Zahl 1 oder 256
+repräsentiert, hängt von Felddefinition und Endianness ab. Der Dump allein
+kennt diese Definition nicht.
+
+FEHLERDIAGNOSE:
+Ausgabe sieht anders aus als in einer Anleitung:
+  Wurde -C weggelassen oder eine andere Implementierung verwendet?
+Nur ein Stern statt vieler Zeilen:
+  Wiederholungskompression; mit -v vollständig anzeigen.
+Oktalwerte werden als Hex interpretiert:
+  -b und -o geben Oktal aus. Für eine Byte-Hexsicht -C verwenden.
+Nach -s erscheint nichts:
+  Dateigröße, Offsetbasis und Einheit prüfen. Ein Sektoroffset ist nicht direkt
+  ein Byteoffset; ein Offset hinter Dateiende ergibt keine Daten.
+Ungültiges Format bei -e:
+  Die äußeren Shell-Anführungszeichen und die inneren printf-Quotes prüfen.
+  Zunächst mit einem einfachen 1/1-Format testen, dann schrittweise erweitern.
+
+ARBEITSABLAUF:
+1. Mit file und sha256sum die konkrete Eingabe dokumentieren.
+2. Zunächst -C mit einer begrenzten Länge lesen.
+3. Interessante Position ausdrücklich in Bytes notieren.
+4. Bei Bedarf die Umgebung mit -s, -n und -v vollständig dokumentieren.
+5. Werte erst anhand der Formatspezifikation interpretieren.
+6. Auswertungsberichte getrennt speichern; nicht aus Textpunkten auf Bytes schließen.
+
+GRENZEN:
+hexdump repariert keine Strukturen und erkennt keine Dateigrenzen innerhalb eines
+Datenstroms. Eine hübsche Anzeige ist noch keine inhaltliche Interpretation.
+Zum positionsgesteuerten Zurückschreiben eignet sich ein anderes Werkzeug, z.B. xxd.
+
+HILFE:
+  # Lokale Ausgabeoptionen lesen
+  $ hexdump --help
+  # Die Grammatik eigener Formate nachschlagen
+  $ man hexdump
+QUELLEN:
+https://man7.org/linux/man-pages/man1/hexdump.1.html
+https://github.com/util-linux/util-linux/blob/master/text-utils/hexdump.1.adoc
+Geprüft: 2026-10-23

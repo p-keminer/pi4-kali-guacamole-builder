@@ -1,0 +1,204 @@
+TOOL: 7z – Archive auflisten, testen und mit Verzeichnisstruktur entpacken
+KATEGORIE: Linux und Text
+
+ZWECK:
+Archive erstellen, auflisten, testen und kontrolliert entpacken.
+Das klassische Konsolenprogramm heißt 7z; neuere offizielle Pakete können
+auch 7zz bereitstellen. Die lokale Variante und ihre Formate prüfen.
+
+VORAUSSETZUNGEN:
+Ein bereits vorhandenes 7-Zip-Konsolenprogramm.
+Dieses Blatt garantiert weder Installation noch identischen Funktionsumfang
+aller p7zip-/7-Zip-Versionen.
+# Aufgelösten Programmpfad prüfen
+  $ command -v 7z
+# Versions- und Befehlsübersicht anzeigen
+  $ 7z -h
+# Eigenes Labor mit getrennter Quelle und Entpackziel anlegen
+  $ mkdir -p ~/lab/7z/quelle ~/lab/7z/entpackt
+# Eigene Beispieldatei erzeugen
+  $ printf 'Archivlabor\n' > ~/lab/7z/quelle/notiz.txt
+# Zum Labor wechseln
+  $ cd ~/lab/7z
+
+GRUNDLAGEN:
+Grundform: 7z BEFEHL SCHALTER ARCHIV DATEIEN ...
+a fügt hinzu oder erstellt, l listet, t testet, x entpackt mit Pfaden.
+e entpackt ohne ursprüngliche Verzeichnisstruktur und kann Namen kollidieren lassen.
+Das Archivformat ergibt sich aus -tFORMAT oder häufig aus der Erweiterung.
+
+Schalter haben häufig kein Leerzeichen zum Wert:
+-oentpackt setzt das Ziel, -mx=5 setzt eine Kompressionsstufe.
+Das Präfix -p kann ein Passwort abfragen. Ein Passwort nicht als Klartext
+in die Befehlszeile schreiben; es wäre in Verlauf/Prozessanzeige sichtbar.
+
+Kompression ist keine Verschlüsselung.
+Bei 7z-Archiven kann -mhe=on auch Dateinamen verschlüsseln, wenn ein Passwort
+gesetzt ist. ZIP bietet nicht dieselben Metadaten-Eigenschaften.
+Ein Testlauf bestätigt Datenkonsistenz, nicht die Ungefährlichkeit der Dateien.
+
+PLATZHALTER:
+ARCHIV: eigenes paket.7z oder paket.zip.
+QUELLE: eigener quelle-Ordner.
+ZIEL: neues oder leeres eigenes Verzeichnis.
+MUSTER: gezielt ausgewählte Archivmitglieder; Shellquoting beachten.
+PASSWORT: nur über verdeckte Programmeingabe, nicht hinter -p in Beispielen.
+
+SCHNELLSTART:
+# Eigenes Archiv aus der Laborquelle erstellen
+  $ 7z a paket.7z ./quelle
+# Inhalt lesend auflisten
+  $ 7z l paket.7z
+# Alle enthaltenen Daten lesend testen
+  $ 7z t paket.7z
+# Mit Verzeichnisstruktur in getrenntes Ziel entpacken
+  $ 7z x paket.7z -oentpackt
+# Entpackte Datei mit eigener Quelle vergleichen
+  $ diff -u quelle/notiz.txt entpackt/quelle/notiz.txt
+
+BEISPIELE:
+1. ZIP für Austausch erstellen.
+-tzip wählt das Format ausdrücklich, nicht nur den Dateinamen.
+# Eigenes kompatibles ZIP erzeugen
+  $ 7z a -tzip paket.zip ./quelle
+# ZIP vor dem Weitergeben testen
+  $ 7z t paket.zip
+
+2. Technische Metadaten ansehen.
+-slt erzeugt ausführliche Schlüssel-/Wertinformationen je Mitglied.
+# Kompressionsmethode und Pfade lesen
+  $ 7z l -slt paket.7z
+
+3. Nur einen bekannten Pfad extrahieren.
+Mitgliedsnamen vorher aus der Liste übernehmen.
+# Neues Ziel nur für ausgewählte Notiz verwenden
+  $ 7z x paket.7z 'quelle/notiz.txt' -oauswahl
+
+4. Existierende Dateien beim Entpacken überspringen.
+-aos bedeutet Skip. Das Ergebnis kann dadurch ein alter/neuer Mischstand sein.
+# Vorhandene eigene Zieldateien nicht überschreiben
+  $ 7z x paket.7z -oentpackt -aos
+
+5. Verschlüsseltes eigenes 7z-Archiv erzeugen.
+-p ohne angehängten Wert führt zur Programmeingabe; lokale Hilfe beachten.
+# Passwort interaktiv eingeben und Namenverschlüsselung aktivieren
+  $ 7z a privat.7z ./quelle -p -mhe=on
+# Archiv mit interaktiver Passwortabfrage testen
+  $ 7z t privat.7z -p
+
+6. Moderate Kompression bewusst wählen.
+# CPU-/Speicheraufwand mit mittlerer Kompression begrenzen
+  $ 7z a mittel.7z ./quelle -mx=5 -mmt=2
+
+FORTGESCHRITTEN:
+Große Archive können in Teile zerlegt werden. Alle Teile sind erforderlich.
+-v100m erstellt Volumes von ungefähr 100 MiB; Größe/Einheit lokal prüfen.
+Der Einstieg für Test/Extraktion ist gewöhnlich der erste Teil .001.
+# Eigenes mehrteiliges Archiv erstellen
+  $ 7z a geteilt.7z ./quelle -v100m
+# Ersten Teil als Einstieg in die gesamte Archivfolge testen
+  $ 7z t geteilt.7z.001
+
+Eine Listendatei kann viele Pfade enthalten; Encoding und Zeilentrennung
+sind Teil des Vertrags. Beliebige Unix-Dateinamen mit Zeilenumbruch lassen
+sich darin nicht einfach verlustfrei darstellen.
+# Eigene einfache Pfadliste erstellen
+  $ printf '%s\n' 'quelle/notiz.txt' > dateien.lst
+# Liste mit ausdrücklich gewähltem UTF-8 lesen
+  $ 7z a liste.7z @dateien.lst -scsUTF-8
+
+-u und a können existierende Archive verändern; erst an Laborkopien üben.
+Ein Archiv nicht aus Versehen selbst als Quelldatei einschließen.
+Bei Aktualisierung sind ausgeschlossene oder gelöschte Quelldateien nicht
+automatisch ein vollständiger Snapshot.
+
+Für unbekannte Archive zuerst Dateinamen und Verzeichnisstruktur prüfen.
+Archive können sehr groß entpacken oder viele kleine Dateien enthalten.
+Vor dem Entpacken freien Platz und gewünschte Grenzen einschätzen.
+Keine globale automatische Ja-Antwort verwenden, um ungeklärte Konflikte
+zu übergehen. Verschlüsselte Dateien nur mit bekannten Schlüsseln behandeln.
+
+OPTIONEN:
+a / l / t / x / e    Hinzufügen / Listen / Test / Pfadtreu / Flach entpacken.
+-t7z / -tzip         Archivformat bestimmen.
+-oVERZEICHNIS        Zielpfad, unmittelbar an -o.
+-mx=0..9             Kompressionsstufe; größer kostet oft mehr Ressourcen.
+-mmt=N               Threadanzahl bei unterstützten Methoden.
+-p                   Passwort interaktiv anfordern.
+-mhe=on              7z-Dateinamen mit verschlüsseln.
+-slt                 Technische Inhaltsliste.
+-aos                 Existierende Ziele überspringen.
+-aou                 Entpackte Datei bei Namenskonflikt umbenennen.
+-vGROESSE            Mehrteiliges Archiv erstellen.
+-scsUTF-8            Zeichensatz einer Listendatei.
+
+-y unterdrückt Rückfragen und kann ungewollte Schreibentscheidungen zulassen.
+-aos liefert keine Garantie, dass das Ziel dem Archiv vollständig entspricht.
+-mhe gilt nicht gleichartig für jedes Format.
+Neuere 7zz-Optionen nicht ungeprüft auf ein altes p7zip übertragen.
+
+AUSGABEN LESEN:
+Ein erfolgreicher Test meldet sinngemäß "Everything is Ok".
+Die Dateiliste enthält Größe und gepackte Größe; die Summe der ungepackten
+Größen ist für Platzplanung relevant, aber noch keine harte Ressourcenobergrenze.
+"Encrypted = +" zeigt Verschlüsselung in der technischen Liste.
+
+Typische Statuswerte:
+0: ohne Fehler.
+1: Warnung, etwa übersprungene/geöffnete Quelldateien.
+2: schwerer Fehler.
+7: fehlerhafte Befehlszeile.
+8: nicht genügend Speicher.
+255: Benutzerabbruch.
+Warnstatus nicht als vollständigen Archivbeweis behandeln.
+
+FEHLERDIAGNOSE:
+"Wrong password" / Datenfehler:
+Passwort und Archivherkunft prüfen. Ein beschädigter Stream kann ähnlich aussehen.
+Nicht immer wieder in denselben Zielbaum entpacken.
+
+"Can not open file as archive":
+Format, vollständige Datei und gegebenenfalls alle Volumes prüfen.
+# Dateigröße und erste Formaterkennung lesen
+  $ file paket.7z
+
+Ausgabe liegt im falschen Ordner:
+-o erwartet das Ziel direkt am Schalter. Außerdem kann das Archiv selbst
+einen führenden quelle-Ordner enthalten.
+
+Dateien verschwinden beim flachen Entpacken:
+e entfernt Pfade; gleiche Basenamen kollidieren. Für Wiederherstellung x wählen.
+
+Speicherknappheit:
+-mx und Threadzahl beim Erstellen reduzieren. Beim Entpacken kann die
+vom Ersteller gewählte Methode einen hohen Mindestbedarf erzwingen.
+
+ARBEITSABLAUF:
+1. Variante und Formatunterstützung lesen.
+2. Eigenes Archiv erstellen, Quelle außerhalb des Archivpfads lassen.
+3. Liste und technischen Bericht ansehen.
+4. t ausführen und Status bewerten.
+5. In neues Ziel mit x entpacken.
+6. Dateiinhalte vergleichen; Hash getrennt protokollieren.
+7. Verschlüsselung nur bei Bedarf und mit sicher verwahrtem Passwort.
+
+# Inhalt des eigenen wiederhergestellten Quellbaums vergleichen
+  $ diff -r quelle entpackt/quelle
+# Lokale Archivprüfsumme speichern
+  $ sha256sum paket.7z > paket.7z.sha256
+
+GRENZEN:
+Ein Archivinventar ersetzt keine Schadsoftwareanalyse oder Herkunftsprüfung.
+ZIP/7z erhalten nicht sämtliche Unix-Systemmetadaten wie ein geplantes Backup.
+Version, Format und Plattform können Optionen verändern.
+Die Beispiele wurden nicht ausgeführt.
+
+HILFE:
+# Lokale Befehle und Schalter lesen
+  $ 7z -h
+# Unterstützte Formate und Methoden anzeigen
+  $ 7z i
+
+QUELLEN:
+https://github.com/ip7z/7zip/blob/main/CPP/7zip/UI/Console/Main.cpp
+Geprüft: 2026-10-23

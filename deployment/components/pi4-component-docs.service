@@ -1,0 +1,16 @@
+[Unit]
+Description=Install selected component help on the Kali desktop
+Wants=cloud-config.service
+After=cloud-config.service
+ConditionPathExists=/usr/local/share/automations/help/selected-docs.json
+ConditionPathExists=!/var/lib/pi4-component-docs/complete
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/pi4-component-docs
+Environment=LC_ALL=C
+UMask=0022
+TimeoutStartSec=30
+
+[Install]
+WantedBy=multi-user.target

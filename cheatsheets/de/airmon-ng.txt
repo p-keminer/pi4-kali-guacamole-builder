@@ -1,0 +1,206 @@
+TOOL: airmon-ng – Monitorbetrieb am eigenen Funkadapter starten und beenden
+KATEGORIE: WLAN und Funkanalyse
+
+ZWECK:
+Adapter und Treiber prüfen, einen separaten Funkadapter in den Monitorbetrieb
+schalten und anschließend wieder zurücknehmen.
+
+VORAUSSETZUNGEN:
+Installierte Aircrack-ng-Suite; lesende Hardwarediagnose kann root erfordern.
+Separater eigener Adapter, der weder Steuerzugang noch Internet bereitstellt.
+Steuerfunkmodul und ctrl0 nicht verändern; keine Netzwerkdienste beenden.
+
+GRUNDLAGEN:
+Ein WLAN-Interface ist eine logische Schnittstelle auf einem physischen Funkmodul.
+Mehrere Interfaces können dasselbe PHY teilen.
+Der Kanal wird dadurch unter Umständen gemeinsam beeinflusst.
+Ein neuer Monitorname beweist deshalb noch keine unabhängige Funkhardware.
+
+Managed-Modus dient normalen Clientverbindungen.
+Monitor-Modus liefert empfangene 802.11-Rahmen für eine passive Aufnahme.
+Das Umschalten kann eine bisherige Clientverbindung beenden.
+Es darf nur am separat gewählten eigenen Laboradapter erfolgen.
+ctrl0, Steuerfunkmodul und aktiver Uplink bleiben geschützt.
+
+airmon-ng listet ohne Argumente Adapter, Treiber und Chipsatz.
+check zeigt möglicherweise konkurrierende Prozesse, beendet sie aber nicht.
+check kill würde Netzwerkdienste beenden und ist kein notwendiger erster Schritt.
+start/stop verändern den Zustand; ihre echte Ausgabe muss gelesen werden.
+Der Monitorname kann anders als im Beispiel heißen.
+Vorher-/Nachher-Zustand ist Teil eines vollständigen Laborablaufs.
+
+PLATZHALTER:
+wlan_lab: tatsächlicher Name des separaten Adapters; 6: Kanal des eigenen AP.
+wlan_labmon: Beispielname; den wirklich erzeugten Namen aus der Ausgabe übernehmen.
+
+SCHNELLSTART:
+1. Mit iw dev Interfaces und ihre PHY-Zuordnung lesen.
+2. Getrennten eigenen Adapter bestimmen, der keinen aktiven Zugang trägt.
+3. Vorherigen Typ, Namen und Verbindungszustand notieren.
+4. airmon-ng check nur lesend ausführen.
+5. Genau diesen Adapter auf den Kanal des eigenen AP umschalten.
+6. Den tatsächlich erzeugten Monitornamen und Typ kontrollieren.
+7. Aufnahme separat durchführen, danach diesen Monitorbetrieb beenden.
+8. Ursprünglichen Zustand und erhaltenen Steuerzugang erneut prüfen.
+
+BEISPIELE:
+# Erkannte Funkadapter mit Treiber und Chipsatz auflisten.
+  $ sudo airmon-ng
+
+# Möglicherweise konkurrierende Prozesse nur anzeigen.
+  $ sudo airmon-ng check
+
+# Den separaten eigenen Adapter für den Laborkanal umschalten.
+  $ sudo airmon-ng start wlan_lab 6
+
+# Tatsächlich erzeugten Schnittstellennamen und Typ kontrollieren.
+  $ iw dev
+
+# Den zuvor erzeugten Monitorbetrieb wieder beenden.
+  $ sudo airmon-ng stop wlan_labmon
+
+FORTGESCHRITTEN:
+PHY-Schutz:
+USB-Stecker oder wlan-Nummer allein sind keine stabile Rollenbezeichnung.
+Nach Hotplug können Namen wechseln.
+Vor jeder Übung vollständige Zuordnung aus iw dev und Adapterbestand ablesen.
+Ein separates Interface auf demselben PHY wie ctrl0 ist keine sichere Ausweichhardware.
+
+# Aktuelle Interface-/PHY-Zuordnung lesen.
+  $ iw dev
+
+# Zusätzliche lesende Adapterdetails erheben.
+  $ sudo airmon-ng --verbose
+
+Konflikte:
+Ein NetworkManager-Prozess in check bedeutet nicht automatisch, ihn zu beenden.
+Er kann den aktiven Steuer- oder Uplinkzugang verwalten.
+Die Verwaltung ausschließlich des eigenen Laboradapters muss vorher bewusst geklärt
+sein.
+Bei unklarer Zuständigkeit nicht mit globalem check kill weiterarbeiten.
+
+# Mögliche Konflikte ausführlich lesen, ohne Prozesse zu beenden.
+  $ sudo airmon-ng --debug check
+
+Kanal und Aufnahmeschritt:
+start IF 6 wählt im Beispiel den eigenen Laborkanal.
+Falscher Kanal kann eine leere passive Aufnahme erzeugen.
+Nach Erstellung Typ und Kanal erneut lesen.
+Keine aktiven Injektions- oder Deauthentifizierungsfunktionen ergänzen.
+
+Rückkehr:
+Zuerst das tatsächliche Aufnahmeprogramm regulär beenden.
+Dann stop mit dem realen Monitornamen ausführen.
+Mit iw dev prüfen, ob der gewünschte Managed-Zustand wieder vorhanden ist.
+Ein gespeichertes Clientprofil ist etwas anderes als eine aktuell aktive Verbindung.
+Autoconnect-Einstellungen nicht beiläufig für alle Adapter verändern.
+Bei unerwartetem Interfaceverlust keine unbekannten Schnittstellen löschen.
+
+Vorher-/Nachher-Protokoll einer eigenen Übung:
+Vor Start die Ausgabe von iw dev dem physischen eigenen USB-Adapter zuordnen.
+Beispiel einer rein illustrativen Zuordnung:
+  phy#1
+    Interface wlan_lab
+      type managed
+Der zuvor identifizierte Steueradapter muss einem anderen PHY angehören.
+Nach start kann je nach Treiber eine neue Schnittstelle oder ein anderer Typ erscheinen.
+Der Name wlan_labmon ist nur ein Platzhalter, keine garantierte Umbenennungsregel.
+Die tatsächliche Ausgabe kann beispielsweise zeigen:
+  phy#1
+    Interface wlan_labmon
+      type monitor
+Erst damit den Capturebefehl aus einem passenden Werkzeugblatt zusammensetzen.
+Ein erfolgreiches Skriptende ohne den erwarteten Typ genügt nicht als Aufnahmebeleg.
+
+Managed und Monitor:
+Managed dient normalerweise der Clientverbindung zu einem AP.
+Monitor erlaubt Empfang von 802.11-Frames im gewählten Funkbereich.
+Das ist keine automatische Internetverbindung und keine Entschlüsselung.
+Monitorunterstützung, erlaubte Interfacekombinationen und Kanäle sind treiberabhängig.
+Zwei Interfacezeilen unter demselben PHY teilen Funkressourcen.
+Der zusätzliche Name beweist deshalb keinen zweiten unabhängigen Funkadapter.
+Auch ein USB-Hub kann Strom-/Stabilitätsprobleme verursachen; Namen allein erklären sie
+nicht.
+
+Sicherer Übungsabschluss:
+Das Aufnahmeprogramm soll seine Dateien regulär schließen.
+Anschließend ausschließlich den realen Labor-Monitornamen stoppen.
+Managed-Interface, Kanalzustand und vorhandene Verwaltung erneut lesen.
+Eine nachfolgende eigene Clientverbindung ist ein zusätzlicher Schritt, kein
+Effektbeweis
+allein durch das Verschwinden des Monitornamens.
+Wenn die Übung bewusst ohne Clientprofil geplant war, keinen neuen Zugang konfigurieren.
+Vorhandene Steuer- und Uplinkverbindungen separat auf unveränderte Rollen prüfen.
+Eine fehlgeschlagene Rückkehr dokumentieren und keine unbekannten Interfaces löschen.
+
+OPTIONEN:
+ohne Argumente  Adapterstatus auflisten; keine Umschaltung.
+check           Mögliche Konfliktprozesse auflisten; nicht beenden.
+--verbose       Zusätzliche Details zeigen; steht vor check.
+--debug         Diagnoseinformationen zeigen; steht vor check.
+start IF KANAL  Monitorbetrieb für diese Schnittstelle und diesen Kanal starten.
+stop MONITOR    Monitor-Schnittstelle beenden; tatsächlichen Namen verwenden.
+
+AUSGABEN LESEN:
+Illustrative eigene Bestandszeile:
+  PHY phy2 | Interface wlan_lab | Driver Beispieltreiber
+phy2 ist hier nur ein Beispiel, keine feste Systemrolle.
+Eine Meldung über ein neues Monitor-VIF nennt den tatsächlich erstellten Namen.
+Diesen Namen statt des Platzhalters wlan_labmon übernehmen.
+iw dev sollte für die Aufnahme den Typ monitor zeigen.
+Nach stop den aktuellen Typ und Namen erneut ablesen.
+Erfolgreiche Umschaltung beweist keine qualitativ brauchbare Funkaufnahme.
+Es wurde für dieses Dokument kein Adapter tatsächlich umgeschaltet.
+
+FEHLERDIAGNOSE:
+Interface not found:
+Real vorhandenen Namen aus iw dev verwenden.
+Keine blind angenommene wlan0-Rolle einsetzen.
+
+Operation not supported:
+Treiber-/Adapterfähigkeit und aktuelles PHY prüfen.
+Ein installierter Paketname garantiert keine Monitorunterstützung.
+
+Device busy:
+Aktuelle Verwaltung ausschließlich des gewählten Laboradapters klären.
+Nicht alle Netzwerkmanager beenden.
+
+Monitor fällt auf managed zurück:
+Andere zuständige Verwaltung kann den Zustand überschreiben.
+Eigentümer und Adapterzustand prüfen, bevor weitere Versuche erfolgen.
+
+Steuerverbindung wird schlechter:
+Mögliche gemeinsame PHY-/Kanalabhängigkeit sofort prüfen.
+Keine weitere Umschaltung am Steuerfunk durchführen.
+
+stop findet den Namen nicht:
+Der tatsächlich erzeugte Name kann anders lauten.
+iw dev nach regulärem Captureende erneut lesen.
+
+ARBEITSABLAUF:
+1. Hardware-/PHY-Zuordnung dokumentieren.
+2. Separaten eigenen Adapter und Rückkehrzustand festlegen.
+3. Konflikte nur lesend untersuchen.
+4. Gewählten Adapter bewusst umschalten.
+5. Reales Monitorinterface kontrollieren.
+6. Passive Laboraufnahme durchführen und regulär stoppen.
+7. Genau diesen Monitorbetrieb zurücknehmen.
+8. Typ, Profile und Steuerzugang erneut prüfen.
+9. Änderungen und verbleibende Grenzen nachvollziehbar notieren.
+
+GRENZEN:
+airmon-ng hat Unterbefehle statt vieler gewöhnlicher Flags.
+check kill würde Dienste beenden und kann den Steuerzugang verlieren lassen;
+es gehört nicht zu diesen Beispielen. Start/Stop verändern den Adapterzustand;
+vorher seinen bisherigen Zustand notieren und danach erneut mit iw dev prüfen.
+Treiberunterstützung ist noch kein Nachweis funktionierender Funkaufnahme.
+Diagnoseausgaben vor Weitergabe auf eigene Gerätekennungen prüfen.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ man airmon-ng
+
+QUELLEN:
+https://www.aircrack-ng.org/doku.php?id=airmon-ng
+https://raw.githubusercontent.com/aircrack-ng/aircrack-ng/master/manpages/airmon-ng.8.in
+Geprüft: 2026-10-23

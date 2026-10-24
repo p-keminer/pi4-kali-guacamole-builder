@@ -1,0 +1,187 @@
+TOOL: tshark – Pakete dekodieren, Felder exportieren und Protokollabläufe vergleichen
+KATEGORIE: Netzwerk
+
+ZWECK:
+Wireshark-Dekodierung im Terminal für eigene Captures benutzen.
+Von einer passenden Aufnahme über gezielte Anzeige bis zu reproduzierbaren
+Feld-/JSON-Exporten und vorsichtig interpretierten Statistiken arbeiten.
+
+VORAUSSETZUNGEN:
+TShark und ein eigener Capturebestand. Liveaufnahme braucht eingerichtete
+dumpcap-/Captureberechtigung; Offline-Auswertung normalerweise kein sudo.
+Dateien nur im eigenen Arbeitsordner anlegen.
+
+GRUNDLAGEN:
+-i wählt ein Liveinterface, -r eine Eingabedatei, -w eine binäre Ausgabedatei.
+Normale Ausgabe beschreibt Pakete. Native Aufnahmen sind gewöhnlich pcapng.
+Eine Datei muss keine bestimmte Endung tragen, um korrekt erkannt zu werden.
+
+-f benutzt libpcap-Capturefilter, beispielsweise tcp port 80.
+-Y benutzt Wireshark-Anzeigefilter, beispielsweise tcp.port == 80.
+Beide Grammatiken und ihr Zeitpunkt sind verschieden.
+
+Ein Capturefilter entscheidet vor der Speicherung.
+Ein Anzeigefilter entscheidet bei der Dekodierung/Anzeige.
+Mit -Y allein lässt sich nicht behaupten, dass eine Live-Rohdatei nur die
+angezeigten Protokolle enthält. Für Datensparsamkeit vorher -f einsetzen.
+
+-T fields erzeugt ausdrücklich gewählte Felder. -e ergänzt ein Feld.
+Ein Paket kann ein Feld mehrfach enthalten; ein exportierter Wert ist nicht
+automatisch genau eine einzige fachliche Nachricht.
+
+PLATZHALTER:
+eth_lab ist das eigene isolierte Labinterface, lo Loopback.
+192.0.2.10 ist eigener Server, 192.0.2.20 eigener Client.
+lab.pcapng ist eine eigene vollständige Aufzeichnung.
+lab-dns.tsv, lab-web.json und lab-dns.pcapng sind neue eigene Ausgaben.
+
+SCHNELLSTART:
+  # Captureinterfaces ohne Aufnahme auflisten.
+  $ tshark -D
+  # Vorhandene Datei numerisch als Paketübersicht lesen.
+  $ tshark -n -r lab.pcapng
+  # Nur DNS aus derselben eigenen Datei anzeigen.
+  $ tshark -n -r lab.pcapng -Y dns
+
+BEISPIELE:
+1. Kurze eigene Aufnahme mit vorherigem Capturefilter erstellen.
+  # Höchstens 15 Sekunden Verkehr des eigenen DNS-Servers erfassen.
+  $ tshark -n -i eth_lab -a duration:15 \
+    -f 'host 192.0.2.10 and port 53' -w lab-neu.pcapng
+Währenddessen eine definierte eigene DNS-Frage stellen.
+Die Portauswahl enthält UDP und TCP. Captureberechtigung passend einrichten;
+nur wenn tatsächlich erforderlich den vorgesehenen privilegierten Aufruf benutzen.
+
+2. DNS-Fragen und Antworten auseinanderhalten.
+  # Nur DNS-Anfragen aus dem eigenen Bestand anzeigen.
+  $ tshark -n -r lab.pcapng -Y 'dns.flags.response == 0'
+  # Nur DNS-Antworten mit Fehlercode ungleich NOERROR auswählen.
+  $ tshark -n -r lab.pcapng \
+    -Y 'dns.flags.response == 1 and dns.flags.rcode != 0'
+Ein DNS-Fehler ist eine inhaltliche Antwort. Er darf nicht als fehlendes Paket
+gezählt werden. Leeres NOERROR kann dennoch keinen passenden Datensatz enthalten.
+
+3. Gewählte Felder statt kompletter Pakettexte exportieren.
+  # Zeit, DNS-ID, Namen und Antwortcode tabgetrennt sichern.
+  $ tshark -n -r lab.pcapng -Y dns -T fields \
+    -E header=y -E separator=/t -e frame.time_epoch -e dns.id \
+    -e dns.qry.name -e dns.flags.rcode > lab-dns.tsv
+Zeilen sind Pakete, nicht automatisch abgeschlossene DNS-Transaktionen.
+Eine passende Antwort über Zeit, Endpunkte und ID gemeinsam zuordnen.
+
+4. Eine eigene TCP-Verbindung eingrenzen.
+  # Nur Pakete zwischen eigenem Client und Server am Webport ansehen.
+  $ tshark -n -r lab.pcapng \
+    -Y 'ip.addr == 192.0.2.20 and ip.addr == 192.0.2.10 and tcp.port == 80'
+  # Nach Ablesen der tatsächlichen Streamnummer den einen Stream auswählen.
+  $ tshark -n -r lab.pcapng -Y 'tcp.stream == 0'
+0 ist nur ein Beispielindex innerhalb dieser Datei.
+Nach Zusammenführen oder Filtern kann die Streamzuordnung anders ausfallen.
+
+5. Einen gefilterten eigenen Bestand separat schreiben.
+  # Ausschließlich dekodierte DNS-Pakete offline in eine neue Capturedatei exportieren.
+  $ tshark -n -r lab.pcapng -Y dns -w lab-dns.pcapng
+Die ursprüngliche Datei behalten. Ein DNS-Subset kann andere zur Diagnose nötige
+ARP-, ICMP- oder TCP-Informationen verlieren.
+
+FORTGESCHRITTEN:
+Dekodierungstiefe bewusst auswählen.
+  # Nur DNS-Protokolldetails ausführlich anzeigen.
+  $ tshark -n -r lab.pcapng -Y dns -O dns
+  # Den eigenen Webbestand als strukturierte JSON-Dekodierung speichern.
+  $ tshark -n -r lab.pcapng -Y http -T json > lab-web.json
+JSON kann umfangreiche vertrauliche Nutzdaten enthalten.
+-T json und -T fields haben verschiedene Strukturen, nicht nur andere Formatierung.
+
+Zwei-Pass-Analyse für offline vorhandene Daten.
+  # Bei vorhandener Datei zuerst Analysewissen sammeln, dann ausgeben.
+  $ tshark -2 -n -r lab.pcapng -Y 'tcp.analysis.retransmission'
+TCP-Analyseflags sind Heuristiken. Fehlende Pakete, falsche Zeitbasis und
+Aufnahmestelle können vermeintliche Wiederholungen erzeugen oder verbergen.
+
+Konversationen und Protokollhierarchie als Übersicht lesen.
+  # Ohne Einzelpaketausgabe IPv4-Konversationen zusammenfassen.
+  $ tshark -n -r lab.pcapng -q -z conv,ip
+  # Protokollverteilung des eigenen Bestands ansehen.
+  $ tshark -n -r lab.pcapng -q -z io,phs
+Ein Capturefilter beeinflusst diese Statistik bereits vorab.
+Nicht aus einem DNS-only-Capture ableiten, im gesamten Netz gebe es nur DNS.
+
+Protokoll auf abweichendem eigenen Port ausdrücklich dekodieren.
+  # Einen bekannten HTTP-Testdienst auf Port 8080 als HTTP dekodieren lassen.
+  $ tshark -n -r lab.pcapng -d tcp.port==8080,http -Y http
+Decode As erzeugt keine fehlenden Protokollbytes.
+Wenn der Dienst dort TLS oder etwas anderes spricht, ist die erzwungene Deutung falsch.
+
+Feldnamen aus der installierten Fassung nachschlagen.
+  # Lokale Feldregistrierung lesen und konkrete DNS-Felder suchen.
+  $ tshark -G fields | grep -F 'dns.qry.name'
+-G fields ist kein Scan. Feldnamen und Verfügbarkeit können zwischen Versionen wechseln.
+
+OPTIONEN:
+-r DATEI / -i NAME: Offlinebestand oder Livequelle.
+-w DATEI: binärer Bestand, kein normaler Textbericht.
+-f AUSDRUCK: Capturefilter; -Y AUSDRUCK: Anzeigefilter.
+-a duration:N / -c N: Live-Dauer beziehungsweise Paketanzahl begrenzen.
+-n: Namensauflösung deaktivieren; vermeidet zusätzliche DNS-Deutungen.
+-T fields / -e FELD: gezielter Feldexport; -E steuert Trennzeichen/Kopf.
+-T json: strukturierte vollständige Dekodierung.
+-O PROTOKOLL / -V: ausgewählte beziehungsweise alle Details.
+-2: zweipassige Offlineanalyse; -q -z: Statistik ohne normale Paketliste.
+-d: Decode As für einen fachlich bekannten eigenen Dienst.
+
+AUSGABEN LESEN:
+Illustrative DNS-Paketübersicht, kein echter Mitschnitt:
+  1 0.000 192.0.2.20 -> 192.0.2.10 DNS Standard query A lab.example.test
+  2 0.003 192.0.2.10 -> 192.0.2.20 DNS Standard query response
+Framezahl ist Position in der Datei, nicht DNS-ID.
+Die Differenz von 3 ms beschreibt die beobachtete Spanne an dieser Aufnahmestelle.
+
+Illustrative Feldzeile:
+  1792730000.123  0x1234  lab.example.test  0
+rcode 0 ist NOERROR. Das beweist noch nicht, dass die erwartete A-Adresse enthalten ist.
+Leere Felder können bei Anfragen normal sein.
+
+FEHLERDIAGNOSE:
+Invalid capture filter: -f-Grammatik mit tcp port statt tcp.port verwenden.
+Invalid display filter: -Y-Grammatik und lokal registrierte Feldnamen prüfen.
+
+Keine Pakete: -r-Datei, -i-Interface, Filter, Familie und Aufnahmezeitfenster prüfen.
+Eine fehlende Anzeige kann auch nur durch einen zu engen -Y-Filter entstehen.
+
+Permission denied: Captureberechtigung für dumpcap prüfen.
+Offline-Auswertung braucht dafür gewöhnlich keine Rootrechte.
+
+Malformed oder truncated: Snaplength, Captureverlust und passende Dekodierung prüfen.
+Nicht jedes Expert-Warnsymbol beweist einen Fehler auf dem Draht.
+
+Mehrere Werte in einer TSV-Zelle: Mehrfachvorkommen von Feldern möglich.
+Aggregation und eigenes erwartetes Datenmodell ausdrücklich festlegen.
+
+TLS liefert keinen HTTP-Inhalt: Verschlüsselung ist normal.
+Keine fehlende HTTP-Dekodierung als fehlende Datenübertragung ausgeben.
+
+ARBEITSABLAUF:
+1. Konkrete Frage und eigene Endpunkte festlegen.
+2. Bei neuer Aufnahme passenden Capturefilter und kurze Dauer wählen.
+3. Originalbestand behalten und zunächst ohne Anzeigefilter sichten.
+4. Frage/Antwort beziehungsweise TCP-Stream gezielt auswählen.
+5. Mit wenigen ausdrücklichen Feldern einen reproduzierbaren Export erstellen.
+6. Analysehinweise mit Rohpaketen und Capturequalität abgleichen.
+7. Bericht mit Dateihash, Filter, Version und Aufnahmestelle dokumentieren.
+
+GRENZEN:
+Dekodierung hängt vom Capturebestand und der Werkzeugversion ab.
+Anzeigefilter sind keine Anonymisierung. Statistik ist nur Statistik der enthaltenen
+Pakete. TLS-, Offloading- und Reassemblygrenzen im Befund nennen.
+
+HILFE:
+  # Lokale Optionen und Ausgabeformate lesen.
+  $ tshark --help
+  # Version und Buildfähigkeiten feststellen.
+  $ tshark --version
+
+QUELLEN:
+https://www.wireshark.org/docs/man-pages/tshark.html
+https://www.wireshark.org/docs/man-pages/wireshark-filter.html
+Geprüft: 2026-10-23

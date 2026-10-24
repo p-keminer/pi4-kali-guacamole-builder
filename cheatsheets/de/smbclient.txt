@@ -1,0 +1,191 @@
+TOOL: smbclient – SMB-Freigaben, Dateiübertragung und Rechte prüfen
+KATEGORIE: Netzwerk
+ZWECK:
+  Eigene Windows- oder Samba-Freigaben benutzen, Dateien gezielt übertragen und
+  Verbindungs-, Anmelde- und Dateirechteprobleme voneinander unterscheiden.
+
+VORAUSSETZUNGEN:
+  Samba-smbclient und ein erreichbarer eigener SMB-Server, meist auf TCP 445.
+  Kein sudo nötig. Ein gültiges Laborkonto und passende Freigabe-/Dateirechte
+  müssen existieren. Kerberos setzt zusätzlich DNS, Zeit und ein Ticket voraus.
+
+GRUNDLAGEN:
+  SMB stellt benannte Freigaben bereit. //SERVER/FREIGABE ist keine lokale
+  Verzeichnisangabe und kein Linux-Mount. smbclient verbindet nur seine eigene
+  Sitzung; nach quit ist sie beendet.
+  Drei Ebenen getrennt prüfen: Netzwerk erreicht den Server, Anmeldung erzeugt
+  eine Sitzung, Freigabe und Datei erlauben die gewünschte Operation.
+  Eine aufgelistete Freigabe muss nicht lesbar sein. Ein lesbares Verzeichnis
+  erlaubt weder automatisch Upload noch Überschreiben.
+  Grundform: smbclient //SERVER/FREIGABE -U KONTO [OPTIONEN]
+  Ohne -c erscheint ein eigener SMB-Prompt. Dort stehen ls, cd, get und put
+  zur Verfügung. Diese Befehle sind keine Shellbefehle.
+  get liest remote und schreibt lokal; put tut das Gegenteil.
+  cd wechselt das entfernte, lcd das lokale Arbeitsverzeichnis.
+  Ein Passwort nach % oder --password landet möglicherweise in Verlauf und
+  Prozessliste. Ohne Passwortparameter fragt smbclient verdeckt danach.
+  Verschlüsselung schützt den Transport; sie ersetzt keine Rechteprüfung.
+
+PLATZHALTER:
+  192.0.2.10 ist der eigene SMB-Laborserver. lab.example.test ist sein im Labor
+  auflösbarer Kerberos-fähiger Name. lab ist die eigens eingerichtete Freigabe.
+  LAB/labuser ist das berechtigte Konto. readme.txt liegt schon auf dem Server.
+  lab-upload.txt und lab-download.txt sind neue lokale Testdateien.
+  cheatsheet-test ist ein neuer, ausschließlich für diesen Ablauf angelegter
+  Unterordner; einen gleichnamigen vorhandenen Ordner nicht wiederverwenden.
+
+SCHNELLSTART:
+  # Freigaben auflisten; das Passwort nur an der verdeckten Abfrage eingeben.
+  $ smbclient -L 192.0.2.10 -p 445 -U 'LAB/labuser'
+  # Eine bekannte Freigabe öffnen und das entfernte Verzeichnis auflisten.
+  $ smbclient //192.0.2.10/lab -p 445 -U 'LAB/labuser' -c 'ls'
+  Der erste Aufruf prüft die Serverübersicht, der zweite die konkrete Freigabe.
+  Eine zusätzliche Meldung zur alten Arbeitsgruppenübersicht ist getrennt vom
+  erfolgreichen SMB2/SMB3-Zugriff auf die eigentliche Freigabe zu bewerten.
+
+BEISPIELE:
+  1. Eine bekannte Datei holen
+  # Genau diese Datei lesen; die lokale Zieldatei darf überschrieben werden.
+  $ smbclient //192.0.2.10/lab -U 'LAB/labuser' \
+      -c 'get readme.txt lab-readme.txt'
+  Vorher ein neues Arbeitsverzeichnis wählen. get ist kein Inhaltsvergleich:
+  Nach erfolgreicher Übertragung den erwarteten Hash separat vergleichen.
+
+  2. Interaktiv navigieren
+  # Eine interaktive Sitzung für die eigene Freigabe starten.
+  $ smbclient //192.0.2.10/lab -U 'LAB/labuser'
+  Im Programm, nicht in der Shell:
+  smb: \> ls
+  smb: \> cd dokumente
+  smb: \dokumente\> ls
+  smb: \dokumente\> lcd
+  smb: \dokumente\> quit
+  lcd ohne Argument zeigt den lokalen Ort. Die oben genannten SMB-Prompts
+  illustrieren den Kontext; sie werden nicht mit eingegeben.
+
+  3. Einen absichtlich neuen Testinhalt bereitstellen
+  # Eine eigene lokale Textdatei erzeugen; vorhandene Datei gleichen Namens prüfen.
+  $ printf '%s\n' 'SMB-Labortest' > lab-upload.txt
+  # Zuerst ausschließlich den neuen entfernten Testordner anlegen.
+  $ smbclient //192.0.2.10/lab -U 'LAB/labuser' \
+      -c 'mkdir cheatsheet-test'
+  Erst bei bestätigtem Erfolg weitergehen. Existiert der Name bereits, einen
+  anderen neuen Namen wählen, statt den fremden/vorhandenen Ordner zu verwenden.
+  # Danach die eigene Datei an den ausdrücklich gewählten entfernten Pfad schreiben.
+  $ smbclient //192.0.2.10/lab -U 'LAB/labuser' \
+      -c 'put lab-upload.txt cheatsheet-test/lab-upload.txt'
+  mkdir und put verändern den Server. Nur in einer dafür freigegebenen
+  Testfreigabe ausführen. Eine -c-Kette ist keine Transaktion; deshalb sind
+  Ordneranlage und Upload hier getrennt und verwenden einen expliziten Pfad.
+
+  4. Zurücklesen und vergleichen
+  # Die hochgeladene Datei unter anderem lokalen Namen zurückholen.
+  $ smbclient //192.0.2.10/lab -U 'LAB/labuser' \
+      -c 'get cheatsheet-test/lab-upload.txt lab-download.txt'
+  # Die beiden lokalen Inhalte vergleichen; keine Ausgabe bedeutet Gleichheit.
+  $ cmp lab-upload.txt lab-download.txt
+
+  5. Verschlüsselung ausdrücklich verlangen
+  # Auf den eigenen Server nur mit ausgehandelter SMB-Verschlüsselung zugreifen.
+  $ smbclient //192.0.2.10/lab -U 'LAB/labuser' \
+      --client-protection=encrypt -c 'ls'
+  Schlägt dies fehl, nicht reflexartig auf alte Protokolle wechseln. Die
+  Serverrichtlinie und die lokalen Samba-Fähigkeiten prüfen.
+
+FORTGESCHRITTEN:
+  Name und Zieladresse gezielt trennen
+  # Den Servernamen beibehalten, aber die bekannte eigene IP gezielt verwenden.
+  $ smbclient //lab.example.test/lab -I 192.0.2.10 -U 'LAB/labuser' \
+      -t 10 -c 'ls'
+  Das hilft, Namensauflösung und Transport zu unterscheiden. Bei Kerberos bleibt
+  der Servername für den Dienstprinzipal wichtig; IP allein ist kein Ersatz.
+
+  Vorhandenes Kerberos-Ticket verwenden
+  # Kerberos verlangen; für dieses Beispiel liegt das passende Ticket bereits vor.
+  $ smbclient //lab.example.test/lab --use-kerberos=required -c 'ls'
+  required erzwingt Kerberos statt eines stillen NTLM-Ersatzes. Ohne nutzbaren
+  Cache oder bei ausdrücklich gesetztem -U kann Samba nach einem Passwort
+  fragen und ein Ticket beschaffen; required bedeutet nicht "nur Cache lesen".
+  Moderne Samba-Versionen bieten außerdem --use-krb5-ccache für einen expliziten
+  Cache. Unterstützte Schreibweise mit der lokalen Hilfe abgleichen.
+
+  Nur eigene Testartefakte entfernen
+  # Nach geprüftem Rücklesen ausschließlich die selbst angelegte Datei löschen.
+  $ smbclient //192.0.2.10/lab -U 'LAB/labuser' \
+      -c 'del cheatsheet-test/lab-upload.txt'
+  # Den jetzt leeren, ausschließlich selbst angelegten Testordner entfernen.
+  $ smbclient //192.0.2.10/lab -U 'LAB/labuser' -c 'rmdir cheatsheet-test'
+  Kein rekursives pauschales Löschen. Lokale Testkopien zunächst für den
+  Inhaltsnachweis behalten.
+
+OPTIONEN:
+  -L HOST       Freigabeübersicht des Servers; keine Rekursion in die Dateien.
+  -U DOMAIN/USER  Kontokontext; ohne Passwortsuffix verdeckte Abfrage.
+  -p PORT       TCP-Zielport; 445 gezielt für direkten SMB-Transport.
+  -I IP         Zieladresse vorgeben, obwohl ein Servername verwendet wird.
+  -c 'BEFEHLE'  Clientbefehle mit Semikolon; Shellquoting schützt die ganze Liste.
+  -t SEK        Frist für einzelne SMB-Anfragen, kein Gesamtzeitlimit.
+  --client-protection=sign     Signierung verlangen.
+  --client-protection=encrypt  Verschlüsselung verlangen.
+  --use-kerberos=required      Kerberos verlangen, kein reiner Cachemodus.
+  -A DATEI      Authentisierungsdatei; nur mit restriktiven lokalen Rechten.
+  -m PROTOKOLL  Höchstes Protokoll begrenzen, kein Nachweis des ausgehandelten
+                Protokolls und keine Empfehlung, SMB1 einzuschalten.
+
+AUSGABEN LESEN:
+  Illustrativ, keine Messung:
+    Sharename       Type      Comment
+    lab             Disk      Labor
+    readme.txt      A          42  ...
+  Disk bezeichnet eine Dateifreigabe. Ein Größenwert sagt nichts über den
+  tatsächlichen Inhalt oder die Berechtigung für andere Dateien.
+  Typische Statusnamen:
+    NT_STATUS_LOGON_FAILURE       Anmeldung oder Kontokontext fehlgeschlagen.
+    NT_STATUS_BAD_NETWORK_NAME    Angegebene Freigabe nicht verfügbar.
+    NT_STATUS_ACCESS_DENIED       Gewünschte Operation nicht erlaubt.
+    NT_STATUS_OBJECT_NAME_NOT_FOUND  Datei/Verzeichnis nicht gefunden.
+  "getting file ..." zeigt den Transferweg; erst cmp/Hashvergleich bestätigt
+  die erwarteten Nutzdaten. Konsolenmeldungen ersetzen keine Datensicherung.
+
+FEHLERDIAGNOSE:
+  Verbindung läuft in ein Timeout:
+    Ziel-IP, Route und TCP 445 mit gezieltem Einzeltest prüfen. Erst danach
+    Anmeldeoptionen ändern. -t beeinflusst SMB-Antworten, keine Firewall.
+  Anmeldung scheitert:
+    DOMAIN/USER und Kontostatus prüfen, Passwort einmal korrekt eingeben.
+    Keine automatisierten Wiederholungslisten; Sperrregeln beachten.
+  ls funktioniert, get/put nicht:
+    Dateipfad, Groß-/Kleinschreibung, ACL und Freigaberechte getrennt prüfen.
+    Ein Upload benötigt andere Rechte als das Auflisten.
+  Verschlüsselung oder Kerberos scheitert:
+    Lokale Version, Serverrichtlinie, DNS, Ticket und Zeit prüfen; Fehler nicht
+    durch pauschales Deaktivieren der Schutzanforderung verdecken.
+  Lokale Datei unerwartet am falschen Ort:
+    Vor dem Transfer pwd in der Shell bzw. lcd im SMB-Prompt prüfen.
+    cd im SMB-Prompt verändert ausschließlich den entfernten Pfad.
+
+ARBEITSABLAUF:
+  1. Eine eigene Testfreigabe, Konto und neuen Testordnernamen vereinbaren.
+  2. Mit -L die Übersicht, dann mit //SERVER/lab die konkrete Freigabe prüfen.
+  3. readme.txt gezielt holen und den erwarteten Inhalt lesen.
+  4. Eine eindeutige lokale Textdatei erzeugen, neuen Ordner anlegen, hochladen.
+  5. Unter neuem Namen zurücklesen; cmp muss Gleichheit bestätigen.
+  6. Testdatei und leeren Testordner mit den exakten Namen entfernen.
+  7. Server-/Samba-Version, Kontokontext, Schutzanforderung und Fehler notieren.
+  Kein Schritt erfordert Root oder eine systemweite Einbindung der Freigabe.
+
+GRENZEN:
+  SMB-Auflistungen sind momentane, kontogebundene Ansichten. DFS, ACLs und
+  Serverrichtlinien können auf andere Ziele bzw. abweichende Rechte führen.
+  Das ist ein Datei-Client, kein vollständiges Windows-Inventar oder ACL-Audit.
+  Zugangsdaten und gelesene Dateien nicht in öffentliche Berichte übernehmen.
+
+HILFE:
+  # Die tatsächlich installierten Optionen anzeigen.
+  $ smbclient --help
+  # Version für einen reproduzierbaren Befund notieren.
+  $ smbclient --version
+
+QUELLEN:
+  https://www.samba.org/samba/docs/current/man-html/smbclient.1.html
+Geprüft: 2026-10-23

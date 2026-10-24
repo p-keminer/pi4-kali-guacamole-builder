@@ -1,0 +1,154 @@
+TOOL: arping – Einzelne IPv4-Nachbarn und doppelte ARP-Antworten prüfen
+KATEGORIE: Netzwerk
+
+ZWECK:
+Für einen bekannten eigenen Nachbarn direkt die ARP-Antworten untersuchen.
+So Layer-2-Erreichbarkeit und mögliche doppelte IP-Nutzung von einem normalen
+ICMP- oder Anwendungsfehler unterscheiden.
+
+VORAUSSETZUNGEN:
+Kalis arping von Thomas Habets, Raw-Paketrechte und dasselbe Layer-2-Segment.
+Meist sudo nötig. iputils-arping besitzt andere Optionen.
+Dieses Blatt bezieht sich ausdrücklich auf die von Kali dokumentierte Habets-Variante.
+
+GRUNDLAGEN:
+ARP fragt nach der MAC-Zuordnung einer IPv4-Adresse im lokalen Segment.
+Es passiert nicht wie ein gewöhnlicher IP-Ping mehrere Router.
+Eine ARP-Antwort kann trotz gefiltertem ICMP eintreffen.
+
+Die Habets-Variante benutzt -i für die Schnittstelle.
+Bei iputils heißt diese Auswahl typischerweise -I; dieselbe Kurzoption kann
+bei anderen Varianten etwas anderes bedeuten.
+
+-c begrenzt ausgesendete Anfragen, -w die Gesamtdauer.
+-W ist bei dieser Variante der Abstand zwischen Pings, nicht deren Antworttimeout.
+Kleine feste Anzahlen reichen für eine erste eigene Gegenprobe.
+
+Eine MAC-Adresse ist keine verifizierte Geräteidentität.
+Proxy ARP oder mehrere eigene Interfaces können verschiedene Antworten erklären.
+Mehrere MACs für eine IP verlangen Prüfung, nicht automatisch einen Angriffsverdacht.
+
+PLATZHALTER:
+eth_lab ist die eigene Ethernet-Laborschnittstelle.
+192.0.2.10 ist der direkte eigene Nachbar.
+lab-arping.txt ist ein neuer eigener Textbericht.
+Die Quell-IP und MAC bleiben die tatsächlichen eigenen Werte.
+
+SCHNELLSTART:
+  # Aktuelle eigene Interfaceadresse und Linkzustand lesen.
+  $ ip -br address show dev eth_lab
+  # Genau drei ARP-Anfragen am eigenen Nachbarn versuchen.
+  $ sudo arping -i eth_lab -c 3 192.0.2.10
+
+BEISPIELE:
+1. Kleine Probe mit zusätzlicher Gesamtdauer durchführen.
+  # Auch bei fehlender Antwort nach höchstens fünf Sekunden enden.
+  $ sudo arping -i eth_lab -c 3 -w 5 192.0.2.10
+Die Anzahl und die Deadline begrenzen verschiedene Dinge.
+Eine Deadline vor Ablauf aller geplanten Anfragen kann einen kürzeren Lauf ergeben.
+
+2. Zeitabstand ausdrücklich vorgeben.
+  # Drei eigene Anfragen mit einer Sekunde Abstand senden.
+  $ sudo arping -i eth_lab -c 3 -W 1 -w 6 192.0.2.10
+-W wird hier in Sekunden angegeben.
+Keine extrem kurze Folge als vermeintlich bessere Erreichbarkeitsprüfung verwenden.
+
+3. Antworten kompakt für einen eigenen Vergleich ausgeben.
+  # Nur MAC-/IP-Antwortangaben ohne ausführlichen Dialog lesen.
+  $ sudo arping -i eth_lab -c 3 -r 192.0.2.10
+Ausgabe ist pro Antwort, nicht pro garantiert eindeutigem Gerät.
+Die gleiche MAC kann daher mehrfach in der Datei erscheinen.
+
+4. Doppelte Antwort-MACs zur eigenen IP kontrollieren.
+  # Verschiedene MAC-Antworten erkennen und gesondert melden lassen.
+  $ sudo arping -i eth_lab -c 3 -d 192.0.2.10
+-d liefert bei Antworten zweier unterschiedlicher MACs Exit 1.
+Das kleine d ist nicht das große -D für eine andere Darstellungsweise.
+Eigene DHCP-/Adressplanung und eventuelles Proxy ARP zur Erklärung heranziehen.
+
+FORTGESCHRITTEN:
+ARP mit Kernelcache und ICMP vergleichen.
+  # Gelernte Zuordnungen der gleichen Schnittstelle lesen.
+  $ ip neigh show dev eth_lab
+  # Dieselbe eigene IP mit wenigen ICMP-Echoanfragen prüfen.
+  $ ping -n -c 3 192.0.2.10
+ARP-Erfolg plus fehlender Ping deutet auf verschiedene Ebenen.
+Er bestätigt keine funktionierende Webanwendung.
+
+Rohpakete zu einer eigenen Konfliktfrage erfassen.
+  # Während des Einzeltests nur passende ARP-Pakete kurz beobachten.
+  $ sudo timeout 10s tcpdump -nn -i eth_lab 'arp and host 192.0.2.10'
+Frage und Antworten mit deren Linkadressen lesen.
+Ein älterer Cacheeintrag ist nicht automatisch die aktuell antwortende Gegenstelle.
+
+Kompakten Bericht speichern.
+  # Antwortliste der kleinen eigenen Probe lokal sichern.
+  $ sudo arping -i eth_lab -c 3 -w 5 -r 192.0.2.10 > lab-arping.txt
+Werkzeugvariante und Interface zum Bericht hinzufügen.
+Ein leeres Ergebnis allein erklärt nicht, ob Rechte, Link oder Ziel falsch waren.
+
+Diagnostik ohne neue Zielbereiche erweitern.
+  # Wenige Proben mit mehr lokalen Meldungen durchführen.
+  $ sudo arping -i eth_lab -c 3 -v 192.0.2.10
+Keine Quelladresse, MAC oder VLAN-Kennung zur scheinbaren Reparatur verfälschen.
+Fehlende Netzzuordnung muss in der eigenen Konfiguration geklärt werden.
+
+OPTIONEN:
+-i NAME: Interface bei Thomas Habets, nicht mit iputils -I verwechseln.
+-c N: gesendete ARP-Anfragen begrenzen.
+-w SEK: Gesamtdauer bis zum Ende.
+-W SEK: Zeit zwischen Pings bei dieser Variante.
+-r: kompakte MAC-/IP-Ausgabe pro Antwort.
+-d: verschiedene Antwort-MACs erkennen, dabei gegebenenfalls Exit 1.
+-v: mehr lokale Diagnosemeldungen.
+-C N: auf eine Antwortzahl warten; hat andere Semantik als Sendeanzahl -c.
+
+AUSGABEN LESEN:
+Illustrativ, keine echte ARP-Probe:
+  60 bytes from 02:00:00:00:00:10 (192.0.2.10): index=0 time=0.700 msec
+Das ist eine beobachtete Antwort mit MAC, IP und lokaler Laufzeitmessung.
+Ein anderer index ist keine zweite physische Gegenstelle.
+
+Illustrativer Konflikthinweis:
+  Antworten für 192.0.2.10 von 02:00:00:00:00:10 und 02:00:00:00:00:11
+Dies ist eine beschreibende Illustration zweier MACs, kein garantierter exakter
+Meldungstext der CLI. Die konkrete Paketspur ist der belastbare Vergleich.
+
+FEHLERDIAGNOSE:
+Unbekanntes -i oder unerwartetes Verhalten: genaue arping-Variante lesen.
+Nicht die Habets- und iputils-Handbücher vermischen.
+
+Keine Antwort: eigenes Segment, Link, VLAN und Zieladresse prüfen.
+Ein Router entfernt sich nicht durch längere Wartezeit aus der Layer-2-Grenze.
+
+Operation not permitted: vorgesehene Raw-Paketrechte prüfen.
+Kein Abschalten von Schutzmechanismen oder Adressfälschen nötig.
+
+Mehrere MACs: eigene doppelte Vergabe, Proxy ARP und mehrere Serverinterfaces prüfen.
+Nicht allein aus dem Ausgang eines kurzen Tools einen Angreifer benennen.
+
+ARP antwortet, Dienst nicht: IP-Filter und Anwendung mit einem normalen Client prüfen.
+Layer-2-Erfolg ist noch keine Ende-zu-Ende-Abnahme.
+
+ARBEITSABLAUF:
+1. Werkzeugvariante und tatsächliches eigenes Interface feststellen.
+2. Direktes eigenes Ziel wählen und kleine Anzahl plus Deadline festlegen.
+3. MAC-/IP-Antworten mit eigener Inventur vergleichen.
+4. Bei Konfliktverdacht -d und einen eng begrenzten Mitschnitt ergänzen.
+5. Bei normaler ARP-Antwort die benötigte IP-/Anwendungsebene separat prüfen.
+6. Befund mit Zeit, Interface und Variantenhinweis dokumentieren.
+
+GRENZEN:
+ARP ist lokal und IPv4-bezogen. Es bestätigt weder Geräteidentität noch Benutzerrecht.
+Dieses Blatt verwendet keine unerbetenen ARP-Replies, Quellfälschung oder Floods.
+Erfolgreiche ICMP- und ARP-Ergebnisse bleiben verschiedene Beobachtungen.
+
+HILFE:
+  # Tatsächliche Variante und ihre Optionen lesen.
+  $ arping --help
+  # Installiertes Handbuch passend zum Paket öffnen.
+  $ man arping
+
+QUELLEN:
+https://www.kali.org/tools/arping/
+Geprüft: 2026-10-23

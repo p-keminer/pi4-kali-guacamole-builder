@@ -1,0 +1,153 @@
+TOOL: gobuster – Pfade im eigenen Weblabor nachschlagen
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+Mit dem Unterbefehl dir eine kleine Pfadliste gegen einen Laborserver prüfen.
+Andere Modi haben eigene Optionen und werden hier nicht automatisch verwendet.
+
+VORAUSSETZUNGEN:
+Installiertes Gobuster und eigene Laboranwendung; ausgabe/ besteht.
+lab/pfade.txt enthält ausschließlich wenige harmlose eigene Pfade.
+
+GRUNDLAGEN:
+Gobuster arbeitet mit verschiedenen Modi und jeweils eigenen Optionen.
+dir fragt Dateipfade ab; dns stellt DNS-Anfragen; vhost verändert Hostzuordnung.
+Der Modus gehört direkt hinter den Programmnamen.
+Eine Option aus dns passt nicht automatisch in dir.
+
+Eine Wortliste ist Eingabe, kein bereits bestätigtes Inventar.
+Jeder einfache Name wird mit der Grund-URL kombiniert.
+Erweiterungen wie html oder txt bilden zusätzliche Varianten.
+Bei einem Ziel /docs/ bleiben die Versuche zunächst unter diesem Präfix.
+Ein Redirect kann trotzdem einen anderen Host oder Pfad benennen.
+
+Worker laufen parallel. --delay wirkt je Worker, nicht als globale Gesamtrate.
+Ein Worker mit 500ms Abstand ist für einen einfachen Laborversuch übersichtlich.
+HTTP-Status, Länge und Weiterleitung zusammen lesen.
+Der Vorabcheck kann Wildcard-/Catch-all-Verhalten erkennen und den Lauf abbrechen.
+Das schützt vor einer unbrauchbaren Ergebnisflut, nicht vor jeder falschen Zuordnung.
+
+PLATZHALTER:
+127.0.0.1:8080: eigener Labor-Webserver.
+ausgabe/gobuster.txt: neue Befunddatei.
+
+SCHNELLSTART:
+1. Hilfe des dir-Modus lesen, nicht nur die globale Übersicht.
+2. Eine kleine eigene Liste bekannter und unbekannter Pfade vorbereiten.
+3. Mit einem Worker und Abstand auf dem eigenen Laborserver beginnen.
+4. Vorabcheck lesen und nicht blind erzwingen.
+5. Treffer am tatsächlichen Seiteninhalt bestätigen.
+6. Liste, Grund-URL und Bericht zusammen ablegen.
+
+BEISPIELE:
+# Liste mit einem Worker und Abstand zwischen Anfragen prüfen.
+  $ gobuster dir -u http://127.0.0.1:8080 -w lab/pfade.txt -t 1 --delay 500ms
+
+# Die Dateigröße zusätzlich in den Treffern anzeigen.
+  $ gobuster dir -u http://127.0.0.1:8080 -w lab/pfade.txt -t 1 -l
+
+# Bericht der kleinen Laborsuche sichern.
+  $ gobuster dir -u http://127.0.0.1:8080 -w lab/pfade.txt -t 1 -o ausgabe/gobuster.txt
+
+# Nur die Optionen des Verzeichnismodus anzeigen.
+  $ gobuster dir --help
+
+# Programmversion dokumentieren.
+  $ gobuster --version
+
+FORTGESCHRITTEN:
+Endungen bewusst hinzufügen:
+Mit -x werden weitere Dateinamensvarianten geprüft.
+Eine Liste mit zwei Grundnamen und zwei Endungen erzeugt mehr als zwei Requests.
+Dateien und Verzeichnisse getrennt in der erwarteten Übungsstruktur notieren.
+
+# Eigene kleine Dateiliste nur um HTML- und TXT-Endungen ergänzen.
+  $ gobuster dir -u http://127.0.0.1:8080 -w lab/pfade.txt \
+    -x html,txt -t 1 --delay 500ms
+
+Status- und Längenfilter:
+Positiv- und Negativlisten nicht widersprüchlich kombinieren.
+Die lokale Hilfe zeigt die aktiven Standard-Blacklistwerte.
+Ein Fehler zu gleichzeitig gesetzten Statuslisten ist eine Konfigurationsfrage.
+Auszuschließende Längen erst aus stabilen eigenen Fehlerantworten bestimmen.
+Verschiedene Sprach- oder Sitzungsseiten können dieselbe Länge haben.
+
+Vollständige Grund-URL:
+Mit einem Unterpfad lässt sich die fachliche Untersuchung enger fassen.
+Dabei abschließenden Slash und Redirects des Labors beachten.
+Die Ausgabe benennt den Ergebnisstatus, beweist aber keine Schutzverletzung.
+
+# Nur den eigenen Dokumentationsbereich mit derselben kleinen Liste prüfen.
+  $ gobuster dir -u http://127.0.0.1:8080/docs/ -w lab/pfade.txt \
+    -t 1 --delay 500ms -o ausgabe/docs.txt
+
+Versionswechsel:
+Gobuster 3.7/3.8 hat gegenüber älteren Tutorials mehrere CLI-Änderungen.
+Veraltete Optionen wie alte Modusflags nicht aus historischen Befehlen übernehmen.
+Keine Cloud- oder DNS-Modi aktivieren, um ein HTTP-Verbindungsproblem zu umgehen.
+
+OPTIONEN:
+-u URL        Ziel im dir-Modus setzen.
+-w DATEI      Eigene Wortliste verwenden.
+-t N          Parallele Worker festlegen.
+--delay ZEIT  Pause pro Worker setzen, beispielsweise 500ms.
+-l            Antwortlänge bei Treffern anzeigen.
+-o DATEI      Ergebnisse schreiben.
+--help        Hilfe des aktuellen Unterbefehls öffnen.
+
+AUSGABEN LESEN:
+Illustrative eigene Ergebniszeile:
+  /hilfe  (Status: 200) [Size: 128]
+  /docs   (Status: 301) [--> /docs/]
+Die zweite Zeile kann ein normales Verzeichnisredirect sein.
+Ein 403 zeigt verweigerten Zugriff, nicht automatisch eine auslesbare Datei.
+Ein 200 kann eine Catch-all-Fehlerseite sein.
+Wortlistenzeilen, angefragte Varianten und Trefferzahl getrennt bewerten.
+Eine leere Ausgabe kann an Filtern oder fehlender Erreichbarkeit liegen.
+
+FEHLERDIAGNOSE:
+Unknown flag:
+Richtigen Modus und lokale dir-Hilfe kontrollieren.
+Alte globale Parameter nicht in neue Versionen übertragen.
+
+Wildcard-/Precheck-Abbruch:
+Einen sicher nicht vorhandenen Laborpfad selbst ansehen.
+Inhalt und Länge mit angeblichen Treffern vergleichen.
+Nicht --force einsetzen, ohne die Fehlerursache verstanden zu haben.
+
+Status-code-Konflikt:
+Positive Auswahl und Standard-Blacklist widersprechen sich möglicherweise.
+In der lokalen Hilfe prüfen, wie eine Liste ausdrücklich geleert wird.
+
+Timeout:
+Port, Schema und laufende eigene App prüfen.
+Mit einer einzigen bekannten URL das Verbindungsproblem von der Wortliste trennen.
+
+Unerwartet hohe Rate:
+Workerzahl und Verzögerung wirken gemeinsam.
+Mehr Worker erhöhen trotz gleicher Pause die gesamte Requestzahl.
+
+ARBEITSABLAUF:
+1. Modus dir und eindeutige Grund-URL festlegen.
+2. Gültige sowie unbekannte Baselineantwort bestimmen.
+3. Kleine unveränderte Wortliste bei niedriger Parallelität testen.
+4. Vorabcheck und auffällige Redirects verstehen.
+5. Erst dann kontrollierte Endungen oder Unterpfade ergänzen.
+6. Jeden interessanten Pfad anhand des Inhalts nachprüfen.
+7. Filterentscheidungen und nicht geprüfte Bereiche aufschreiben.
+8. Ergebnisdatei als Inventarhinweis, nicht als fertige Lückenliste verwenden.
+
+GRENZEN:
+Wildcard-Antworten und Soft-404 können jede Zeichenfolge gültig erscheinen
+lassen. Einen abgebrochenen Vorabcheck nicht blind übergehen. Kein automatisches
+Rekursionsverhalten wie bei anderen Pfadsuchern erwarten. DNS-/Cloud-Modi
+sind eigenständige aktive Prüfungen und nicht Teil dieser Beispiele.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ gobuster dir --help
+
+QUELLEN:
+https://www.kali.org/tools/gobuster/
+https://raw.githubusercontent.com/OJ/gobuster/master/README.md
+Geprüft: 2026-10-23

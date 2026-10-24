@@ -1,0 +1,32 @@
+XFDesktop 4.20.2: current monitor geometry during backdrop rendering
+
+Source: https://archive.xfce.org/src/xfce/xfdesktop/4.20/xfdesktop-4.20.2.tar.bz2
+Upstream reference:
+https://github.com/xfce-mirror/xfdesktop/commit/801ec7e1ddd5c2b8215443b242a680dbb5476d73
+
+This is a narrow local adaptation of the geometry reads in that upstream fix,
+not the complete upstream commit. Read the actual physical monitor geometry
+when starting a render and reporting its region. Leave the existing cached
+geometry and signal invalidation intact so later callbacks still detect changes.
+No video-backdrop API or broader signal refactoring is imported.
+
+Original copyright and GPL-2.0-or-later source headers are preserved. COPYING
+and the complete original source archive accompany the installed binary.
+The build manifest records the source, patch, original binary and new binary
+hashes plus the exact distribution versions and effective compiler flags.
+After compilation, build.sh runs strip --strip-unneeded src/xfdesktop before
+ELF/runtime checks and hashing, matching a distribution release binary.
+
+Rebuild inside the matching ARM64 Kali build environment with the development
+packages from the normal package bundle:
+
+  tar -xjf xfdesktop-4.20.2.tar.bz2
+  patch --batch --forward --fuzz=0 -p1 -d xfdesktop-4.20.2 \
+    -i ../xfdesktop-current-geometry.patch
+  cd xfdesktop-4.20.2
+  /bin/sh ../build.sh
+
+Only src/xfdesktop is installed as /usr/bin/xfdesktop. The distribution's data,
+settings utility, desktop entries and translations are retained. No package
+hold or diversion is added: a later distribution upgrade may replace this
+backport and requires another version/behaviour review.

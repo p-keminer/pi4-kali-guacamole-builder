@@ -1,0 +1,181 @@
+TOOL: ip – Schnittstellen, IP-Adressen, Nachbarn und Routing verwalten
+KATEGORIE: Netzwerk
+
+ZWECK:
+Den Netzwerkzustand des Linux-Kernels verstehen und eine eigene Laborschnittstelle
+gezielt konfigurieren. ip ersetzt unter anderem viele Aufgaben von ifconfig und
+route. DNS, WLAN-Anmeldung und Firewallregeln verwaltet ip nicht.
+
+VORAUSSETZUNGEN:
+iproute2 und ein Linux-Netzwerk-Namespace. Anzeigen ist meist unprivilegiert,
+Ändern benötigt root oder CAP_NET_ADMIN. Für die Konfiguration einen separaten
+Labadapter verwenden, über den keine wichtige Fernverbindung läuft.
+NetworkManager kann direkt gesetzte Adressen später wieder entfernen.
+
+GRUNDLAGEN:
+Die Form lautet ip [globale Optionen] OBJEKT BEFEHL [Argumente].
+link bezeichnet das Netzwerkgerät, address seine IP-Adressen, route die Wege zu
+Netzen und neigh die Zuordnung direkt erreichbarer IPs zu Linkadressen.
+Eine Schnittstelle kann mehrere IPv4- und IPv6-Adressen gleichzeitig tragen.
+
+UP in den Linkflags bedeutet administrativ eingeschaltet. LOWER_UP meldet einen
+vorhandenen unteren Link, etwa einen erkannten Ethernet-Träger. Beides beweist
+noch keine IP-Erreichbarkeit. Bei WLAN ist zusätzlich die Assoziierung relevant.
+
+192.0.2.10/24 besteht aus Hostadresse und Präfixlänge. /24 entspricht bei IPv4
+255.255.255.0. Geräte im gleichen /24-Netz werden normalerweise direkt erreicht.
+Andere Netze benötigen eine Route, häufig über ein Gateway.
+
+Eine Route wählt zuerst das passendste Präfix. Bei gleich passenden Routen können
+unter anderem Metriken entscheiden. Policy Routing über ip rule kann vor der
+gewöhnlichen main-Tabelle weitere Tabellen auswählen.
+
+PLATZHALTER:
+eth_lab ist ein eigener separater Ethernetadapter, dessen echten Namen Sie zuvor
+mit ip -br link ablesen. 192.0.2.10/24 ist seine freie Labadresse.
+198.51.100.10 ist ein zweites eigenes Labziel, das ein Router erreichen kann.
+192.0.2.1 bezeichnet ausschließlich den zuvor eingerichteten eigenen Laborrouter.
+lab-ip.json ist eine neue lokale Bestandsdatei.
+
+SCHNELLSTART:
+  # Gerätenamen und administrativen Zustand übersichtlich lesen.
+  $ ip -br link show
+  # Adressen getrennt vom Linkzustand anzeigen.
+  $ ip -br address show
+  # Für ein konkretes Ziel die Kernelentscheidung lesen, ohne Testpaket.
+  $ ip route get 198.51.100.10
+
+BEISPIELE:
+1. Ein einzelnes Gerät untersuchen.
+  # Linkflags, MTU und die Hardwareadresse des eigenen Adapters lesen.
+  $ ip -d link show dev eth_lab
+  # Empfangs-/Sendezähler einschließlich Fehlern anzeigen.
+  $ ip -s link show dev eth_lab
+Nach einer eigenen Übertragung erneut lesen. Zähler sind kumulativ; ein alter
+Fehlerzähler beweist keinen Fehler genau während der letzten Messung.
+
+2. Adressfamilien bewusst trennen.
+  # Nur IPv4-Adressen dieser Schnittstelle ausgeben.
+  $ ip -4 address show dev eth_lab
+  # IPv6-Adressen einschließlich ihrer Zustandsflags lesen.
+  $ ip -6 address show dev eth_lab
+Bei IPv6 sind tentative und dadfailed Hinweise zur Adressprüfung. deprecated
+betrifft die bevorzugte Verwendung; die Adresse kann noch gültig sein.
+
+3. Eine freie Adresse im eigenen isolierten Netz ergänzen.
+  # Adapter administrativ einschalten; das erzeugt noch keine DHCP-Konfiguration.
+  $ sudo ip link set dev eth_lab up
+  # Genau die gewählte freie Laboradresse ergänzen.
+  $ sudo ip address add 192.0.2.10/24 dev eth_lab
+  # Ergebnis kontrollieren, bevor weitere Routen hinzukommen.
+  $ ip -4 address show dev eth_lab
+add verändert den laufenden Kernelzustand. Es schreibt kein dauerhaftes
+NetworkManager-Profil. Keine bereits benutzte Adresse doppelt vergeben.
+
+4. Eine eng begrenzte Laborroute hinzufügen und später zurücknehmen.
+  # Nur das einzelne zweite Labziel über den vorhandenen Laborrouter führen.
+  $ sudo ip route add 198.51.100.10/32 via 192.0.2.1 dev eth_lab
+  # Prüfen, ob die neue Route tatsächlich ausgewählt wird.
+  $ ip route get 198.51.100.10
+  # Nach dem Versuch exakt diese Hostroute wieder entfernen.
+  $ sudo ip route del 198.51.100.10/32 via 192.0.2.1 dev eth_lab
+Der Gateway muss über eth_lab erreichbar sein. Eine eingetragene Route allein
+macht den Router weder erreichbar noch zum funktionierenden Weiterleiter.
+
+5. Nachbartabelle mit der Route abgleichen.
+  # Bekannte direkte Nachbarn dieses Labadapters lesen.
+  $ ip neigh show dev eth_lab
+REACHABLE ist eine kürzlich bestätigte Zuordnung. STALE ist gewöhnlich und wird
+bei Bedarf erneut geprüft. FAILED bedeutet fehlgeschlagene Nachbarauflösung,
+nicht zwingend einen abgeschalteten Host.
+
+FORTGESCHRITTEN:
+JSON für Skripte statt der menschenlesbaren Spalten verwenden.
+  # Einen reproduzierbaren Adressbestand ohne Textspalten speichern.
+  $ ip -j address show dev eth_lab > lab-ip.json
+  # Zusätzliche Felder eingerückt auf dem Terminal ansehen.
+  $ ip -j -p -d link show dev eth_lab
+
+Routingprobleme mit mehreren Interfaces brauchen die Quelladresse.
+  # Die Routenentscheidung für eine ausdrücklich gewählte lokale Quelle lesen.
+  $ ip route get 198.51.100.10 from 192.0.2.10
+  # Regeln und sämtliche vorhandenen IPv4-Routingtabellen getrennt betrachten.
+  $ ip -4 rule show
+  # Routen außerhalb der gewöhnlichen main-Tabelle sichtbar machen.
+  $ ip -4 route show table all
+
+Änderungen zeitlich beobachten, beispielsweise während eines eigenen Kabeltests.
+  # Link-, Adress- und Routenereignisse mit Zeitstempel verfolgen; Strg+C beendet.
+  $ ip -ts monitor link address route
+Ein Monitor liefert Änderungen ab seinem Start, keinen rückwirkenden Verlauf.
+
+OPTIONEN:
+-br: kompakte Ansicht für link/address; keine stabile Parser-Schnittstelle.
+-s: Statistik; mit -s -s können zusätzliche Fehlerdetails erscheinen.
+-d: interne Details etwa zu virtuellen Links und Eigenschaften.
+-4 / -6: Adressfamilie einschränken; wirkt nicht auf jedes Objekt gleich.
+-j: JSON; -p rückt JSON ein. Für Skripte Felder statt Textspalten auswerten.
+-o: eine Textzeile je Eintrag, nützlich für einfache Sichtprüfungen.
+dev NAME: auf eine Schnittstelle eingrenzen; kein globaler Optionsschalter.
+add / del: konkrete Objekte ändern. flush kann viele Objekte entfernen.
+
+AUSGABEN LESEN:
+Illustratives Beispiel, keine Messung auf einem realen Gerät:
+  eth_lab UP 192.0.2.10/24
+  198.51.100.10 via 192.0.2.1 dev eth_lab src 192.0.2.10
+Die erste Zeile zeigt Adresse und Präfix. In der zweiten ist via der nächste
+Router, dev das Ausgangsgerät und src die gewählte lokale Quelladresse.
+
+Illustrativer Nachbareintrag:
+  192.0.2.1 dev eth_lab lladdr 02:00:00:00:00:01 STALE
+Die MAC-Zuordnung kann noch korrekt sein. STALE ist kein Fehleralarm.
+
+FEHLERDIAGNOSE:
+Cannot find device: Gerätename stimmt nicht oder das Gerät liegt in einem anderen
+Namespace. Zuerst ip -br link lesen, nicht einen alten Namen weiterverwenden.
+
+RTNETLINK answers: File exists: Adresse oder Route ist bereits vorhanden.
+Vorher show lesen. replace ist eine bewusste Änderung, kein allgemeiner Reparaturknopf.
+
+Nexthop has invalid gateway: Gateway passt nicht zu einer erreichbaren Verbindung.
+Eigene Adresse/Präfix und Route zum Gateway prüfen; kein blindes onlink erzwingen.
+
+Network is unreachable: Adressfamilie, ip rule und ausgewählte Tabelle prüfen.
+Eine DNS-Fehlermeldung wird dadurch nicht erklärt, wenn die numerische IP funktioniert.
+
+Operation not permitted: Berechtigung oder Namespace fehlt. Ein sudo außerhalb
+eines Containers ändert nicht automatisch dessen Netzberechtigungen.
+
+ARBEITSABLAUF:
+1. Gerätenamen, bisherige Adressen und Routen notieren; eigenen Labadapter wählen.
+2. Sicherstellen, dass seine Konfiguration keinem anderen Verwalter widerspricht.
+3. Freie Laboradresse hinzufügen und mit address show bestätigen.
+4. Zunächst ein direktes Labziel testen, erst danach eine Hostroute ergänzen.
+5. route get und neigh gemeinsam betrachten, anschließend den Anwendungsdienst.
+6. Exakt die hinzugefügte Hostroute entfernen und die Testadresse zurücknehmen.
+  # Nur die zuvor selbst ergänzte Adresse löschen.
+  $ sudo ip address del 192.0.2.10/24 dev eth_lab
+7. Den Endbestand mit der vorherigen Sichtung vergleichen; nicht pauschal flush nutzen.
+War eth_lab vorher administrativ down, nach eigener Probe auch diesen Zustand
+wiederherstellen, sofern das Gerät weiterhin ausschließlich dem Versuch dient.
+  # Nur einen vorher ausgeschalteten eigenen Testadapter wieder ausschalten.
+  $ sudo ip link set dev eth_lab down
+
+GRENZEN:
+ip zeigt Kernelzustand, keine Ende-zu-Ende-Funktionsprüfung. DNS, Firewall,
+Gegenstelle und Rückroute separat untersuchen. Laufende Änderungen sind nach einem
+Neustart oft weg; dauerhaft verwaltete Profile mit dem zuständigen Werkzeug pflegen.
+
+HILFE:
+  # Hilfe für Objektwahl und Unterbefehle lesen.
+  $ ip help
+  # Exakte Adresssyntax nachschlagen.
+  $ ip address help
+  # Details der Routenverwaltung lesen.
+  $ man ip-route
+
+QUELLEN:
+https://man7.org/linux/man-pages/man8/ip.8.html
+https://man7.org/linux/man-pages/man8/ip-address.8.html
+https://man7.org/linux/man-pages/man8/ip-route.8.html
+Geprüft: 2026-10-23

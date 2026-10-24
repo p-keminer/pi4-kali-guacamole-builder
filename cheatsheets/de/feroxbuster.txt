@@ -1,0 +1,151 @@
+TOOL: feroxbuster – Ressourcen einer eigenen Laborwebsite auffinden
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+Vorhandene HTTP-Pfade aus einer eigenen kleinen Liste abgleichen.
+Die Beispiele begrenzen Parallelität und schalten Rekursion ausdrücklich aus.
+
+VORAUSSETZUNGEN:
+Installiertes feroxbuster und eigener Laborserver; ausgabe/ besteht.
+lab/pfade.txt enthält wenige harmlose, selbst erstellte Pfadnamen.
+
+GRUNDLAGEN:
+Feroxbuster prüft Pfadnamen und kann in gefundenen Verzeichnissen weitergehen.
+Rekursion bedeutet hier: aus einem Fund wird ein neuer Suchansatz.
+Das ist mehr als ein einzelnes Durchgehen einer Wortliste.
+Ein niedriger Workerwert begrenzt nicht automatisch die Anzahl rekursiver Aufgaben.
+
+Für den ersten Versuch -n wählen, damit keine rekursive Suche erfolgt.
+-t steuert parallele Anfragen, --scan-limit die gleichzeitig laufenden Scans.
+--rate-limit wird je Verzeichnissuche angewandt und ist keine globale Garantie,
+wenn mehrere Verzeichnisse parallel bearbeitet werden.
+Die Gesamtlast hängt von allen diesen Werten gemeinsam ab.
+
+Ressourcenentdeckung kann auch verlinkte Dateien berücksichtigen.
+Wenn wirklich nur die kleine Liste getestet werden soll, Linkextraktion ausschalten.
+Eine Erweiterungsliste erzeugt weitere Pfadvarianten und damit mehr Requests.
+Zum Üben eine eigene Website mit /hilfe/, /docs/ und einer bekannten 404-Seite nutzen.
+
+PLATZHALTER:
+127.0.0.1:8080: eigene lokale Website.
+ausgabe/ferox.txt: neuer Textbericht; keine vertraulichen Sitzungsdaten.
+
+SCHNELLSTART:
+1. Drei eigene harmlose Pfadnamen in lab/pfade.txt sammeln.
+2. Mit -n, einem Worker und niedriger Rate beginnen.
+3. Für einen reinen Wortlistentest --dont-extract-links ergänzen.
+4. Treffer mit der erwarteten Laborstruktur vergleichen.
+5. Erst danach eine begrenzte Rekursion in einem eigenen Unterverzeichnis zulassen.
+6. Bericht und eventuell erzeugte Statusdatei getrennt kennzeichnen.
+
+BEISPIELE:
+# Kurze Liste ohne rekursive Suche mit einem Worker prüfen.
+  $ feroxbuster -u http://127.0.0.1:8080 -w lab/pfade.txt -n -t 1
+
+# Zusätzlich die Anfragerate auf zwei pro Sekunde begrenzen.
+  $ feroxbuster -u http://127.0.0.1:8080 -w lab/pfade.txt -n -t 1 --rate-limit 2
+
+# Ergebnisse derselben begrenzten Suche sichern.
+  $ feroxbuster -u http://127.0.0.1:8080 -w lab/pfade.txt -n -t 1 -o ausgabe/ferox.txt
+
+# Eine erfolglose Antwortklasse aus der Anzeige filtern.
+  $ feroxbuster -u http://127.0.0.1:8080 -w lab/pfade.txt -n -t 1 -C 404
+
+# Installierte Fassung bestimmen.
+  $ feroxbuster --version
+
+FORTGESCHRITTEN:
+Wortliste von Linkverfolgung trennen:
+-n verhindert rekursive Verzeichnisscans, nicht jede weitere Inhaltserfassung.
+--dont-extract-links verhindert die zusätzliche Übernahme gefundener HTML-/JS-Links.
+Damit wird ein Versuch über drei Namen leichter nachvollziehbar.
+
+# Exakt eine kleine Liste ohne Rekursion oder Linkextraktion prüfen.
+  $ feroxbuster -u http://127.0.0.1:8080 -w lab/pfade.txt -n \
+    --dont-extract-links -t 1 --rate-limit 2
+
+Begrenzte Rekursion:
+-d 1 setzt eine kleine Tiefengrenze; 0 bedeutet unbegrenzt und ist keine Nullsuche.
+--scan-limit 1 verhindert, dass mehrere Verzeichnisscans gleichzeitig laufen.
+Rekursion nur auf einem eigenen, ungefährlichen Dateibaum üben.
+
+# Die eigene Dokumentationsstruktur mit begrenztem Umfang durchsuchen.
+  $ feroxbuster -u http://127.0.0.1:8080/docs/ -w lab/pfade.txt \
+    -d 1 -t 1 --scan-limit 1 --rate-limit 2 --dont-extract-links
+
+Filterung:
+Status-, Größen- und Ähnlichkeitsfilter haben unterschiedliche Aussagekraft.
+Automatische Wildcardfilter können nützen, müssen aber am Laborbestand geprüft werden.
+Nicht durch Abschalten aller Filter einen unklaren Catch-all zum Erfolg erklären.
+
+# Strukturierte Ergebnisdatei für den kontrollierten Einzelpfadfall schreiben.
+  $ feroxbuster -u http://127.0.0.1:8080 -w lab/pfade.txt -n \
+    -t 1 --json -o ausgabe/ferox.jsonl
+
+Wiederaufnahme:
+Eine Statusdatei kann einen unterbrochenen Lauf fortsetzen.
+Vor --resume-from Ziel, Sitzung, Wortliste und inzwischen geänderte App prüfen.
+Ein fortgesetzter Lauf ist nicht automatisch mit einem frischen Lauf vergleichbar.
+
+OPTIONEN:
+-u URL          Zielwebsite setzen.
+-w DATEI        Kleine eigene Wortliste verwenden.
+-n              Keine rekursive Suche starten.
+-t N            Workerzahl festlegen.
+--rate-limit N  Anfragen pro Sekunde je Verzeichnissuche begrenzen.
+-C CODE         HTTP-Status aus Ergebnissen ausfiltern.
+-o DATEI        Befunde schreiben.
+
+AUSGABEN LESEN:
+Illustrative eigene Trefferdeutung:
+  200 GET ... http://127.0.0.1:8080/hilfe
+  301 GET ... http://127.0.0.1:8080/docs
+200 bedeutet eine gelieferte Antwort; 301 deutet auf Weiterleitung.
+Die Zieladresse der Weiterleitung mitlesen, bevor sie außerhalb des Labors führt.
+Ein gefundenes Verzeichnis kann einen weiteren Suchlauf auslösen.
+Fortschrittszähler und Anzahl HTTP-Treffer sind keine Zahl bestätigter Probleme.
+Statusdatei und Ergebnisbericht haben unterschiedliche Zwecke.
+
+FEHLERDIAGNOSE:
+Mehr Anfragen als Listenzeilen:
+Rekursion, Linkextraktion, Erweiterungen und Wildcardkalibrierung prüfen.
+Den Versuch mit -n und --dont-extract-links kontrolliert wiederholen.
+
+Lauf scheint endlos:
+-d 0 bedeutet unbegrenzt. Tiefengrenze und Weiterleitungszyklen kontrollieren.
+Zeitlimit statt Abwarten ohne klare Obergrenze verwenden.
+
+Viele scheinbar gleiche Treffer:
+Antworten eines unbekannten Pfades mit echten Ressourcen vergleichen.
+Catch-all und generische Loginseiten gesondert behandeln.
+
+429 oder überlasteter Laborserver:
+Worker, Scanzahl und Rate gemeinsam reduzieren.
+Nach Ende der Last erst den fachlichen Befund bewerten.
+
+Resume-Datei passt nicht mehr:
+Keine fremde oder veraltete Sitzung übernehmen.
+Mit kleinem frischem Zielumfang eine neue nachvollziehbare Baseline erzeugen.
+
+ARBEITSABLAUF:
+1. Eigenen Ressourcenbaum und harmlose Liste vorbereiten.
+2. Nichtrekursiven reinen Wortlistentest ausführen.
+3. Erwartete und tatsächliche Pfadklassen abgleichen.
+4. Kleine Rekursion mit expliziter Tiefe und Scanzahl hinzufügen.
+5. Last und Zahl der angestoßenen Aufgaben am Serverlog kontrollieren.
+6. Treffer und Redirects einzeln bestätigen.
+7. Abgebrochene und fortgesetzte Läufe unterscheidbar dokumentieren.
+8. Nur bestätigte Ursachen als Befunde weitergeben.
+
+GRENZEN:
+Das Werkzeug sendet aktive HTTP-Anfragen. Rekursion und Erweiterungssuche
+können den Umfang stark vergrößern. Treffer mit Browser und Serverlog prüfen;
+ein erreichbarer Pfad ist keine bestätigte Sicherheitslücke.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ feroxbuster --help
+
+QUELLEN:
+https://www.kali.org/tools/feroxbuster/
+Geprüft: 2026-10-23

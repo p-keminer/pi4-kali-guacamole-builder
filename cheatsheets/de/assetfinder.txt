@@ -1,0 +1,159 @@
+TOOL: assetfinder – Öffentliche Domainbezüge als Recherchehinweise sammeln
+KATEGORIE: OSINT
+
+ZWECK:
+Domains und Subdomains aus mehreren öffentlichen Quellen zusammentragen.
+Ergebnisse sind Beziehungen aus Indizes, kein Nachweis aktuellen Eigentums.
+
+VORAUSSETZUNGEN:
+Installierter assetfinder und Verbindung zu den verwendeten Datenanbietern.
+Nur eigene freigegebene Domains verwenden; ausgabe/ besteht bereits.
+
+GRUNDLAGEN:
+assetfinder befragt öffentliche Quellen nach Domainbezügen.
+Treffer können Subdomains, verwandte Domains oder historische Namen sein.
+Eine Textbeziehung ist kein Nachweis aktuellen Eigentums.
+Das kleine Programm besitzt nur wenige fachliche Flags.
+
+--subs-only grenzt die Ausgabe auf Subdomainbezüge ein.
+Sein einfacher Namensfilter ersetzt keine belastbare Domain-Grenzprüfung.
+a.lab.example.test liegt unter der Wurzeldomain.
+fremdlab.example.test enthält nur eine ähnliche Zeichenfolge.
+Diese Unterscheidung gehört zur fachlichen Sichtung.
+
+STDIN kann mehrere erlaubte Domains mit je einer Zeile enthalten.
+Das Programm dedupliziert bereits einen Teil der Ausgabe.
+Zusätzliches Sortieren dient der Vergleichbarkeit, nicht neuer Recherche.
+Eine reservierte .test-Domain hat normalerweise keine realen Funde.
+Anbieteraufrufe verlassen trotzdem den eigenen Rechner.
+Eine Ergebnisliste ist noch keine Freigabe für aktive Folgetests.
+
+PLATZHALTER:
+lab.example.test: reservierte Beispieldomain, normalerweise ohne Fundstellen.
+lab/domains.txt: kleine kontrollierte Liste eigener Domains.
+
+SCHNELLSTART:
+1. Eigene Wurzeldomain und erlaubten Namensbereich festlegen.
+2. Eine einzelne --subs-only-Recherche beginnen.
+3. Rohbestand unverändert sichern.
+4. Exakte Punktgrenzen und Eigentumsbezug prüfen.
+5. Erst danach sortierte Arbeitskopie erstellen.
+6. Keine ungeprüfte Liste direkt an aktive Werkzeuge weiterleiten.
+
+BEISPIELE:
+# Öffentliche Bezüge zur Beispieldomain abfragen.
+  $ assetfinder lab.example.test
+
+# Ergebnisse auf Subdomainbezüge begrenzen.
+  $ assetfinder --subs-only lab.example.test
+
+# Eigene Domainliste über die Standardeingabe verarbeiten.
+  $ assetfinder --subs-only < lab/domains.txt
+
+# Ausgabe für die spätere manuelle Prüfung sichern.
+  $ assetfinder --subs-only lab.example.test > ausgabe/assetfinder.txt
+
+# Bereits gespeicherte Ergebnisse lokal sortieren und zusammenfassen.
+  $ sort -u ausgabe/assetfinder.txt
+
+FORTGESCHRITTEN:
+Lokale Aufbereitung:
+Rohbeleg und Arbeitsliste müssen verschiedene Dateien sein.
+Sortierung ändert Reihenfolge und Dubletten, nicht Zuständigkeit.
+Ausgabeumleitung überschreibt eine schon vorhandene Datei.
+
+# Eigene Recherche als Rohbestand aufbewahren.
+  $ assetfinder --subs-only lab.example.test > ausgabe/asset-roh.txt
+
+# Gespeicherten eigenen Bestand lokal sortieren.
+  $ sort -u ausgabe/asset-roh.txt > ausgabe/asset-sortiert.txt
+
+Domain-Grenzen:
+Für den konkreten Laborbegriff kann eine verankerte Regex helfen.
+Punkte müssen entwertet werden.
+Ein tatsächlicher Subdomainname braucht die Punktgrenze vor der Wurzel.
+Internationale Namen benötigen zusätzlich saubere Normalisierung.
+
+# Eigene Wurzel oder echte Subdomains aus der Arbeitsliste auswählen.
+  $ rg '(^|\.)lab\.example\.test$' ausgabe/asset-sortiert.txt
+
+Dieser Filter bewertet Text, nicht heutige DNS-Zuständigkeit.
+Wildcarddarstellungen und Protokollpräfixe zuerst als andere Datenformen erkennen.
+Ungewöhnliche Zeile im Rohbeleg ansehen statt blind reparieren.
+
+Quellenabdeckung:
+Es gibt keine beliebige Quellenauswahl- oder JSON-Konfiguration.
+Ein Providerfehler kann als kleinere Treffermenge erscheinen.
+Für Inventarzwecke mit unabhängigen eigenen Quellen vergleichen.
+Keine erfundenen -threads-, -rate- oder Versionsflags als Diagnose verwenden.
+Zugänge und weggefallene Anbieter ändern den Bestand zwischen Läufen.
+
+Folgeprüfung:
+Das eigene DNS-Inventar kann Namen unabhängig bestätigen.
+Aktive Auflösung oder Webprüfung nach Scopeprüfung separat durchführen.
+Historische Namensbezüge dürfen nicht still heutige Eigentumsbehauptungen werden.
+
+OPTIONEN:
+--subs-only  Ausgabe auf Subdomainbezüge der Suchdomain begrenzen.
+-h           Die wenigen vorhandenen Programmflags anzeigen.
+< DATEI      Shell-Eingabeumleitung für eine Domainliste; kein Toolflag.
+> DATEI      Shell-Ausgabeumleitung; überschreibt eine bestehende Datei.
+sort -u      Ergänzendes lokales Sortieren; kein assetfinder-Flag.
+
+AUSGABEN LESEN:
+Illustrative eigene Zeilen:
+  docs.lab.example.test
+  fremdlab.example.test
+Nur der erste Name ist eine echte Subdomain des Übungsnamens.
+Der zweite besitzt lediglich eine ähnliche Endzeichenfolge.
+Ein Indexfund beweist keine aktuelle Erreichbarkeit.
+Sortierte Ausgabe erhält nicht jede Quellenprovenienz.
+Ein leerer Bestand ist deshalb ein unbestimmter Rechercheausgang.
+Die beiden Namen sind synthetische Kontrollbeispiele.
+
+FEHLERDIAGNOSE:
+Unknown flag:
+Die CLI besitzt nur wenige Flags.
+Keine Optionen anderer Go-Werkzeuge übertragen.
+
+Keine Ergebnisse:
+Bei .test normal; sonst Quellenverfügbarkeit prüfen.
+Nicht automatisch allgemeine Nichtexistenz behaupten.
+
+Ähnliche fremde Namen:
+Exakte Domain-Grenzen manuell kontrollieren.
+--subs-only ersetzt diese fachliche Prüfung nicht vollständig.
+
+Programm wartet:
+STDIN kann leer oder weiter geöffnet sein.
+Zum Verständnis eine einzelne Domain als Argument verwenden.
+
+Originaldatei leer:
+Eingabe- und Ausgabepfad können versehentlich gleich sein.
+Shellumleitung leert das Ziel bereits vor dem Programmstart.
+
+ARBEITSABLAUF:
+1. Eigene Domain und erlaubte Unterbereiche bestimmen.
+2. Engen passiven Rohbestand ermitteln.
+3. Original unverändert behalten.
+4. Sortierte Kopie erstellen.
+5. Punktgrenzen und Eigentumsbezug prüfen.
+6. Mit eigenem DNS-/Zertifikatsinventar vergleichen.
+7. Aktive Bestätigung separat planen.
+8. Historische Unsicherheit und fehlende Quellen nennen.
+
+GRENZEN:
+Upstream dokumentiert nur --subs-only als fachliches Filterflag.
+Keine erfundenen Versions-, JSON- oder Ratenoptionen verwenden.
+Quellen können nicht mehr verfügbar sein. Der einfache Namensfilter ersetzt
+keine Prüfung von Domain-Grenzen oder Zuständigkeit. Keine automatischen
+Folgescans aus einer ungeprüften Ergebnisliste starten.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ assetfinder -h
+
+QUELLEN:
+https://github.com/tomnomnom/assetfinder
+https://raw.githubusercontent.com/tomnomnom/assetfinder/master/main.go
+Geprüft: 2026-10-23

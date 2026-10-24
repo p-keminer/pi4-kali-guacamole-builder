@@ -1,0 +1,231 @@
+TOOL: bloodhound-python – Legacy-BloodHound-Daten im eigenen AD-Lab sammeln
+KATEGORIE: Active Directory
+
+ZWECK:
+Active-Directory-Beziehungen in einem ausdrücklich freigegebenen Labor
+sammeln und als JSON/ZIP für eine passende BloodHound-Legacy-Auswertung
+bereitstellen. Sammlung, Import, Graphinterpretation und Nachweis sind
+getrennte Schritte.
+
+VORAUSSETZUNGEN:
+bloodhound-python aus dem BloodHound.py-Legacy-Zweig, nicht der CE-Collector.
+Ein passender Legacy-Auswerter muss das erzeugte Datenformat verstehen.
+Freigegebener Domänenumfang, eigenes berechtigtes Konto, DNS-/DC-Erreichbarkeit
+und bei Kerberos passende Uhrzeit sowie vorhandener eigener Ticketcache.
+
+Die Namen lab.example und dc01.lab.example sowie 192.0.2.10 sind
+Dokumentationswerte und müssen durch eigene genehmigte Labordaten ersetzt werden.
+Ausgabe enthält sensible Verzeichnis-/Berechtigungsinformationen.
+# Hilfe und tatsächlich unterstützte Methoden lesen
+  $ bloodhound-python -h
+# Eigenes privates Ausgabeverzeichnis anlegen
+  $ mkdir -p ~/lab/bloodhound/grundlage
+# Zugriffsrechte des eigenen Laborordners begrenzen
+  $ chmod 700 ~/lab/bloodhound
+# Arbeitsverzeichnis wählen
+  $ cd ~/lab/bloodhound/grundlage
+
+GRUNDLAGEN:
+AD-Domäne: gemeinsamer Verzeichnis-/Authentifizierungsbereich.
+Domain Controller: Server für Verzeichnis und Domänendienste.
+LDAP: Protokoll für Verzeichnisabfragen.
+DNS: liefert unter anderem DC-/Kerberosdienstnamen.
+Kerberos: authentifiziert unter anderem mit zeitlich gültigen Tickets.
+SID: Sicherheitskennung eines Objekts, stabiler als ein veränderlicher Anzeigename.
+
+BloodHound modelliert Objekte als Knoten und Beziehungen als Kanten.
+Gruppenmitgliedschaft, Delegation und ACL-Berechtigungen sind verschiedene
+Kantenarten. Eine Kante ist noch kein ausgeführter Angriff und keine Garantie,
+dass alle technischen Randbedingungen heute erfüllt sind.
+
+Collector fragt reale Systeme ab; auch lesende Sammlung erzeugt Netzverkehr
+und kann protokolliert werden. Der Methodenname bestimmt Umfang und Ziele.
+DCOnly vermeidet computerbasierte Verbindungen, nicht jeglichen Netzwerkzugriff.
+All ist breiter als Default und nicht die richtige automatische Startwahl.
+
+Die hier beschriebenen Flags gelten für die Legacy-CLI der Quelle.
+CE-Collector und aktueller BloodHound-Server dürfen nicht ohne Formatprüfung
+mit Legacy-Daten gleichgesetzt werden.
+
+PLATZHALTER:
+lab.example: eigene freigegebene AD-Domäne.
+dc01.lab.example: tatsächlicher DC-FQDN; nicht bloß eine beliebige IP.
+192.0.2.10: zu ersetzender eigener AD-DNS-Server.
+lab.audit: eigenes Auditkonto.
+KRB5CCNAME: vorhandener persönlicher Kerberoscache, kein fremdes Ticket.
+PREFIX: eindeutige Fall-/Zeitkennung für erzeugte Dateien.
+
+SCHNELLSTART:
+1. Umfang und Legacy-/CE-Kompatibilität vor Sammlung festlegen.
+2. DNS und Zeit kontrollieren.
+3. Vorhandenen eigenen Kerberoscache verwenden, keine Schlüssel in Argumente.
+4. Zuerst die engere DCOnly-Sammlung wählen.
+
+# Vorhandene eigene Tickets ohne Ticketmaterial ausgeben zu müssen prüfen
+  $ klist
+# AD-SRV-Eintrag mit dem eigenen freigegebenen DNS prüfen
+  $ dig @192.0.2.10 _ldap._tcp.dc._msdcs.lab.example SRV
+# Freigegebene DCOnly-Laborsammlung mit eigenem Cache vorbereiten
+  $ bloodhound-python -d lab.example -u lab.audit -k -no-pass -dc dc01.lab.example -ns 192.0.2.10 -c DCOnly --zip -op labor-dconly
+Die letzte Zeile ist ein echter Collectoraufruf und keine Trockenprobe.
+Erst nach konkreter eigener Freigabe verwenden; hier wurde nichts ausgeführt.
+
+BEISPIELE:
+1. Nur ausgewählte Verzeichnisaspekte sammeln.
+# Gruppen, Vertrauensbeziehungen und Objekteigenschaften im eigenen Labor wählen
+  $ bloodhound-python -d lab.example -u lab.audit -k -no-pass -dc dc01.lab.example -ns 192.0.2.10 -c Group,Trusts,ObjectProps --zip -op labor-basis
+Kommagetrennte Methoden bilden eine Auswahl, kein freier Beschreibungstext.
+
+2. ACL-Beziehungen ergänzen.
+ACL-Daten benötigen Interpretation von Vererbung, Objektart und SID.
+# Nur ausdrücklich freigegebene Objekt-/ACL-Sammlung wählen
+  $ bloodhound-python -d lab.example -u lab.audit -k -no-pass -dc dc01.lab.example -ns 192.0.2.10 -c ObjectProps,ACL --zip -op labor-acl
+
+3. DNS über TCP nutzen, wenn UDP im eigenen Netz nicht funktioniert.
+# Dieselbe engere DCOnly-Auswahl mit DNS-TCP durchführen
+  $ bloodhound-python -d lab.example -u lab.audit -k -no-pass -dc dc01.lab.example -ns 192.0.2.10 --dns-tcp --dns-timeout 5 -c DCOnly --zip -op labor-dns-tcp
+Das verändert DNStransport, nicht automatisch LDAPtransport oder Authentifizierung.
+
+4. TLS für LDAP gezielt anfordern.
+Voraussetzung sind passende DC-Konfiguration und Zertifikatsvertrauen.
+# Freigegebene DCOnly-Sammlung über LDAPS anfordern
+  $ bloodhound-python -d lab.example -u lab.audit -k -no-pass -dc dc01.lab.example -ns 192.0.2.10 --use-ldaps -c DCOnly --zip -op labor-ldaps
+Keine Zertifikatsprüfung als pauschale Fehlerumgehung abschalten.
+
+5. Computerbasierte Methoden auf eigene Allowlist begrenzen.
+Nur wenn genau diese Methoden und Rechner ausdrücklich freigegeben sind.
+# Eine eigene Liste erlaubter Computer-FQDNs schreiben
+  $ printf '%s\n' 'pc01.lab.example' 'pc02.lab.example' > computer-allowlist.txt
+# Nur erlaubte Computer mit begrenzten Arbeitern abfragen
+  $ bloodhound-python -d lab.example -u lab.audit -k -no-pass -dc dc01.lab.example -ns 192.0.2.10 -c LocalAdmin --computerfile computer-allowlist.txt -w 2 --zip -op labor-computer
+LocalAdmin ist keine DCOnly-Sammlung und kontaktiert Computer.
+
+6. Ausgabe ohne Import zuerst inventarisieren.
+# Eigene Collectorarchive finden
+  $ find . -maxdepth 1 -type f -name '*.zip' -print
+# Mitglieder des eigenen bekannten Archivs lesen
+  $ unzip -l ./EIGENER-ARCHIVNAME.zip
+Der tatsächliche Archivname kann einen Zeitstempel tragen; erst die eigene
+Dateiliste lesen und den vorhandenen Namen übernehmen.
+
+FORTGESCHRITTEN:
+Authentifizierung:
+-k -no-pass setzt einen gültigen passenden Cache voraus.
+Vorhandenes Ticket muss zu Realm, Principal und erforderlichen Diensten passen.
+Ein IP-Wert statt DC-FQDN kann Kerberos-SPN-Zuordnung stören.
+Uhrabweichung kann Kerberos verhindern, obwohl TCP und DNS funktionieren.
+
+Ohne -no-pass kann der Collector je nach gewählter Authentifizierung nach
+einem Passwort fragen. Passwörter, NTLM-Hashes oder AES-Schlüssel nicht
+in Shellargumente, Umgebungsprotokolle oder geteilte Berichte schreiben.
+Die Existenz von --hashes/-aesKey ist kein Grund, diese als Standard zu verwenden.
+
+Methoden und Vollständigkeit:
+Session/LoggedOn liefern zeitabhängige Beobachtungen.
+Keine gefundene Sitzung ist kein Beweis für nie vorhandene Anmeldung.
+RDP/DCOM/PSRemote-/LocalAdmin-Bezüge sind je nach Methode/Berechtigung
+abgeleitete oder abgefragte Beziehungen, kein End-to-End-Zugriffstest.
+
+Analyse nach Import:
+1. Legacy-kompatible Testdatenbank/GUI verwenden.
+2. Importfehler und Datensatzanzahl lesen.
+3. Eigene Domäne und Stichprobenknoten identifizieren.
+4. Einen erwarteten eigenen Gruppenpfad prüfen.
+5. Bei einer auffälligen ACL-Kante Ausgangsobjekt, Zielobjekt, Recht,
+   Vererbung und Erfassungszeit festhalten.
+6. Den Befund anhand autorisierter Verwaltungsdaten gegenprüfen.
+7. Keine grafische Kante allein als erfolgreiche Eskalation beschreiben.
+
+Vorher/Nachher-Vergleich:
+Neue Sammlung mit neuem Prefix und separatem Ordner speichern.
+Gleiche Methoden, Konto-/DNS-/Zeitbedingungen dokumentieren.
+Objekt-IDs und Beziehungstypen vergleichen, nicht nur Knotennamen oder
+Screenshots. Fehlende Rechte können scheinbare Änderungen erzeugen.
+
+OPTIONEN:
+-c METHODEN          Kommagetrennte freigegebene Sammlungsmethoden.
+-d DOMAIN            Zieldomäne.
+-u USER              Eigenes berechtigtes Konto.
+-k / -no-pass        Vorhandenen Kerberoscache nutzen / nicht nach Passwort fragen.
+-dc FQDN             DC gezielt auswählen.
+-gc FQDN             Global Catalog gezielt auswählen.
+-ns IP               DNS-Server wählen.
+--dns-tcp            DNS über TCP.
+--dns-timeout N      DNS-Wartezeit.
+--use-ldaps          LDAP über TLS anfordern.
+--ldap-channel-binding Zusätzliche Bindung, erzwingt je nach Version LDAPS.
+--computerfile DATEI Allowlist für computerbasierte Methoden.
+-w N                 Arbeiter für Computerabfragen begrenzen.
+--zip / -op PREFIX   Archiv / eindeutiger Dateivorspann.
+-v                   Mehr Diagnosemetadaten.
+
+--exclude-dcs betrifft Computerabfragen, entfernt nicht die nötigen DC-Dienste.
+--disable-autogc nur bei verstandenem Auswahlproblem verwenden.
+Default/All/DCOnly sind unterschiedliche Umfänge, keine Qualitätsstufen.
+
+AUSGABEN LESEN:
+Logmeldungen nennen typischerweise DNS-/DC-Auswahl, gefundene Objekte
+und den Abschluss einzelner Methoden.
+Ein erzeugtes ZIP beweist, dass Dateien geschrieben wurden, nicht vollständige
+Erreichbarkeit aller freigegebenen Quellen.
+
+Fehlende Objekte können aus Rechten, DNS, Filtern oder Methode folgen.
+Berechtigungskanten sind gerichtete Beziehungen.
+Gruppenmitgliedschaft kann verschachtelt sein und erfordert Pfadinterpretation.
+Zeitabhängige Sitzungsdaten altern schneller als Verzeichnisobjekte.
+
+Ein Collector-Endstatus ersetzt keine Prüfung des Importlogs.
+Anzahl/Objekttypen und einige erwartete eigene Beziehungen plausibilisieren.
+Keine Legacy-/CE-Versionskompatibilität allein aus Dateiendung .json ableiten.
+
+FEHLERDIAGNOSE:
+DNS-/SRV-Fehler:
+Domäne und freigegebenen AD-DNS überprüfen, nicht öffentlichen Resolver raten.
+
+KDC/Clock-skew:
+Eigenen Ticketcache, Realm, DC-FQDN und Systemzeit prüfen.
+
+LDAP verweigert:
+Konto-/Objektrechte, Signierung/Channel-Binding/TLSvoraussetzungen unterscheiden.
+Keine DC-Sicherheitsrichtlinie für den Collector abschwächen.
+
+Computerfehler trotz DC-Erfolg:
+Die Methode kann zusätzliche RPC/SMB-/Hostzugriffe brauchen.
+Allowlist und freigegebenen Umfang prüfen; nicht automatisch All nachstarten.
+
+Import abgelehnt:
+Collectorzweig und Ziel-Legacyformat prüfen.
+CE benötigt passende Collection-/Importverfahren.
+
+Sensible Daten im Log:
+Diagnose vor Veröffentlichung redigieren; Rohdaten geschützt behalten.
+
+ARBEITSABLAUF:
+1. Freigegebenen Laborscope und Format festlegen.
+2. Rechte, DNS, Uhrzeit und eigenen Cache kontrollieren.
+3. Engste passende Methode und eindeutigen Ausgabeordner wählen.
+4. Collectorstatus und Fehler je Quelle erfassen.
+5. Archivliste/Dateien lesen, Hash erzeugen.
+6. In passende eigene Legacy-Testinstanz importieren.
+7. Erwarteten Gruppenpfad und Stichprobenrechte gegenprüfen.
+8. Befund mit Erfassungszeit und Sichtbarkeitsgrenzen dokumentieren.
+9. Labordaten nach vereinbarter Aufbewahrung gezielt behandeln, keine
+produktive Verzeichnisänderung durch dieses Collectorverfahren erwarten.
+
+# Eigenes tatsächlich vorhandenes Archiv eindeutig identifizieren
+  $ sha256sum ./EIGENER-ARCHIVNAME.zip
+
+GRENZEN:
+Legacy-Collector, keine CE-Zusage, keine vollständige AD-Sicherheitsbewertung.
+Sammlung ist aktive Netzkommunikation, auch wenn Verzeichnisabfragen lesend sind.
+Alle Domänen-/Netzbeispiele sind Dokumentation und wurden nicht ausgeführt.
+
+HILFE:
+# Lokale Methoden und Legacykennzeichnung lesen
+  $ bloodhound-python -h
+Offizielle Upstream-/Kali-Dokumentation und Zielimportversion gemeinsam prüfen.
+
+QUELLEN:
+https://www.kali.org/tools/bloodhound.py/
+https://github.com/dirkjanm/BloodHound.py
+Geprüft: 2026-10-23

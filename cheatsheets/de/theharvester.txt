@@ -1,0 +1,160 @@
+TOOL: theHarvester – Öffentliche Domain- und Kontakthinweise recherchieren
+KATEGORIE: OSINT
+
+ZWECK:
+Öffentliche Such- und Indexdienste nach einer eigenen Domain befragen.
+Die Beispiele schalten weder DNS-Bruteforce noch aktive Endpointprüfungen ein.
+
+VORAUSSETZUNGEN:
+Installierter theHarvester und Zugang zu ausgewählten Anbietern.
+Einzelne Quellen benötigen eigene API-Zugänge; ausgabe/ besteht bereits.
+
+GRUNDLAGEN:
+theHarvester sammelt öffentliche Hinweise zu einer Domain oder Organisation.
+Quellen können Zertifikatsdaten, Suchindizes, Archive oder spezielle APIs sein.
+Ein Treffer ist nicht automatisch aktuell oder derselben Person zuzuordnen.
+Kontaktadresse, Hostname und IP sind unterschiedliche Datentypen.
+
+Der Programmname enthält ein großes H: theHarvester.
+Der kleingeschriebene Kali-Alias ist veraltet.
+-d legt Suchbegriff beziehungsweise Domain fest.
+-b wählt einen Anbieter; ein gleicher Begriff kann je Anbieter andere Daten liefern.
+-l begrenzt angeforderte Ergebnisse, nicht garantiert alle Netzwerkrequests.
+
+Passive Datenquelle ist nicht gleich ausschließlich lokale Verarbeitung.
+Anbieter sehen den Suchbegriff und können Anfragen begrenzen.
+Aktive Zusatzfunktionen wie DNS-Bruteforce oder Endpointprüfung sind getrennt zu wählen.
+Die .test-Beispieldomain hat normalerweise keinen öffentlichen Bestand.
+Für reale Übung nur eigene freigegebene Domain oder synthetische Daten verwenden.
+
+PLATZHALTER:
+lab.example.test: reservierte Domain, für die gewöhnlich keine Treffer bestehen.
+ausgabe/harvest: Dateipräfix für XML-/JSON-Berichte.
+
+SCHNELLSTART:
+1. Aktuelle Hilfe und tatsächlich vorhandene Quellen ansehen.
+2. Eine eigene Domain mit klar abgegrenztem Umfang wählen.
+3. Zuerst eine passive Quelle und kleine Ergebnisgrenze verwenden.
+4. Ergebnisarten und deren Herkunft getrennt notieren.
+5. Eine zweite Quelle zum Vergleich einsetzen.
+6. Daten erst nach fachlicher Bestätigung zu einem gemeinsamen Inventar verbinden.
+
+BEISPIELE:
+# Eine passive Zertifikatsquelle für die Beispieldomain abfragen.
+  $ theHarvester -d lab.example.test -b crtsh -l 20
+
+# Einen Archivindex statt einer Zertifikatsquelle verwenden.
+  $ theHarvester -d lab.example.test -b waybackarchive -l 20
+
+# Eine eigene Domain über den öffentlichen Suchindex recherchieren.
+  $ theHarvester -d lab.example.test -b duckduckgo -l 20
+
+# Ergebnis einer eingegrenzten Recherche als Dateien sichern.
+  $ theHarvester -d lab.example.test -b crtsh -l 20 -f ausgabe/harvest
+
+FORTGESCHRITTEN:
+Quellenwahl:
+crtsh beschreibt Zertifikatsbezüge, waybackarchive historische URL-Bezüge.
+Ein Suchindex kann Kontakthinweise enthalten, die in keinem Zertifikat stehen.
+Verschiedene Ergebnisse sind daher nicht zwangsläufig widersprüchlich.
+Nicht all auswählen, bevor Kosten, Datenübertragung und Zugänge geklärt sind.
+
+# Ergebnisse einer einzelnen eigenen Recherche getrennt sichern.
+  $ theHarvester -d lab.example.test -b waybackarchive -l 20 \
+    -f ausgabe/harvest-archiv
+
+Ergebnisgrenze:
+-l und gegebenenfalls -S sind providerabhängig.
+Eine Startposition ist keine Garantie, dass dieselben Einträge erneut erscheinen.
+Suchindizes ändern Rangfolge und Bestand.
+
+Kontaktbefunde:
+Ein gefundener E-Mail-String kann veraltet, automatisiert oder falsch extrahiert sein.
+Keinen Login- oder Passwortversuch aus einem Kontaktfund ableiten.
+Stattdessen eigenes Verzeichnis oder eigene Website als unabhängigen Bezug prüfen.
+
+Aktive Ergänzung:
+DNS-Auflösung würde aus einem Namenshinweis eine zusätzliche aktuelle Beobachtung
+machen.
+Sie muss separat ausgewählt und dokumentiert werden.
+Auflösung beweist weiterhin keine Web-Erreichbarkeit oder Dienstfunktion.
+DNS-Bruteforce, Takeover- und Endpointprüfungen sind kein notwendiger Bestandteil
+einer einfachen passiven Inventur und werden nicht still ergänzt.
+
+Berichte:
+-f erzeugt dateibasierte Ergebnisse mit einem Präfix.
+Mehrere Quellen unter unterschiedlichen Präfixen sichern.
+Die ursprüngliche Quelle nicht durch manuell zusammenkopierte Tabellen verlieren.
+
+# Zertifikatsbezogenen Vergleich als gesonderten Laborbericht sichern.
+  $ theHarvester -d lab.example.test -b crtsh -l 20 \
+    -f ausgabe/harvest-zertifikat
+
+OPTIONEN:
+-d DOMAIN   Suchdomain bestimmen.
+-b QUELLE   Eine ausdrücklich benannte Datenquelle wählen.
+-l N        Zahl angeforderter Suchergebnisse begrenzen.
+-S N        Startposition für unterstützte Quellen setzen.
+-f PRÄFIX   XML-/JSON-Berichte unter diesem Dateipräfix schreiben.
+-h          Verfügbare Quellen und aktuelle Optionen anzeigen.
+
+AUSGABEN LESEN:
+Illustrative eigene Ergebnisgruppen:
+  Hosts: docs.lab.example.test
+  IPs: keine bestätigten aktuellen Werte
+  E-Mail-Hinweise: keine
+Hosts und IPs können aus unterschiedlichen Quellen stammen.
+Ein Hostname ohne IP ist ein Namenshinweis, kein gescheiterter Webtest.
+Ein 0-Ergebnis bei einem Anbieter ist keine Aussage über alle anderen Quellen.
+Die .test-Namen sind reine Beispiele und kein tatsächlicher Fund.
+Personenbezug und Zeitpunkt bleiben Teil der fachlichen Bewertung.
+
+FEHLERDIAGNOSE:
+Unbekannter Quellenname:
+Schreibweise und aktuelle -h-Liste prüfen.
+Provider werden umbenannt oder entfernt.
+
+Missing API key:
+Betroffene Quelle ist nicht vollständig verwendet worden.
+Keine fremden Zugangsdaten als Ersatz übernehmen.
+
+429/Quota:
+Ergebnisgrenze und Anbieterbedingungen beachten.
+Fehlende Abdeckung offen nennen statt die Sperre zu umgehen.
+
+Keine Hosts:
+Bei .test normal.
+Bei eigener echter Domain getrennte Quellen und Suchbegriff prüfen.
+
+Bericht nicht geschrieben:
+Ausgabeverzeichnis und erwartete Präfix-/Dateiendungslogik ansehen.
+Keine existierenden Belege versehentlich überschreiben.
+
+Unpassende Personen:
+Namensgleichheit, alte Beschäftigung und Extraktionsfehler unterscheiden.
+Keine Identität allein aus einem Suchtreffer behaupten.
+
+ARBEITSABLAUF:
+1. Eigene Domain und Datenschutzgrenze festlegen.
+2. Quellen samt Zugangsanforderungen auswählen.
+3. Jede Quelle mit kleinem Umfang getrennt abfragen.
+4. Rohbelege mit Zeitpunkt und Dateipräfix sichern.
+5. Hosts, Adressen und Kontakte nicht unbesehen vermischen.
+6. Treffer anhand eigener unabhängiger Bestände bestätigen.
+7. Aktive Ergänzungen separat entscheiden und ausweisen.
+8. Veraltete, unsichere und nicht verfügbare Daten kennzeichnen.
+
+GRENZEN:
+Der Programmname enthält ein großes H: theHarvester. Der kleingeschriebene
+Alias ist in Kali als veraltet markiert. Anbieterlimits und Quellenänderungen
+können leere Ergebnisse erzeugen. Kontakt- und Namensdaten sind personenbezogen;
+Treffer mit Herkunft und Zeitpunkt dokumentieren. Die Resultatgrenze ist
+quellenabhängig und keine garantierte Netzwerk-Anfragegrenze.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ theHarvester -h
+
+QUELLEN:
+https://www.kali.org/tools/theharvester/
+Geprüft: 2026-10-23

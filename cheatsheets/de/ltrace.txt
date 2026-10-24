@@ -1,0 +1,200 @@
+TOOL: ltrace – Bibliotheksaufrufe eines eigenen Befehls beobachten
+KATEGORIE: Linux-Diagnose
+
+ZWECK:
+Dynamische Bibliotheksaufrufe eines eigenen Prozesses beobachten,
+Argumente/Rückgabewerte lesen und den Unterschied zu Systemaufrufen verstehen.
+ltrace erfasst nicht automatisch alle internen Funktionsaufrufe.
+
+VORAUSSETZUNGEN:
+ltrace mit Unterstützung für Zielarchitektur/ABI sowie ptrace-Erlaubnis.
+Die Beispiele starten nur /usr/bin/printf mit eigenen festen Daten.
+Statisch gelinkte, inlineoptimierte oder anders aufgerufene Funktionen können
+für ltrace unsichtbar sein.
+# Eigenes Labor anlegen
+  $ mkdir -p ~/lab/ltrace
+# Labor öffnen
+  $ cd ~/lab/ltrace
+Keine unbekannten Samples unter ltrace starten; es führt den Zielcode aus.
+
+GRUNDLAGEN:
+Bibliotheksfunktion läuft im Userspace, Systemaufruf im Kernel.
+printf kann Daten puffern und später write verwenden.
+strace sieht write, ltrace kann geeignete dynamische Bibliotheksaufrufe sehen.
+Gleicher Quelltext ergibt daher keine gleiche Tracezeile in beiden Werkzeugen.
+
+Grundform: ltrace OPTIONEN PROGRAMM ARGUMENTE
+Ohne -o schreibt der Trace gewöhnlich auf stderr.
+Programmausgabe auf stdout ist ein eigener Strom.
+Der externe Pfad /usr/bin/printf vermeidet Verwechslung mit dem Shellbuiltin.
+
+ltrace arbeitet unter anderem mit PLT-Aufrufstellen.
+Direkte interne Aufrufe, Inlining, statische Bindung und besondere
+Linker-/Compileroptionen können Sichtbarkeit begrenzen.
+Eine leere Traceauswahl beweist keine Untätigkeit des Programms.
+
+Prototypdateien helfen ltrace, Argumente und Rückgaben zu formatieren.
+Eine falsche/fehlende Signatur kann scheinbar sinnlose Werte ergeben.
+Dekodierte Argumente können vertrauliche Inhalte enthalten.
+
+PLATZHALTER:
+trace.txt: eigene neue Tracedatei.
+SYMBOL: Funktionsname oder Filtermuster wie '*printf*'.
+BIBLIOTHEK: erkannter SONAME, etwa libc.so.6.
+PID: konkrete Prozesskennung; Attach wird hier nicht benötigt.
+Filterquotes: verhindern Expansion von * durch die Shell.
+
+SCHNELLSTART:
+# Eigenes harmloses printf mit separatem Trace starten
+  $ ltrace -o trace.txt /usr/bin/printf 'Labor\n'
+# Trace lesend ansehen
+  $ less trace.txt
+# Nur Namen mit printf im dynamischen Aufrufpfad auswählen
+  $ ltrace -e '*printf*' -o printf.txt /usr/bin/printf 'Labor\n'
+# Zeitdauer der beobachteten Aufrufe ergänzen
+  $ ltrace -T -o zeit.txt /usr/bin/printf 'Labor\n'
+
+BEISPIELE:
+1. Zwei Funktionsnamen als Alternativen auswählen.
+Die konkrete printf-Implementierung muss malloc/free nicht sichtbar aufrufen.
+# Speicherbezogene dynamische Aufrufe nur als gezielte Auswahl lesen
+  $ ltrace -e 'malloc+free' -o speicher.txt /usr/bin/printf 'Labor\n'
+
+2. Eigene Ausgabe vom Trace trennen.
+# stdout und Bibliotheksmetadaten getrennt speichern
+  $ ltrace -o getrennt.txt /usr/bin/printf 'Labor\n' > ausgabe.txt
+
+3. Stringdarstellung begrenzen.
+# Kurze eigene Argumentdarstellung wählen
+  $ ltrace -s32 -o kurz.txt /usr/bin/printf 'Labor\n'
+-s kürzt Darstellung, anonymisiert nicht automatisch alle Daten.
+
+4. Syscalls zusätzlich zum Bibliotheksblick lesen.
+-S mischt Systemaufrufe hinzu; strace bleibt für umfassende Syscalldekodierung
+oft die passendere eigene Diagnose.
+# Eigenen kurzen Lauf mit beiden sichtbaren Ebenen lesen
+  $ ltrace -S -o mit-syscalls.txt /usr/bin/printf 'Labor\n'
+
+5. Aufrufstatistik erzeugen.
+# Sichtbare Aufrufanzahl und Zeit zusammenfassen
+  $ ltrace -c -o statistik.txt /usr/bin/printf 'Labor\n'
+
+6. Nachkommen mitverfolgen.
+Das kurze printf erzeugt normalerweise keine Kindprozesse.
+# Eigenen Lauf mit aktivierter Kindprozessverfolgung starten
+  $ ltrace -f -o folge.txt /usr/bin/printf 'Labor\n'
+
+FORTGESCHRITTEN:
+Filter bestehen aus Symbolmustern und optionalen Bibliotheksmustern.
+malloc+free wählt zwei Namen.
+malloc+free-@libc.so* entfernt passende Aufrufstellen aus Bibliotheken
+mit dem passenden SONAME. Das ist nicht dasselbe wie "nur libc verfolgen".
+Das Muster immer quotieren.
+
+-l BIBLIOTHEK filtert nach Bibliothek.
+-e und -x haben unterschiedliche Ansatzpunkte:
+-e zielt auf geeignete dynamische Aufrufstellen,
+-x kann auch passende Symbol-Einstiegspunkte auswählen.
+Nicht ohne Kenntnis der lokalen Implementierung vollständige Funktionsabdeckung
+aus einer der beiden Optionen behaupten.
+
+# Nur passende libc-Aufrufe des eigenen Programms auswählen
+  $ ltrace -l 'libc.so*' -o libc.txt /usr/bin/printf 'Labor\n'
+# Geeignete printf-Symboleinstiegspunkte zusätzlich untersuchen
+  $ ltrace -x '*printf*' -o symbole.txt /usr/bin/printf 'Labor\n'
+
+Prototypbibliotheken beschreiben Signatur und Darstellung.
+-F kann zusätzliche Prototypdateien/-verzeichnisse laden.
+Nur eigene passende Definitionen verwenden; ein falsch interpretierter Pointer
+ist kein Beweis für einen tatsächlichen Zugriff auf den angezeigten Inhalt.
+
+-p attachiert einen bestehenden Prozess und kann ihn anhalten/Timing verändern.
+Dieses Blatt nutzt den kontrollierten eigenen Start statt Attach.
+Bei fremden Prozessen weder Rechte noch Systemrichtlinien pauschal verändern.
+
+Unbekannte Rückgabewerte lassen sich mit Headern/API-Dokumentation erklären.
+Ein Pointerwert allein sagt nicht, wem der Speicher gehört oder ob er gültig bleibt.
+Für eigene Bibliotheken kann eine Debugsymbol-/Prototypkonfiguration nötig sein.
+
+OPTIONEN:
+-o DATEI            Trace getrennt speichern.
+-e FILTER           Bibliotheksaufrufe nach Namen/Bibliothek auswählen.
+-l MUSTER           Aufrufe zu passenden Bibliotheken auswählen.
+-x FILTER           Passende Symboleinstiegspunkte verfolgen.
+-s N                Gedruckte Stringlänge begrenzen.
+-f                  Neu gestarteten Kindprozessen folgen.
+-S                  Auch Systemaufrufe anzeigen.
+-c                  Statistik der beobachteten Aufrufe.
+-t / -tt / -ttt     Zeitstempel.
+-T                  Dauer der Aufrufe.
+-F PFAD             Prototypdefinitionen ergänzen.
+-p PID              Vorhandenen Prozess verfolgen.
+
+Ein Filter kann erwartete Informationen vollständig ausblenden.
+-l und -e nicht mit einer vollständigen CPU-Profilierung verwechseln.
+-T enthält den unter Tracing beobachteten Zeitraum und kann Aufrufnesting haben.
+Mehrere Zeitwerte nicht blind als echte Gesamt-CPU addieren.
+
+AUSGABEN LESEN:
+Eine generische Aufrufzeile enthält:
+funktionsname(argumente) = rueckgabe
+
+malloc(...) = 0x... ist ein Pointer, kein unmittelbar lesbarer Inhalt.
+free(...) = <void> hat keinen normalen Rückgabewert.
+Ein negativer Funktionswert ist nur im Kontext der jeweiligen API ein Fehler.
+Anders als Syscalls haben Bibliotheken keine einheitliche Errnoregel.
+
+"no PLT" oder sehr wenige Aufrufe können zu statischer/optimierter Bindung passen.
+printf kann intern andere Funktionen verwenden als vom Namen erwartet.
+"exited" bezieht sich auf das Zielende.
+Die Statistik zählt nur beobachtete und ausgewählte Aufrufe.
+
+FEHLERDIAGNOSE:
+Keine erwartete Funktion:
+Filter entfernen, dynamische Bindung und Architekturunterstützung prüfen.
+Inlining/interne libc-Aufrufe sind nicht vollständig sichtbar.
+
+Trace läuft nicht:
+ptrace-Richtlinie oder Plattformunterstützung beachten.
+Nicht globale Schutzregeln für einen Beispielversuch abschalten.
+
+Argumente wirken sinnlos:
+Prototypen, ABI und Symbolzuordnung prüfen.
+Nicht aus einem Rohpointer eine vertrauliche Zeichenkette erfinden.
+
+Ausgabe fehlt in trace.txt:
+stdout liegt getrennt; ausgabe.txt lesen.
+
+Toolfehler bei neuer Architektur:
+Lokale Version/Backend kann das Ziel nicht unterstützen.
+Keine pauschale ARM64-Funktionszusage aus der Existenz eines Pakets ableiten.
+
+Programm verhält sich anders:
+Tracer beeinflusst Timing. Nur eigene deterministische Übung verwenden.
+
+ARBEITSABLAUF:
+1. Eigenes harmloses dynamisches Ziel festlegen.
+2. Ungefilterten kurzen Lauf planen.
+3. stdout und Trace getrennt halten.
+4. Sichtbare Funktionen lesen und API-Semantik klären.
+5. Filter schrittweise enger wählen.
+6. Bei Kernelproblemen stattdessen passenden strace-Befund planen.
+7. Rückgabewerte, Grenzen und Zielstatus dokumentieren.
+
+# Eigene erzeugte Berichte übersichtlich auflisten
+  $ ls -l ~/lab/ltrace
+
+GRENZEN:
+Kein vollständiger Funktionscallgraph, keine Sandbox, keine unverfälschte
+Leistungsmessung. Statische/inline/interne Aufrufe können fehlen.
+Kein printf-/Tracingbeispiel wurde hier ausgeführt.
+
+HILFE:
+# Lokale Optionen lesen
+  $ ltrace --help
+# Filter- und Prototypsemantik nachlesen
+  $ man ltrace
+
+QUELLEN:
+https://manpages.debian.org/trixie/ltrace/ltrace.1.en.html
+Geprüft: 2026-10-23

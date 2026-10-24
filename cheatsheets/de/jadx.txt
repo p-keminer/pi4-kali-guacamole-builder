@@ -1,0 +1,210 @@
+TOOL: jadx – Dex-Code eigener Apps als Java-Ansicht lesen
+KATEGORIE: Android-Analyse
+
+ZWECK:
+DEX-/APK-Bytecode zu Javaähnlichem Text rekonstruieren und im GUI
+Klassen, Verwendungen, Ressourcen und Querverweise untersuchen.
+Die Ausgabe ist Lesematerial, nicht der garantierte Originalquelltext.
+
+VORAUSSETZUNGEN:
+JADX und passende Java-Laufzeit; für jadx-gui eine Desktopoberfläche.
+Eigene freigegebene APK-/DEX-Kopie.
+# Eigenes Labor anlegen
+  $ mkdir -p ~/lab/jadx
+# Eigene Eingabe kopieren
+  $ cp ~/lab/eigene-app.apk ~/lab/jadx/eingabe.apk
+# Labor öffnen
+  $ cd ~/lab/jadx
+# Originalhash speichern
+  $ sha256sum eingabe.apk > eingabe.sha256
+# Tatsächliche lokale Optionen lesen
+  $ jadx --help
+Kein Start der Android-App oder unbekannter exportierter Projekte ist erforderlich.
+
+GRUNDLAGEN:
+DEX enthält Androidbytecode und Metadaten.
+Javaähnlicher Decompilertext rekonstruiert Kontrollfluss und Typen.
+Kommentare/Warnungen können zeigen, dass eine Methode nicht sauber rekonstruierbar ist.
+Smali bleibt eine niedrigere Vergleichsebene.
+
+APK enthält neben Bytecode auch Manifest/Ressourcen und gegebenenfalls native
+Bibliotheken. JADX kann verschiedene Teile dekodieren, ersetzt aber keine
+native ELF-Analyse.
+Mehrere classes*.dex können zum selben Paket gehören.
+
+Originalnamen können durch Obfuskation fehlen.
+Automatische Aliasnamen verbessern Lesbarkeit, sind keine wiederhergestellten
+echten Entwicklernamen.
+Mappings können beim eigenen Build helfen, müssen aber genau dazu passen.
+
+CLI schreibt Ergebnisdateien; GUI ermöglicht Navigation und Hypothesenarbeit.
+Projektdatei speichert Ansicht/Arbeitszustand, nicht den ursprünglichen Build.
+Export als Gradleprojekt garantiert keinen erfolgreichen oder sicheren Rebuild.
+
+PLATZHALTER:
+eingabe.apk: eigene unveränderte APK-Kopie.
+ausgabe: neuer eigener Ausgabeordner.
+lab.demo.MainActivity: Beispielname, durch tatsächlich vorhandene Klasse ersetzen.
+Projektdatei: eigener JADX-GUI-Arbeitsstand.
+JADX-Version: beeinflusst unterstützte Formate/Optionen und Decompilertext.
+
+SCHNELLSTART:
+# Eigene APK mit begrenzter Parallelität in neues Ziel dekodieren
+  $ jadx -j2 -d ausgabe eingabe.apk
+# Erzeugte Quell-/Ressourcenstruktur lesen
+  $ find ausgabe -maxdepth 2 -type d -print
+# Eigene APK in graphischer Oberfläche öffnen
+  $ jadx-gui eingabe.apk
+Im GUI Packages/Sources öffnen, eigene Appklasse auswählen und Methoden lesen.
+Suchfunktion und Find Usage im Kontextmenü benutzen, statt nur Dateinamen zu suchen.
+
+BEISPIELE:
+1. Nur Quellrekonstruktion ohne Ressourcen.
+# Separaten eigenen Quelltextbericht erzeugen
+  $ jadx --no-res -j2 -d nur-quelltext eingabe.apk
+
+2. Nur Ressourcen/Manifest ohne Quellcode.
+# Ressourcen in getrenntes Ziel dekodieren
+  $ jadx --no-src -d nur-ressourcen eingabe.apk
+
+3. Eine konkrete vorhandene Klasse eingrenzen.
+# Tatsächliche eigene Hauptklasse einzeln rekonstruieren
+  $ jadx --single-class lab.demo.MainActivity --single-class-output hauptklasse.java eingabe.apk
+Vorher Klassennamen im GUI oder eigenen Build bestimmen.
+
+4. Ausgabe nach einer eigenen Zeichenkette durchsuchen.
+# Eigene Appbezeichnung in rekonstruierter Quelle suchen
+  $ grep -R -nF 'Labor' ausgabe/sources
+Ein Stringtreffer ist ein Einstieg; Find Usage verbindet ihn mit Aufrufern.
+
+5. Unterschiede der Rekonstruktion ansehen.
+Inlining kann Aufrufe verstecken oder in Aufrufer verschieben.
+# Eigene zweite Ansicht ohne Methodeninline erzeugen
+  $ jadx --no-inline-methods --no-inline-anonymous -d ohne-inline eingabe.apk
+Ergebnisse beider Ansichten fachlich vergleichen, nicht eine als Original deklarieren.
+
+6. Fehlerhafte Rekonstruktion explizit sichtbar lassen.
+# Inkonsistenten Code nur als gekennzeichnete Diagnoseansicht ausgeben
+  $ jadx --show-bad-code -d diagnose eingabe.apk > diagnose.log 2>&1
+Dieser Schalter macht fehlerhaften Code sichtbar, nicht korrekt.
+
+FORTGESCHRITTEN:
+GUI-Arbeitsfolge:
+1. Manifest öffnen, eigene Startkomponente lesen.
+2. Zugehörige Klasse aufrufen.
+3. onCreate bzw. den tatsächlichen Einstieg suchen.
+4. Find Usage für eine eigene Methode/Property verwenden.
+5. Von einem Ressourcenstring zu seinen Nutzern wechseln.
+6. Rücknavigation verwenden und zusammenhängenden Pfad notieren.
+7. Eigene Aliasnamen/Kommentare nur nach bestätigter Bedeutung setzen.
+8. Projekt speichern und nach Wiederöffnen Kontext prüfen.
+
+Decompilergrenzen:
+Exceptions, Switchrekonstruktion, Kotlin-Lambdas und aggressive Optimierung
+können den Text verändern.
+Bei einer fraglichen Methode Smali-/DEX-Instruktionen gegenprüfen.
+Keine funktionsfähige Methode durch einen bloßen Decompilerkommentar ersetzen.
+
+Deobfuscation:
+--deobf erzeugt lesbarere Aliasnamen.
+Eigene Mappingdatei kann Originalnamen eines eigenen Builds liefern.
+Alte oder fremde Mappings erzeugen falsche Zuordnungen.
+Rohname und Alias im Bericht beide notieren.
+# Eigene Aliasansicht als separaten Bestand erzeugen
+  $ jadx --deobf -d aliases eingabe.apk
+
+Ausgabeformat/Projekt:
+--output-format json ist in passenden Versionen eine strukturierte Ausgabe,
+aber kein universeller ASTvertrag zwischen Releases.
+-e/--export-gradle erzeugt Hilfsstrukturen für einen möglichen eigenen Build.
+Buildskripte enthalten ausführbare Logik; exportiertes Projekt nicht ungeprüft
+mit Gradle starten.
+
+Ressourcenverbrauch:
+-j begrenzt Decompilerthreads. Große APKs können viel Heap verlangen.
+Erst konkrete Klassen und --no-res auswählen, bevor große globale Heapwerte
+oder uneingeschränkte Parallelität gesetzt werden.
+
+OPTIONEN:
+-d VERZEICHNIS          Gemeinsames neues Ausgabeziel.
+-ds / -dr               Quell- / Ressourcenverzeichnis getrennt wählen.
+-j N                    Parallelität.
+--no-res / -r           Ressourcen nicht dekodieren.
+--no-src / -s           Quellrekonstruktion auslassen.
+--single-class NAME     Konkrete Klasse.
+--single-class-output   Datei/Verzeichnis für diese Klasse.
+--no-inline-methods     Methoden nicht in Aufrufer einbetten.
+--no-inline-anonymous   Anonyme Klassen nicht inline darstellen.
+--show-bad-code         Inkonsistente Rekonstruktion als Diagnose zeigen.
+--deobf                 Automatische lesbare Aliasnamen.
+--mappings-path DATEI   Eigene passende Namenszuordnung, lokal prüfen.
+--output-format ART     java/json nach Version.
+-e / --export-gradle    Projektgerüst exportieren.
+
+-s und -r bedeuten bei anderen Tools etwas anderes.
+Alias-/Mappingausgabe ist keine Wiedergewinnung unbekannter Originalnamen.
+Mehr Decompilertext ist keine höhere Beweiskraft.
+
+AUSGABEN LESEN:
+sources/ enthält Javaähnliche Dateien, resources/ dekodierte Ressourcen.
+Klassen wie a.b.c können obfuskierte Namen sein.
+Kommentare "Method not decompiled" markieren eine echte Grenze.
+Ein als String eingebetteter URL ist ein statischer Hinweis,
+kein Nachweis einer erfolgten Netzwerkverbindung.
+
+Native Methoden zeigen häufig nur Java-Deklarationen.
+Die Implementierung liegt eventuell in lib/*.so.
+Reflection und dynamische DEX-Nachladung können statische Find-Usage-Ergebnisse
+unvollständig machen.
+Ein erfolgreicher Gesamtlauf kann weiterhin einzelne Methodenfehler enthalten.
+
+FEHLERDIAGNOSE:
+Klasse nicht gefunden:
+Vollqualifizierten tatsächlichen Namen und alle DEX-Dateien prüfen.
+Obfuskierter Rohname kann vom Alias abweichen.
+
+Unlesbare/kaputte Methode:
+Warnungen lesen, zweite Ansicht ohne Inlining und Smali vergleichen.
+--show-bad-code nicht als Reparatur bezeichnen.
+
+Keine Ressourcen:
+--no-res oder paketbedingte Ressourcenorganisation prüfen.
+
+OutOfMemory:
+Threadzahl/Umfang reduzieren; Heapbedarf und lokale Startskriptoptionen
+gezielt prüfen statt wahllos Systemkonfiguration zu verändern.
+
+GUI bleibt leer:
+Java-/Desktopvoraussetzungen und Startlog lesen.
+
+Exportiertes Projekt baut nicht:
+Rekonstruktion fehlen Originalbuildsystem, Abhängigkeiten oder generierte Daten.
+Das ist nicht automatisch ein Fehler des APK-Imports.
+
+ARBEITSABLAUF:
+1. Eigene Eingabe und Hash sichern.
+2. Manifest/Startklasse und Dateistruktur lesen.
+3. Begrenzte CLI-Ausgabe und GUI-Navigation kombinieren.
+4. Eigene Methode mit Find Usage und Stringreferenzen verbinden.
+5. Fragliche Stellen mit niedrigeren Bytecodeansichten abgleichen.
+6. Hypothesen/Rohnamen/Aliasnamen dokumentieren.
+7. Projekt und Bericht speichern, kein ungeprüftes Buildprojekt starten.
+8. Originalhash kontrollieren.
+# Eigene Originalkopie erneut prüfen
+  $ sha256sum -c eingabe.sha256
+
+GRENZEN:
+Kein Originalquelltext, kein vollständiger dynamischer Callgraph,
+keine Analyse serverseitiger oder nativer Logik.
+Keine APK oder dekompilierte Quelle wurde hier ausgeführt.
+
+HILFE:
+# Lokale CLIoptionen lesen
+  $ jadx --help
+# GUI-Startoptionen lesen
+  $ jadx-gui --help
+Im GUI Help und kontextabhängige Navigation verwenden.
+
+QUELLEN:
+https://www.kali.org/tools/jadx/
+Geprüft: 2026-10-23

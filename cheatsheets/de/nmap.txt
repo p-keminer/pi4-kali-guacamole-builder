@@ -1,0 +1,201 @@
+TOOL: nmap – Eigene Hosts und Dienste schrittweise inventarisieren und belegen
+KATEGORIE: Netzwerk
+
+ZWECK:
+Von einer exakten Zielliste über Erreichbarkeit zu ausgewählten TCP-/UDP-Diensten
+und gezielter Versions-/Metadatenprüfung gelangen.
+Scope, Scanverfahren und Portzustände verständlich dokumentieren.
+
+VORAUSSETZUNGEN:
+Nmap und ausschließlich eigene beziehungsweise ausdrücklich freigegebene Labziele.
+TCP-Connect arbeitet normalerweise ohne root; Raw-Verfahren wie UDP benötigen
+oft root/Capabilities. Scans erzeugen echte Pakete und können Dienste protokollieren.
+Keine Tarnung, Umgehung, Passwortversuche oder unbekannte NSE-Sammlung verwenden.
+
+GRUNDLAGEN:
+Syntax: nmap [Scanoptionen] [Portauswahl] ZIEL.
+Ziele können einzelne IPs, Namen, eigene Listen oder Präfixe sein.
+Ein /24 umfasst einen ganzen Adressbereich; nicht mit einem einzelnen Host verwechseln.
+
+Host Discovery und Portscan sind verschiedene Phasen.
+-sn lässt den Portscan weg. Ein Host kann auf Discovery schweigen und trotzdem
+einen benötigten Dienst bereitstellen. -Pn überspringt nur diese Vorprüfung;
+es umgeht keine Firewall und macht gescannte Ports nicht erreichbar.
+
+-sT verwendet reguläre TCP-Verbindungen.
+UDP besitzt keinen TCP-Handshake. Schweigen kann bei UDP offen oder gefiltert bedeuten.
+Eine Bezeichnung SERVICE kann nur aus der Portdatenbank stammen.
+Erst -sV sendet zusätzliche Protokollproben für eine fundiertere Erkennung.
+
+Ein Portzustand ist relativ zu Scanverfahren, Ausgangspunkt und Messzeit.
+open heißt erreichbarer Listener, nicht sichere oder funktionierende Anwendung.
+filtered beschreibt eine Unentscheidbarkeit/Filterwirkung, keine konkret bewiesene
+Regel.
+
+PLATZHALTER:
+192.0.2.10 ist ein eigener Labserver; 198.51.100.10 ein zweiter eigener Host.
+192.0.2.0/24 ist ausschließlich ein vollständig eigenes isoliertes Labnetz.
+lab-targets.txt enthält nur die zuvor freigegebenen eigenen Adressen.
+lab-scan ist ein neuer Berichtspräfix. 22,80,443 und 53 sind bekannte eigene Dienste.
+
+SCHNELLSTART:
+  # Nur drei ausdrücklich gewählte TCP-Ports eines eigenen Hosts prüfen.
+  $ nmap -sT -n -p 22,80,443 192.0.2.10
+  # Nur Erreichbarkeit prüfen, keinen Portscan durchführen.
+  $ nmap -sn -n 192.0.2.10
+
+BEISPIELE:
+1. Zielumfang vor dem aktiven Lauf prüfen.
+  # Eigene Zielliste anzeigen, ohne Discovery oder Portscan und ohne DNS.
+  $ nmap -sL -n -iL lab-targets.txt
+-sL -n zeigt Zielauflistung. Ohne -n könnten zusätzlich Reverse-DNS-Abfragen erfolgen.
+Die Liste vorab kontrollieren, besonders bei CIDR oder Namensauflösung.
+
+2. Einen kleinen eigenen Netzbestand erfassen.
+  # Auf dem vollständig eigenen Labsegment nur Host Discovery ausführen.
+  $ nmap -sn -n 192.0.2.0/24
+Je nach Rechten und Netz nutzt Nmap unterschiedliche Discoverymethoden.
+Im lokalen Ethernet kann ARP wirken. Das ist kein vollständiger Dienstbestand.
+
+3. Bekannte TCP-Dienste mit Begründung des Zustands prüfen.
+  # Dieselben gewählten Ports mit Antwortgrund anzeigen.
+  $ nmap -sT -n --reason -p 22,80,443 192.0.2.10
+--reason hilft beim Lesen der Antwortursache.
+Es identifiziert nicht automatisch die konkrete verantwortliche Firewallinstanz.
+
+4. Ein bekanntes eigenes schweigendes Discovery-Ziel gezielt prüfen.
+  # Discovery überspringen und nur die bekannten TCP-Ports kontaktieren.
+  $ nmap -Pn -sT -n -p 22,443 192.0.2.10
+Nur für genau bekannte freigegebene Ziele. Ein großes -Pn-Netz würde auch
+nicht vorhandene Hosts auf allen gewählten Ports prüfen und unnötig dauern.
+
+5. Dienstversion begrenzt untersuchen.
+  # Nur den eigenen TLS-Port mit kleinem Versionsprobesatz untersuchen.
+  $ nmap -sT -sV --version-light -n -p 443 192.0.2.10
+Versionsproben sind Anwendungsverkehr und können Logs oder Fehlerreaktionen auslösen.
+Ein Banner kann absichtlich verändert sein; Betroffenheit nie nur aus Name ableiten.
+
+6. Ergebnisse in Text und XML erhalten.
+  # Drei bekannte TCP-Ports mit gemeinsamem neuem Berichtspräfix speichern.
+  $ nmap -sT -n --reason -p 22,80,443 -oA lab-scan 192.0.2.10
+-oA erzeugt mehrere Formate. XML ist für strukturierte Weiterverarbeitung geeigneter
+als Auswertung wechselnder menschlicher Tabellenzeilen.
+
+FORTGESCHRITTEN:
+UDP ausdrücklich als anderes Verfahren behandeln.
+  # Nur den bekannten eigenen DNS-Port per UDP prüfen.
+  $ sudo nmap -sU -n --reason -p 53 192.0.2.10
+open|filtered ist bei Schweigen möglich. Danach eine korrekte eigene DNS-Frage
+mit dig stellen, statt die fehlende UDP-Antwort pauschal als geschlossenen Port zu
+lesen.
+
+Gezielte Metadaten statt der gesamten Skriptsammlung auswählen.
+  # Zuerst die Dokumentation genau dieses lokalen Skripts lesen.
+  $ nmap --script-help http-title
+  # Nur Titel des eigenen bekannten HTTP-Dienstes abfragen.
+  $ nmap -sT -n -p 80 --script http-title 192.0.2.10
+  # Nur Zertifikatsmetadaten des eigenen TLS-Dienstes lesen.
+  $ nmap -sT -n -p 443 --script ssl-cert 192.0.2.10
+NSE-Skripte besitzen unterschiedliche Wirkungen.
+Ein Skriptname oder die Kategorie safe ersetzt keine Prüfung seines tatsächlichen
+Inhalts.
+Die Zertifikatsanzeige ist keine vollständige CA-/Namensprüfung des Dienstes.
+
+Zeit und Umfang sinnvoll begrenzen.
+  # Einen eigenen kleinen Connect-Lauf mit oberer Rate und Hostfrist begrenzen.
+  $ nmap -sT -n -p 22,80,443 --max-rate 10 --host-timeout 30s 192.0.2.10
+--max-rate ist kein vollständiges Rateversprechen für beliebige NSE-Anwendungsanfragen.
+Ein Hosttimeout kann einen unvollständigen Befund erzeugen. Fehlende Ergebnisse
+nicht als "alle Ports geschlossen" ausgeben.
+
+Skriptauswahl bei Installation oder Änderungen überprüfen.
+  # Dokumentation beider ausdrücklich gewählten Skripte lesen, ohne Zielscan.
+  $ nmap --script-help 'http-title,ssl-cert'
+Keine unbekannten Skripte laden. -A bündelt mehrere weitergehende Funktionen
+und ist kein notwendiger erster Inventarisierungsschritt.
+
+Dienstprüfung anschließend mit normalem Client bestätigen.
+  # Eigene Webantwort unabhängig von Nmaps Klassifikation anfordern.
+  $ curl --fail --max-time 5 http://192.0.2.10/
+Ein erkanntes HTTP-Banner ist schwächer als der tatsächlich erwartete Anwendungsinhalt.
+Auch dessen Erfolg bleibt zeitlich auf den Versuch begrenzt.
+
+OPTIONEN:
+-sL: Zielauflistung; mit -n keine Reverse-DNS-Abfragen daraus machen.
+-sn: Host Discovery ohne Portscan.
+-sT: regulärer TCP-Connect; -sU: UDP mit anderen Rechten und Ergebnisgrenzen.
+-p LISTE: ausdrücklich gewählte Ports, etwa 22,80,443 oder 8000-8010.
+-Pn: Discovery überspringen, keine Filterumgehung.
+-n: keine DNS-Rückwärtsauflösung; eingegebene Hostnamen brauchen dennoch Auflösung.
+-sV / --version-light: zusätzliche Protokollproben mit kleinerem Umfang.
+--reason: Antwortgrund; --script: einzeln geprüfte Skripte.
+-iL DATEI: kontrollierte eigene Zielliste.
+-oN / -oX / -oA: Text, XML beziehungsweise mehrere Formate.
+--max-rate / --host-timeout: Umfangsgrenzen, mögliche unvollständige Ergebnisse
+beachten.
+
+AUSGABEN LESEN:
+Illustrativ, kein tatsächlicher Scan:
+  PORT STATE SERVICE
+  22/tcp open ssh
+  80/tcp closed http
+  443/tcp filtered https
+open: Listener durch dieses Verfahren erreichbar.
+closed: kein entsprechender Listener nach dieser Antwort.
+filtered: keine eindeutige Entscheidung wegen Filterung oder Netzhemmnis.
+
+SERVICE kann ohne -sV nur die übliche Portbezeichnung sein.
+Ein eigener Dienst darf auf einem anderen Port laufen.
+open|filtered bei UDP bedeutet ausdrücklich unentschieden, nicht bestätigt offen.
+
+Host is up beschreibt die gewählte Discovery-/Antwortbasis.
+Bei -Pn wird das Ziel angenommen; diese Annahme nicht als unabhängigen Pingbeleg
+darstellen.
+
+FEHLERDIAGNOSE:
+Host seems down: eigene Route und Discoveryantworten prüfen.
+Bekannten eigenen Dienst eng mit -Pn vergleichen, nicht wahllos große Bereiche
+erweitern.
+
+Alle Ports filtered: Aufnahmestelle, Ziel-IP, Route und Filter prüfen.
+Es ist nicht bewiesen, welche konkrete Regel oder welches Gerät verantwortlich ist.
+
+Dienstname falsch: Portdatenbank gegen tatsächliche -sV-/Clientantwort unterscheiden.
+Protokoll und Version können absichtlich verborgen oder vorgeschaltet sein.
+
+UDP langsam: Antwortfristen und ICMP-Drosselung können eine Rolle spielen.
+Mehr Parallelität macht die Aussage nicht automatisch besser.
+
+Skript fehlt: Installation und lokale Skriptdokumentation prüfen.
+Keine fremde Skriptsammlung ungeprüft herunterladen oder automatisch aktualisieren.
+
+Unvollständiger Bericht: Hosttimeout/Abbruch und Ausgabedateien prüfen.
+Fehlende Ergebnisse nicht als geschlossene Ports zählen.
+
+ARBEITSABLAUF:
+1. Eigene Zielidentitäten und Scanfreigabe festlegen; Liste mit -sL -n kontrollieren.
+2. Discovery separat erfassen, wenn sie für die Fragestellung sinnvoll ist.
+3. Bekannte TCP-Ports ohne Versions-/Skriptbündel prüfen.
+4. Bei Bedarf nur einzelne bekannte Dienste mit -sV oder geprüften Metadatenskripten
+ergänzen.
+5. UDP-Fragen getrennt mit korrekten Anwendungsanfragen bestätigen.
+6. Bericht mit Parametern, Ausgangspunkt, Version und Zeitpunkt erhalten.
+7. Ergebnisse als Inventarhinweise lesen, nicht als pauschale Sicherheitsabnahme.
+
+GRENZEN:
+Nmap ist kein Beweis vollständiger Sicherheit und keine aktuelle Patchdatenbank.
+NAT, Proxys und Antwortmanipulation können Dienstzuordnung verändern.
+Scans können echte Zustands- und Logfolgen haben; Umfang vorab kontrollieren.
+Keine Evasion-, Spoofing-, Flood-, Exploit- oder Passwortangriffsbeispiele hier.
+
+HILFE:
+  # Lokale Scan- und Ausgabeoptionen lesen.
+  $ nmap --help
+  # Verwendeten Versionsstand feststellen.
+  $ nmap --version
+
+QUELLEN:
+https://nmap.org/book/man.html
+https://nmap.org/book/man-briefoptions.html
+https://nmap.org/book/man-nse.html
+Geprüft: 2026-10-23

@@ -1,0 +1,277 @@
+TOOL: msfconsole – Module verstehen und eigene Laborchecks durchführen
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+Modulbeschreibungen, Voraussetzungen und Optionen systematisch prüfen.
+Einen ausgewählten HTTP-Informationscheck im eigenen Labor nachvollziehen.
+
+VORAUSSETZUNGEN:
+Installiertes Metasploit Framework. Für Katalogabfragen ist keine Datenbank nötig.
+Nur mitgelieferte geprüfte Module verwenden, keine fremden Ressourcen laden.
+
+GRUNDLAGEN:
+Metasploit ist ein Framework mit unterschiedlichen Modularten.
+Auxiliary umfasst unter anderem Informationsprüfungen.
+Exploitmodule können eine Verwundbarkeit tatsächlich ausnutzen.
+Postmodule arbeiten in vorhandenen Sitzungen; Payloads sind ausführbare Folgeteile.
+Aus dem Frameworknamen darf keine harmlose Wirkung jedes Moduls abgeleitet werden.
+
+msfconsole besitzt eine eigene Kommandooberfläche.
+search recherchiert, use wählt ein Modul, info beschreibt es.
+show options zeigt Grundoptionen; show advanced weitere modulspezifische Einstellungen.
+set setzt einen Wert nur im aktuellen Kontext; setg kann global wirken.
+Vor jedem run tatsächliche Optionen kontrollieren.
+
+RHOSTS beschreibt Ziele, RPORT den Remoteport.
+Ein einzelner eigener Host ist übersichtlicher als ein Netzbereich.
+Ein Modul namens scanner sendet aktive Requests.
+check kann abhängig vom Modul ebenfalls aktive oder ausnutzende Schritte ausführen.
+Für den Einstieg wird nur ein mitgelieferter HTTP-Versionserkenner verwendet.
+Er sendet einen GET-Request und braucht weder Zugangsdaten noch Payload.
+
+PLATZHALTER:
+auxiliary/scanner/http/http_version: mitgeliefertes Informationsmodul.
+Katalogbeispiele beschreiben es; der fortgeschrittene Laborfall setzt ein Einzelziel.
+
+SCHNELLSTART:
+1. Lokalen Modulkatalog und Version lesen.
+2. Den konkret genannten HTTP-Informationsscanner laden.
+3. info, show options und show advanced vor Ausführung ansehen.
+4. Nur eigenen Loopback-Laborhost und Port 8080 setzen.
+5. THREADS auf 1 begrenzen und Optionen erneut prüfen.
+6. Einmal run ausführen und Ergebnis mit dem eigenen Serverlog vergleichen.
+7. Kein Exploit-, Payload- oder Sitzungsmodul an diesen Versuch anhängen.
+
+BEISPIELE:
+# Installierte Framework-Version anzeigen.
+  $ msfconsole --version
+
+# Zahl verfügbarer Module anzeigen und beenden.
+  $ msfconsole -n --module-count
+
+# Lokalen Modulkatalog nach HTTP-Informationsmodulen durchsuchen.
+  $ msfconsole -n -q -x 'search type:auxiliary http_version; exit'
+
+# Beschreibung und Referenzen eines Moduls lesen.
+  $ msfconsole -n -q -x 'info auxiliary/scanner/http/http_version; exit'
+
+# Moduloptionen anzeigen, ohne einen Prüflauf zu starten.
+  $ msfconsole -n -q -x 'use auxiliary/scanner/http/http_version; show options; exit'
+
+FORTGESCHRITTEN:
+Interaktive Laborfolge:
+msfconsole -n -q öffnet die Konsole ohne Datenbankunterstützung und Banner.
+Die folgenden Zeilen gehören anschließend in die Metasploit-Konsole.
+
+  use auxiliary/scanner/http/http_version
+  info
+  show options
+  show advanced
+  set RHOSTS 127.0.0.1
+  set RPORT 8080
+  set THREADS 1
+  show options
+  run
+  back
+  exit
+
+Vor run muss die eigene HTTP-Laborapp auf dem angegebenen Port laufen.
+Das konkrete Modul dient der Antwort-/Banneridentifikation.
+Ein Banner ist keine unabhängig bestätigte installierte Produktversion.
+Eine Konfiguration, die HTTPS erwartet, braucht passende SSL-Einstellung;
+nicht bei TLS-Problemen blind auf andere Zielbereiche ausweichen.
+
+Katalogrecherche:
+search kann nach Typ, Plattform oder Namen filtern.
+info liefert Referenzen und bekannte Voraussetzungen.
+Referenzen und Modulquelltext vor weitergehenden Modulen fachlich lesen.
+Ein automatisch vorgewähltes Target ist keine Garantie für das eigene System.
+Das hier verwendete Informationsmodul braucht keinen Exploittargetwechsel.
+
+Kontextpflege:
+Alte setg-Werte können spätere Module beeinflussen.
+Nach Modulwechsel die tatsächlichen Werte erneut ansehen.
+Keine große Resource-Datei aus unbekannter Quelle starten.
+-x führt Konsolenbefehle aus, nicht einfach eine harmlose Anzeige.
+Daher vor dem Kopieren die gesamte zitierte Befehlsfolge lesen.
+
+Datenbank:
+-n verhindert das Speichern von Dienstbefunden in einer Framework-Datenbank.
+Es verhindert nicht die Modulrequests.
+Falls später Datenbanknutzung vereinbart ist, Workspace und gespeicherte Ergebnisse
+von der aktuellen Livebeobachtung unterscheiden.
+
+Konsole und Shell unterscheiden:
+In einem normalen Terminal startet der folgende Aufruf die interaktive Oberfläche.
+Erst nach dem msf-Prompt gelten use, set und run als Frameworkkommandos.
+Ein Dollarzeichen aus einem Beispiel gehört weder in die Shell noch in die Konsole.
+
+# Für die eigene geführte HTTP-Übung eine neue Konsole öffnen.
+  $ msfconsole -n -q
+
+Der Prompt nach use enthält den ausgewählten Modulpfad.
+Wenn noch ein anderes Modul aktiv ist, vor weiteren Optionen back verwenden.
+Tabvervollständigung erleichtert vollständige Pfade und vorhandene Optionen.
+help zeigt Kontextbefehle; info erklärt das aktuell ausgewählte Modul.
+Eine Zahl aus search gilt nur für die jeweilige Ergebnisliste.
+Für einen später reproduzierbaren Bericht den vollen Modulpfad festhalten.
+
+Ein zweiter nachvollziehbarer Informationsfall:
+auxiliary/scanner/http/title liest die HTML-Titelantwort einer eigenen Seite.
+Das ist ein anderer Informationsinhalt als die Versionserkennung.
+Die eigene Laborapp soll unter /hilfe einen festen Titel Laborhilfe zurückgeben.
+Die folgende Folge wird in der bereits gestarteten Konsole eingegeben:
+
+  use auxiliary/scanner/http/title
+  info
+  show options
+  set RHOSTS 127.0.0.1
+  set RPORT 8080
+  set SSL false
+  set TARGETURI /hilfe
+  set THREADS 1
+  show options
+  run
+  back
+
+Vor run muss die tatsächliche Optionsansicht /hilfe und Loopback-Port 8080 zeigen.
+Die mitgelieferte Modulversion kann zusätzliche Standardwerte besitzen.
+Ein Titel kann aus einer Fehler- oder Anmeldeseite stammen.
+Status, Pfad und eigener Serverlog helfen, das zu erkennen.
+Nicht aus dem Titel eines Reverse-Proxys auf die Version der dahinterliegenden App
+schließen.
+
+HTTP-Kontext und virtuelle Hosts:
+RHOSTS ist das Verbindungsziel, VHOST gegebenenfalls ein eigener Hostheader.
+VHOST nur setzen, wenn die eigene App ausdrücklich einen virtuellen Host benötigt.
+SSL bestimmt das Transportprotokoll, RPORT allein aktiviert kein TLS.
+TARGETURI betrifft nur Module, die diese Option tatsächlich anbieten.
+Den Pfad nicht blind beim Versionsscanner annehmen, sondern show options lesen.
+Ein Redirect zu einem anderen Host erweitert den erlaubten Zielumfang nicht.
+Netzwerkfehler erst mit dem einfachen normalen Laboraufruf abgleichen.
+
+Protokollierung:
+spool schreibt die Konsolenausgabe ab Aktivierung in eine lokale Datei.
+Die Datei kann Optionen und Antwortdaten enthalten und gehört in den privaten
+Laborordner.
+Die folgenden Frameworkbefehle rahmen einen ausdrücklich gewählten Informationslauf ein:
+
+  spool ausgabe/msf-labor.txt
+  version
+  spool off
+
+Für einen echten Befund den Modulnamen, show options und den einen run dazwischen
+ausgeben.
+Ein Konsolenprotokoll ist kein vollständiger Paketmitschnitt.
+Ein alter Logeintrag und ein frischer Request müssen zeitlich unterscheidbar sein.
+Einen ersten kleinen Lauf im Vordergrund durchführen statt ihn mit run -j zu verstecken.
+Lang laufende aktive Jobs verlangen eigene Kontrolle; ein geschlossenes Tab ist kein
+Stoppbeleg.
+
+Optionen nicht verschleppen:
+set wirkt im aktuellen Modulkontext, setg auf globale Voreinstellungen.
+unset entfernt eine lokale Vorgabe, unsetg eine globale Vorgabe.
+Die tatsächlich wirksamen Werte anschließend erneut unter show options prüfen.
+Für diese Übung sind globale Zielvorgaben unnötig.
+Ein altes Proxies-Feld kann den Verkehrsweg ändern; leer und absichtlich gesetzt
+unterscheiden.
+Gleiches gilt für SSL, Benutzerkontext oder VHOST aus einer früheren Sitzung.
+
+Modulbeurteilung:
+Type, Name, Beschreibung und Referenzen gemeinsam lesen.
+Rank ist keine allgemeine Erlaubnis oder Aussage, dass ein Lauf keine Nebenwirkungen
+hat.
+Ein vorhandenes Check-Feld beschreibt Unterstützungsfunktionen, keinen vorherigen Test.
+Quelltext kann zeigen, welche HTTP-Methode und welcher Pfad tatsächlich benutzt werden.
+Ein Bannerverdacht und eine CVE-Referenz allein bestätigen keine verwundbare
+Installation.
+Paketkorrekturen können bei unveränderter sichtbarer Versionszeichenfolge vorliegen.
+Das Lernziel hier ist eine überprüfbare Informationsmessung, kein automatischer
+Modulwechsel.
+
+OPTIONEN:
+-n              Datenbankunterstützung deaktivieren.
+-q              Startbanner ausblenden.
+-x TEXT         Ausdrückliche Konsolenbefehle ausführen.
+--module-count  Modulzahlen anzeigen und beenden.
+--version       Versionsnummer anzeigen.
+-h              Kommandozeilenhilfe anzeigen.
+
+AUSGABEN LESEN:
+Illustrative eigene Meldung:
+  [+] 127.0.0.1:8080 LabHTTP
+Das ist ein ermittelter Antwortfingerprint dieses einen Laborziels.
+Ein [+] kennzeichnet eine gute Modulmeldung, nicht automatisch eine Sicherheitslücke.
+Modulabschluss ohne Fingerprint kann unergiebige Antwort oder Fehler bedeuten.
+Optionen und Requestpfad gehören zur Interpretation.
+Ein vorhandener Datenbankeintrag ist kein Beweis eines frischen Laufs.
+Hier wurde tatsächlich kein Modul ausgeführt.
+Ein eigener Titelbefund Laborhilfe muss zum GET auf /hilfe gehören.
+Scanned 1 of 1 hosts beschreibt abgearbeitete Ziele, nicht bestätigte Verwundbarkeiten.
+Auxiliary module execution completed bedeutet Modulende; frühere Fehler bleiben
+relevant.
+
+FEHLERDIAGNOSE:
+Unknown module:
+Vollständigen Pfad und lokalen Modulbestand prüfen.
+Ein älterer Paketstand kann andere Modulnamen enthalten.
+
+Required option missing:
+show options und Pflichtfelder lesen.
+Kein fremdes Ziel als Platzhalter einsetzen.
+
+Connection refused:
+Eigene App und RPORT kontrollieren.
+Ein laufendes Framework ist noch kein erreichbarer Webserver.
+
+HTTP-/TLS-Verwechslung:
+Schema des eigenen Labors mit SSL-/Portkonfiguration abgleichen.
+Fehlende TLS-Antwort ist kein Sicherheitsbefund.
+
+Mehr Ziele als gewollt:
+RHOSTS und mögliche globale Werte vor run erneut lesen.
+Keinen CIDR-Bereich aus alten Sitzungen übernehmen.
+
+Keine Datenbank:
+Bei -n ist das beabsichtigt.
+Keine Dienste installieren, nur um einen einfachen Bannercheck auszuführen.
+
+Titel lautet Anmeldung oder Fehler:
+TARGETURI, erwarteten Laborinhalt und HTTP-Status im Serverlog vergleichen.
+Nicht den falschen Titel als Produktfingerprint weiterverwenden.
+
+Konsole nimmt eine Option nicht an:
+Aktiven Modulkontext und vorhandene Optionen lesen.
+Eine Option eines anderen Moduls ist nicht automatisch in jedem HTTP-Modul verfügbar.
+
+Spooldatei fehlt:
+Vorhandenen Ausgabeordner und Schreibrechte prüfen; spool off nach Ende setzen.
+Eine leere Datei ist kein Beleg für einen abgeschlossenen Testlauf.
+
+ARBEITSABLAUF:
+1. Konkrete fachliche Frage und eigenes Einzelziel bestimmen.
+2. Passendes Modul im lokalen Katalog auswählen.
+3. Beschreibung, Referenzen und Voraussetzungen lesen.
+4. Alle relevanten Optionen im tatsächlichen Kontext setzen.
+5. Einen begrenzten Informationslauf beobachten.
+6. Meldung gegen eigene Serverantwort und Log bestätigen.
+7. Bannerhypothese von bestätigter Version trennen.
+8. Optionen und Laufzustand zum Befund sichern.
+9. Keine Folgemodule als unbemerkte Fortsetzung behandeln.
+
+GRENZEN:
+info und show options starten kein Modul. run startet den ausgewählten Laborcheck;
+exploit und check können je nach Modul deutlich weitergehende Wirkungen haben.
+Referenzen und Modulnamen allein bestätigen keine Betroffenheit eines Systems.
+Unbekannte Ressourcen- oder Plugindateien nicht beim Start laden.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ msfconsole -h
+
+QUELLEN:
+https://www.kali.org/tools/metasploit-framework/
+https://docs.metasploit.com/docs/using-metasploit/basics/how-to-use-a-metasploit-module-appropriately.html
+https://raw.githubusercontent.com/rapid7/metasploit-framework/master/modules/auxiliary/scanner/http/http_version.rb
+https://docs.metasploit.com/docs/using-metasploit/basics/using-metasploit.html
+Geprüft: 2026-10-23

@@ -1,0 +1,197 @@
+TOOL: strace – Systemaufrufe eines eigenen harmlosen Befehls beobachten
+KATEGORIE: Linux-Diagnose
+
+ZWECK:
+Systemaufrufe eines eigenen Prozesses beobachten: welche Dateien,
+Speicheroperationen und Kernelzugriffe stattfinden und welche Fehler
+der Kernel zurückgibt. strace sieht die Grenze zwischen Userspace und Kernel.
+
+VORAUSSETZUNGEN:
+strace und eine Umgebung, die das Verfolgen eigener Prozesse erlaubt.
+Die Beispiele starten ausschließlich das harmlose Systemprogramm
+/usr/bin/printf mit eigenen festen Daten, niemals unbekannte Samples.
+# Eigenes Labor anlegen
+  $ mkdir -p ~/lab/strace
+# Labor öffnen
+  $ cd ~/lab/strace
+Traceausgaben können Dateinamen und Nutzdaten enthalten.
+Nur selbst erzeugte Daten dokumentieren; Trace vor Weitergabe prüfen.
+
+GRUNDLAGEN:
+Systemaufruf: Anfrage eines Prozesses an den Kernel, etwa openat oder write.
+Bibliotheksfunktion: Userspace-Funktion, die mehrere oder keinen Systemaufruf
+erzeugen kann. printf ist daher nicht mit write gleichzusetzen.
+
+Grundform: strace OPTIONEN PROGRAMM ARGUMENTE
+Das Zielprogramm wird tatsächlich ausgeführt.
+Ohne -o erscheint Trace gewöhnlich auf stderr; Programmausgabe bleibt separat.
+Ein interner Shellbuiltin wie printf ist nicht dasselbe wie /usr/bin/printf.
+Für einen eindeutigen externen Zielprozess verwenden die Beispiele den Vollpfad.
+
+Ein Traceeintrag enthält Name, Argumente und Rückgabewert.
+-1 mit einem Errnonamen zeigt einen fehlgeschlagenen Systemaufruf.
+Nicht jeder ENOENT ist ein Anwendungsfehler: Loader suchen mehrere Pfade.
+Die nachfolgende Reaktion und das Endergebnis entscheiden.
+
+-f folgt neu erzeugten Kindprozessen/Threads.
+-p würde einen bestehenden Prozess attachieren und kann dessen Verhalten
+beeinflussen. Der eigene kurze Start ist hier besser kontrollierbar.
+
+PLATZHALTER:
+trace.txt: neue eigene Tracedatei.
+PROGRAMM: nur bewusst gewähltes eigenes harmloses Programm.
+SYSCALL: Name wie write, openat, close.
+PID: konkrete Prozesskennung; Attach ist hier nicht erforderlich.
+N: angezeigte maximale Stringlänge, keine Datenminimierungsgarantie.
+
+SCHNELLSTART:
+# Eigenes harmloses printf verfolgen und Trace separat speichern
+  $ strace -o trace.txt /usr/bin/printf 'Labor\n'
+# Tracedatei lesend öffnen
+  $ less trace.txt
+# Nur Schreibaufrufe des eigenen printf verfolgen
+  $ strace -e trace=write -o schreiben.txt /usr/bin/printf 'Labor\n'
+# Numerische Zeit und Syscalldauer ergänzen
+  $ strace -tt -T -o zeit.txt /usr/bin/printf 'Labor\n'
+
+BEISPIELE:
+1. Nur dateibezogene Systemaufrufe lesen.
+%file ist eine strace-Klasse, kein Shellglob.
+# Dateizugriffe des eigenen harmlosen Laufs erfassen
+  $ strace -e trace=%file -o dateien.txt /usr/bin/printf 'Labor\n'
+Auch Loader-/Localezugriffe gehören zum Startvorgang.
+
+2. Deskriptoroperationen eingrenzen.
+# Nur openat, write und close lesen
+  $ strace -e trace=openat,write,close -o deskriptoren.txt /usr/bin/printf 'Labor\n'
+
+3. Trace und Programmausgabe getrennt speichern.
+# Eigenen Ausgabetext von Metadaten trennen
+  $ strace -o trace-getrennt.txt /usr/bin/printf 'Labor\n' > ausgabe.txt
+Ein Shell-2>&1 würde die Ströme wieder vermischen.
+
+4. Stringdarstellung bewusst begrenzen.
+-s 32 kürzt gedruckte Strings, unterbindet aber nicht das Lesen durch strace.
+# Nur kurze eigene Strings in der Traceanzeige verwenden
+  $ strace -s32 -o kurz.txt /usr/bin/printf 'Labor\n'
+
+5. Statistik statt vollständiger Ablaufreihenfolge.
+# Syscallanzahl und kumulierte Zeit des eigenen Laufs zusammenfassen
+  $ strace -c -o statistik.txt /usr/bin/printf 'Labor\n'
+-c ersetzt Detailtrace durch Zusammenfassung; -C kann je Version beides liefern.
+
+6. Kindprozessverfolgung vorbereiten.
+printf erzeugt normalerweise keine eigenen Kindprozesse; -f ändert das nicht.
+# Eigene kurze Ausführung mit aktiviertem Folgen starten
+  $ strace -f -o folge.txt /usr/bin/printf 'Labor\n'
+
+FORTGESCHRITTEN:
+-yy ergänzt Informationen zu Deskriptoren, etwa Dateipfade oder Socketdaten.
+Solche Auflösung kann zusätzliche sensible Metadaten sichtbar machen.
+# Dateideskriptorbezug eines eigenen Schreibaufrufs lesen
+  $ strace -yy -e trace=write -o fd.txt /usr/bin/printf 'Labor\n'
+
+-e raw=write zeigt ausgewählte Argumente roh statt vollständig dekodiert.
+Das kann Nutzdatenanzeige vermindern, ist aber kein genereller
+"keine Payload"-Modus für alle anderen Aufrufe.
+# Nur den eigenen write-Aufruf mit rohen Argumenten protokollieren
+  $ strace -e trace=write -e raw=write -o raw-write.txt /usr/bin/printf 'Labor\n'
+
+-ff legt bei Kindprozessverfolgung separate Dateien je PID an.
+Die Dateien sind anschließend zeitlich zu korrelieren.
+-ttt verwendet Sekunden seit Epoch, -r relative Abstände.
+-T misst Dauer zwischen Eintritt und Rückkehr inklusive möglicher Wartezeit.
+Diese Werte nicht als reine Kernel-CPU-Zeit deuten.
+
+Nichtnative ABIs können andere Syscallnamen/Argumentlayouts benutzen.
+Die lokale strace-Version und Architekturunterstützung bestimmen Dekodierung.
+Ein durch ptrace verfolgter Prozess läuft langsamer; Timingfehler können
+dadurch verschwinden oder erst auftreten.
+
+Fehler-/Syscallinjektion existiert in strace, verändert aber das Zielverhalten.
+Das ist eine andere kontrollierte Testmethode und kein passiver Befund.
+Dieses Blatt benötigt keine injizierten Fehler, kein Attach und keine
+Änderung von Kernelrichtlinien.
+
+OPTIONEN:
+-o DATEI           Traceausgabe vom Zielstdout trennen.
+-f                 Neu erzeugten Prozessen/Threads folgen.
+-ff                Separate Traceausgabe je PID, normalerweise mit -o.
+-e trace=LISTE     Systemaufrufe oder Klassen auswählen.
+-e raw=LISTE       Ausgewählte Argumente roh anzeigen.
+-s N               Begrenzte gedruckte Stringlänge.
+-t / -tt / -ttt    Zeitstempel in unterschiedlicher Präzision/Darstellung.
+-T                 Dauer je Systemaufruf anzeigen.
+-r                 Relative Zeitabstände.
+-c                 Statistik statt vollständiger Ereignisfolge.
+-y / -yy          Zusätzliche Deskriptor-/Protokollinformationen.
+-p PID             Bestehenden Prozess verfolgen, mit möglichen Auswirkungen.
+
+Tracefilter reduzieren sichtbare Daten und können wichtige Ursachen auslassen.
+-f ist keine Garantie, dass jeder denkbare nichtverfolgte Kindprozess erfasst wird.
+-o schützt nicht vor einem ungeeigneten oder öffentlich lesbaren Zielpfad.
+
+AUSGABEN LESEN:
+Ein eigener Beispielaufruf kann zeigen:
+write(1, "Labor\n", 6) = 6
+1 ist stdout, 6 die angeforderten und tatsächlich geschriebenen Bytes.
+write kann auch weniger Bytes schreiben; das Zielprogramm muss damit umgehen.
+
+openat(..., "/nicht/da", ...) = -1 ENOENT (...) zeigt fehlenden Pfad.
+EACCES bezeichnet typischerweise Zugriffsrechte, EPERM eine verweigerte Aktion.
+Fehlerursachen nicht nur aus Errnonamen ableiten; Argument und Kontext lesen.
+EINTR kann durch Signalunterbrechung entstehen.
+
+"+++ exited with 0 +++" nennt den beobachteten Zielstatus.
+"unfinished" / "resumed" können zusammengehörige Aufrufhälften markieren.
+Bei mehreren PIDs nicht die Reihenfolge ohne Zeitbezug zusammenraten.
+
+FEHLERDIAGNOSE:
+Operation not permitted:
+Eigene Rechte, Container-/ptrace-Richtlinie und Zielidentität prüfen.
+Nicht global ptrace-Schutz abschalten.
+
+Keine erwartete Funktion im Trace:
+strace zeigt Systemaufrufe, nicht jede Bibliotheksfunktion.
+Für PLT-/Bibliotheksaufrufe wäre ltrace ein anderes Werkzeug.
+
+Sehr viel Loaderausgabe:
+Klassenfilter nutzen und Kontext des Programmstarts behalten.
+Nicht jeden erfolglosen Suchpfad als Hauptfehler bewerten.
+
+Keine Programmausgabe in der Tracedatei:
+-o trennt Trace von stdout; ausgabe.txt getrennt lesen.
+
+Trace scheint abzuschneiden:
+-s betrifft Darstellung. Dateivollständigkeit und Zielende prüfen.
+
+Hohe gemessene Laufzeit:
+Tracer verändert Timing. Mit normaler Ausführung nur im eigenen kontrollierten
+Labor vergleichen; keine Produktionsleistung aus einem Trace ableiten.
+
+ARBEITSABLAUF:
+1. Eigene präzise Fragestellung wählen: Datei oder Schreibaufruf.
+2. Harmlosen eigenen Zielbefehl festlegen.
+3. stdout und Trace trennen.
+4. Engen Filter setzen, bei Bedarf Kontext erweitern.
+5. Rückgabewert und Fehlerreaktion gemeinsam lesen.
+6. Zeit-/PIDbezug dokumentieren.
+7. Kurzen Prozess regulär enden lassen, Tracedaten geschützt aufheben.
+
+# Eigene kurze Diagnosedateien auffinden
+  $ ls -l ~/lab/strace
+
+GRENZEN:
+Keine Sandbox, kein vollständiges Userspace-Aufrufprotokoll,
+keine unbeeinflusste Leistungsmessung.
+Nur eigene harmlose printf-Beispiele sind dokumentiert; nichts wurde ausgeführt.
+
+HILFE:
+# Lokale Optionen lesen
+  $ strace --help
+# Filterklassen und Rückgabeverhalten nachlesen
+  $ man strace
+
+QUELLEN:
+https://man7.org/linux/man-pages/man1/strace.1.html
+Geprüft: 2026-10-23

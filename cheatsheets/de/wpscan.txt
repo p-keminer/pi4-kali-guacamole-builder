@@ -1,0 +1,151 @@
+TOOL: wpscan – Sichtbare WordPress-Merkmale im eigenen Labor prüfen
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+WordPress-Version und öffentlich sichtbare Komponentenhinweise erfassen.
+Passive Erkennung verwendet normale HTTP-Antworten, keine Funkmitschnitte.
+
+VORAUSSETZUNGEN:
+Installiertes WPScan, vorhandener Datenbestand und eigenes WordPress-Labor.
+ausgabe/ besteht. Keine Passwortlisten oder fremden Konten verwenden.
+
+GRUNDLAGEN:
+WordPress besteht aus Kern, Themes und Plugins mit getrennten Versionsständen.
+Ein Theme beeinflusst Darstellung; ein Plugin erweitert Funktionen.
+WPScan leitet Hinweise aus öffentlich erreichbaren Antworten und Pfaden ab.
+Ein Dateihinweis auf ein Plugin beweist nicht dessen aktuell aktive Konfiguration.
+
+Passive Erkennung nutzt Merkmale ohnehin gelieferter Inhalte.
+Aggressive Erkennung kann zusätzliche bekannte Pfade ausdrücklich abfragen.
+Mixed kombiniert Verfahren. Das Wort passive bedeutet trotzdem HTTP-Verkehr.
+Die globale Erkennungsmethode und die besondere Pluginerkennung können getrennt sein.
+Ein präziser Prüfauftrag legt deshalb beide fest.
+
+Eine Produktversion und eine passende Schwachstellenmeldung sind unterschiedliche Daten.
+API-basierte Vulnerabilitätsinformationen hängen vom eingerichteten Zugang ab.
+Keine API-Antwort ist nicht dasselbe wie keine bekannten Probleme.
+Zum Üben eine eigene WordPress-Instanz mit einem selbst bekannten Theme und Plugin
+nutzen; Testbestand und tatsächliche Versionen vorher aus der Administration notieren.
+
+PLATZHALTER:
+127.0.0.1:8080: eigene WordPress-Installation im isolierten Labor.
+ausgabe/wp.json: neuer Ergebnisbericht.
+
+SCHNELLSTART:
+1. Eigene WordPress-Instanz und ihren installierten Bestand dokumentieren.
+2. Version von WPScan und vorhandenen Datenbestand feststellen.
+3. Mit ausdrücklich passiver Erkennung beginnen.
+4. Erkannte Versionen mit dem bekannten Laborbestand vergleichen.
+5. Fehlende oder unsichere Werte als unbekannt kennzeichnen.
+6. Einen erweiterten Pluginfall nur als separaten Test durchführen.
+
+BEISPIELE:
+# Nur passive Erkennung mit einem Worker und ohne Datenbankaktualisierung.
+  $ wpscan --url http://127.0.0.1:8080 --detection-mode passive --no-update --max-threads 1
+
+# Pluginerkennung zusätzlich ausdrücklich auf passive Merkmale begrenzen.
+  $ wpscan --url http://127.0.0.1:8080 --detection-mode passive --plugins-detection passive --no-update
+
+# Ergebnisse einer passiven Laborprüfung als JSON sichern.
+  $ wpscan --url http://127.0.0.1:8080 --detection-mode passive --no-update -f json -o ausgabe/wp.json
+
+# Installierte Fassung anzeigen.
+  $ wpscan --version
+
+FORTGESCHRITTEN:
+Gezielte Plugininventur:
+--enumerate p richtet die Bestandsprüfung auf Plugins.
+--plugins-detection passive bleibt bei sichtbaren Merkmalen.
+Ein nicht verlinktes Plugin kann dann fehlen; das ist die erwartete Grenze.
+Für eine eigene rücksetzbare Instanz kann aggressive Pluginerkennung bewusst helfen.
+
+# Plugininventur ausschließlich anhand sichtbarer Labormerkmale durchführen.
+  $ wpscan --url http://127.0.0.1:8080 --enumerate p \
+    --plugins-detection passive --no-update --max-threads 1
+
+# Im eigenen Labor zusätzliche bekannte Pluginpfade ausdrücklich prüfen.
+  $ wpscan --url http://127.0.0.1:8080 --enumerate p \
+    --plugins-detection aggressive --no-update --max-threads 1
+
+Der zweite Lauf hat mehr Anfragen und ist kein rein passiver Vergleich.
+Kein Nutzer- oder Passwortaudit in diese Pluginübung hineinmischen.
+API-Schlüssel nicht als kopierbares Argument in geteilte Protokolle schreiben.
+Bei benötigtem Zugang dessen sichere lokale Konfiguration verwenden.
+
+Berichte vergleichen:
+JSON enthält strukturierte Funddaten, Text eignet sich für die erste Lesung.
+Für zwei Vergleichsläufe unterschiedliche Ausgabedateien verwenden.
+Änderungen im Tool-/Signaturstand können das Inventar ohne Appänderung verändern.
+Versionsvermutungen und unabhängig in der App bestätigte Versionswerte getrennt halten.
+
+Theme- und Kernbefunde:
+Ein veraltetes Theme und ein veralteter Kern benötigen verschiedene Abhilfen.
+Die gemeldete betroffene Version muss zur installierten Fassung passen.
+Backports können die Bewertung gegenüber einer bloßen Versionsnummer verändern.
+Eine Meldung erst nach Abgleich mit Projekt-/Herstellerhinweisen bewerten.
+
+OPTIONEN:
+--url                  Eigene WordPress-URL setzen.
+--detection-mode       Erkennungsmethode wählen, hier passive.
+--plugins-detection    Pluginerkennung separat begrenzen.
+--max-threads          Zahl paralleler Worker festlegen.
+--no-update            Automatische Datenbankaktualisierung überspringen.
+-f, --format          Berichtsformat wählen.
+-o, --output          Ergebnisdatei schreiben.
+
+AUSGABEN LESEN:
+Illustrative eigene Auswertung:
+  WordPress version: ermittelt oder unbekannt
+  Theme: labor-theme
+  Plugin: labor-helper
+  Confidence: ein Erkennungsindikator
+Eine hohe Erkennungskonfidenz ist keine Schwerebewertung einer Schwachstelle.
+Ein Pluginfund ohne Versionswert erlaubt keine präzise Versionszuordnung.
+No API token bedeutet eingeschränkte Vulnerabilitätsdaten, nicht keinen Befund.
+Die Liste mit dem tatsächlichen eigenen Administrationsbestand abgleichen.
+
+FEHLERDIAGNOSE:
+The remote website is up, but does not seem to be running WordPress:
+Grundpfad und eigene Installations-URL prüfen, insbesondere /blog/-Installationen.
+Eine fremde Login-/Proxyseite kann die Erkennung verdrängen.
+
+Datenbank fehlt oder ist veraltet:
+--no-update lädt bewusst nichts nach.
+Den lokalen Datenstand dokumentieren; keinen vollständigen aktuellen Katalog behaupten.
+
+API-Quota oder fehlender API-Zugang:
+Inventurergebnis und fehlende Vulnerabilitätsmetadaten getrennt ausweisen.
+Keine fremden Tokens als schnellen Ersatz verwenden.
+
+Plugin fehlt:
+Prüfen, ob es auf der besuchten Seite überhaupt öffentliche Merkmale hinterlässt.
+Mit bekanntem Laborbestand und bewusst ausgewählter Erkennungsmethode vergleichen.
+
+429/Timeout:
+Workerzahl klein halten und den eigenen Serverzustand kontrollieren.
+Eine abgebrochene Inventur darf nicht als fehlerfreier Komplettlauf gelten.
+
+ARBEITSABLAUF:
+1. Kern, Theme und Pluginbestand des eigenen Labors erfassen.
+2. Passiven Vergleichslauf mit festem Datenstand ausführen.
+3. Alle gemeldeten Komponenten und Versionswerte gegenprüfen.
+4. Bei Bedarf gezielte zusätzliche Pluginpfade im Labor testen.
+5. Bekannte Schwachstellen anhand tatsächlich passender Fassungen bewerten.
+6. Falschpositive, unbekannte Versionen und fehlende API-Daten getrennt notieren.
+7. Nach Aktualisierung des Labors dieselbe Auswahl erneut ausführen.
+8. Bericht ohne persönliche Sitzungs- oder API-Daten weitergeben.
+
+GRENZEN:
+Auch passive Erkennung sendet Anfragen. Nicht sichtbare Plugins können
+unentdeckt bleiben. Vulnerabilitätsdetails erfordern je nach Fassung einen
+WPScan-API-Zugang; fehlende API-Daten bedeuten keine bestätigte Fehlerfreiheit.
+Produktversionen und tatsächliche Betroffenheit manuell prüfen.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ wpscan --hh
+
+QUELLEN:
+https://www.kali.org/tools/wpscan/
+https://github.com/wpscanteam/wpscan/wiki/WPScan-User-Documentation
+Geprüft: 2026-10-23

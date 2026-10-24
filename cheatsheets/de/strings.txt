@@ -1,0 +1,135 @@
+TOOL: strings – Lesbare Zeichenfolgen in Binärdateien finden und einordnen
+KATEGORIE: Forensik und Dateien
+
+ZWECK:
+strings sucht nach aufeinanderfolgenden druckbaren Zeichen. So werden z.B.
+Fehlermeldungen, Pfade oder Formatnamen sichtbar, ohne ein Programm zu starten.
+Das Werkzeug versteht nicht automatisch, ob ein gefundener Text genutzt wird.
+
+VORAUSSETZUNGEN:
+GNU Binutils; normale Leserechte auf die Datei. Eigene Übungsdaten oder eine
+Analysekopie verwenden. GNU strings unterscheidet sich von anderen gleichnamigen
+Implementierungen; --help und Versionsausgabe bestimmen die gültigen Optionen.
+
+GRUNDLAGEN:
+Aufbau: strings [OPTIONEN] DATEI ...
+Ein Treffer braucht standardmäßig mindestens vier Zeichen. Ein nicht druckbares
+Byte beendet die aktuelle Folge. Die Mindestlänge ist ein Suchfilter, keine
+Aussage darüber, welche Länge ein echter Text haben müsste.
+
+-a untersucht alle Dateibereiche. -d begrenzt auf initialisierte geladene
+Datensektionen unterstützter Objektdateien und nutzt dafür den BFD-Parser.
+Für beliebige Rohdaten und nachvollziehbare Offsets ist -a ein guter Start.
+
+Ein Offset ist eine Byteposition in der Eingabedatei. -t x schreibt ihn
+hexadezimal; -t d dezimal. Diese Angabe ermöglicht eine zweite Sichtung mit xxd.
+Die Zeichenkodierung muss passen: ASCII und UTF-16 ergeben verschiedene Treffer.
+
+PLATZHALTER:
+lab.bin ist eine eigene Kopie, lab-texte.txt ein neuer Bericht.
+lab-programme/ enthält ausdrücklich ausgewählte eigene Binärdateien.
+Ein gefundenes Suchwort wie LABTOKEN ist synthetisch und kein echtes Geheimnis.
+
+SCHNELLSTART:
+  # Kleine Binärübung mit zwei lesbaren Abschnitten anlegen
+  $ printf '\001Hallo Labor\000LABTOKEN42\002' > lab-strings.bin
+  # Den gesamten Inhalt mit Mindestlänge vier Zeichen untersuchen
+  $ strings -a lab-strings.bin
+  # Zusätzlich Bytepositionen hexadezimal anzeigen
+  $ strings -a -t x lab-strings.bin
+Die Ausgabe sollte Hallo Labor und LABTOKEN42 enthalten. Das erste Steuerbyte
+gehört nicht zum Text. Die Anzeige enthält keinen vollständigen Hexdump.
+
+BEISPIELE:
+  # Eine größere Mindestlänge wählen, um kurze Zufallstreffer zu reduzieren
+  $ strings -a -n 8 -t x lab.bin
+  # Dateinamen voranstellen, wenn mehrere Quellen im selben Bericht stehen
+  $ strings -a -f -t x lab-programme/*
+  # Alle gefundenen Texte als neue Arbeitsdatei sichern
+  $ strings -a -n 6 -t x lab.bin > lab-texte.txt
+  # In den gesicherten Texten gezielt nach Fehlermeldungen suchen
+  $ grep -nEi -- 'error|failed|warning' lab-texte.txt
+  # Einen UTF-16-Little-Endian-Textsuchlauf getrennt durchführen
+  $ strings -a -e l -t x lab.bin
+  # UTF-16-Big-Endian als andere Möglichkeit untersuchen
+  $ strings -a -e b -t x lab.bin
+Ein UTF-16-Suchlauf ersetzt nicht den normalen Suchlauf. Ergebnisse getrennt
+speichern, damit später noch erkennbar ist, welche Kodierung verwendet wurde.
+
+FORTGESCHRITTEN:
+  # Einen kleineren Teil der ursprünglichen Datei über stdin untersuchen
+  $ dd if=lab.bin bs=1 skip=256 count=1024 status=none | strings -a -t x
+  # Ein eigenes Textmuster im vollständigen Stringbericht verfolgen
+  $ grep -nF -- 'LABTOKEN' lab-texte.txt
+  # Geladene Datensektionen einer eigenen unterstützten ELF-Datei vergleichen
+  $ strings -d -t x lab-programm.elf
+  # Umgebung einer bekannten ursprünglichen Byteposition separat als Hex ansehen
+  $ xxd -s 0x100 -l 128 lab.bin
+Beim dd-Beispiel sind ausgegebene Offsets relativ zum herausgeschnittenen
+Teilstrom. Zum Originaloffset muss hier 256 addiert werden. Die Zahlen von
+grep -n sind dagegen Zeilennummern im Bericht, keine Bytepositionen der Quelle.
+
+OPTIONEN:
+  -a / --all: ganze Eingabe untersuchen; unabhängig von Dateisektionen.
+  -d / --data: nur passende initialisierte geladene Datensektionen lesen.
+  -n N / --bytes=N: Mindestzahl aufeinanderfolgender Zeichen setzen.
+  -t x: Hexoffset vor jeden Treffer schreiben.
+  -t d: Dezimaloffset; -t o verwendet Oktalzahlen.
+  -o: bei GNU strings gleichbedeutend mit einer oktalen Offsetanzeige.
+  -f / --print-file-name: Quellnamen vor den Text setzen.
+  -e s: 7-Bit-Einzelbytezeichen; -e S ermöglicht 8-Bit-Einzelbytezeichen.
+  -e l / -e b: 16-Bit little/big endian.
+  -e L / -e B: 32-Bit little/big endian.
+  -w: auch sonst ausgeschlossene Whitespacezeichen in eine Folge aufnehmen.
+  --version: konkrete Binutils-Fassung anzeigen.
+Kein -o verwenden, wenn du die Zahl danach ungeprüft als hexadezimal liest.
+Optionen für Unicode-Darstellung neuer Versionen sind nicht in jedem Kali-Build gleich.
+
+AUSGABEN LESEN:
+Illustrativ:
+        1 Hallo Labor
+        d LABTOKEN42
+Bei -t x ist d die Hexzahl für 13. Ohne -t wären nur die beiden Texte sichtbar.
+Ein Dateipfad kann aus Debugdaten stammen. Eine URL kann Dokumentation oder
+inaktiven Code beschreiben. Ein Passwortähnlicher Text ist zunächst ein Fund,
+keine bestätigte Zugangsinformation.
+
+Bei -e l werden zwischenliegenden Nullbytes als Teil der Zeichenkodierung
+interpretiert. Das erklärt, weshalb ein Text im Standardsuchlauf fehlen kann.
+Komprimierte oder verschlüsselte Abschnitte liefern oft keine brauchbaren Strings.
+
+FEHLERDIAGNOSE:
+Keine Ausgabe:
+  Mindestlänge senken, -a setzen, andere Kodierung versuchen und Dateigröße prüfen.
+  Abwesenheit eines Textes beweist weder Verschlüsselung noch Ungefährlichkeit.
+Viele unverständliche Zufallsfolgen:
+  Mindestlänge erhöhen und Treffer anhand des Dateiformats einordnen.
+Offsets passen im Hexdump nicht:
+  Zahlenbasis und mögliche Teilstrom-Verschiebung prüfen; grep-Zeilennummern meiden.
+Nur ein Dateiname/Parserfehler statt der erwarteten Treffer:
+  Rechte, Pfad und Version kontrollieren; bei Objektparserproblemen -a vergleichen.
+Eine bekannte Meldung fehlt:
+  Sie kann erst zur Laufzeit zusammengesetzt, kodiert oder komprimiert werden.
+  Für solche Fälle sind z.B. FLOSS oder ein Debugger andere Untersuchungswege.
+
+ARBEITSABLAUF:
+1. Mit file den Container und mit sha256sum die konkrete Kopie dokumentieren.
+2. Normalen -a-Suchlauf mit Hexoffsets speichern.
+3. Bei passendem Dateikontext UTF-16-Suchlauf separat ergänzen.
+4. Inhaltlich interessante Treffer mit grep suchen; Offset und Kodierung notieren.
+5. Dieselbe Stelle mit xxd/objdump oder einem Formatparser bestätigen.
+6. Zwischen tatsächlich referenzierten Daten und ungenutzten Texten unterscheiden.
+
+GRENZEN:
+Strings sind keine semantische Programmanalyse. Treffer sagen nicht, dass eine
+Aktion ausgeführt wurde; Fehlstellen schließen Funktionen nicht aus. Berichte
+können private Pfade oder Tokens enthalten und gehören nicht ungeprüft ins Git.
+
+HILFE:
+  # Unterstützte Kodierungen und Darstellungsoptionen nachlesen
+  $ strings --help
+  # Gesamte lokale Referenz öffnen
+  $ man strings
+QUELLEN:
+https://sourceware.org/binutils/docs/binutils/strings.html
+Geprüft: 2026-10-23

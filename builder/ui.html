@@ -95,7 +95,7 @@ button:disabled { opacity: .6; cursor: default; }
 .icon-plus { mask-image: url('/assets/icons/plus.svg'); }
 .icon-minus { mask-image: url('/assets/icons/minus.svg'); }
 .device-actions { display: flex; gap: 8px; }
-.package-download { margin-top: 12px; }
+#component-message { margin-top: 8px; }
 .section-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; }
 .section-heading h2 { grid-column: 2; padding: 0; margin: 0; border: 0; background: none; }
 .section-heading > .language, .section-heading > .device-actions { grid-column: 3; justify-self: end; }
@@ -116,6 +116,9 @@ button:disabled { opacity: .6; cursor: default; }
 }
 .device .password { grid-column: 1/-1; }
 .credentials > div { grid-column: 1/-1; }
+.fan-thresholds { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.fan-thresholds label { margin: 0; }
+.fan-thresholds input { margin-top: 7px; }
 .device > label, .credentials > label { margin-bottom: 0; }
 .device > label input, .credentials > label input { display: block; margin-top: 7px; }
 .credentials .switch-field { display: flex; align-items: center; justify-content: space-between; gap: 16px; grid-column: 1/-1; min-height: 44px; margin: 0; cursor: pointer; }
@@ -153,7 +156,7 @@ a { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 @media (max-width: 600px) {
   main { padding: 0 16px; margin: 20px auto; }
-  .device, .credentials { grid-template-columns: 1fr; }
+  .device, .credentials, .fan-thresholds { grid-template-columns: 1fr; }
   .device .password { grid-column: 1; }
 }
 @media (max-width: 480px) {
@@ -164,9 +167,19 @@ a { color: var(--accent); }
 <main>
 <h1 class="banner"><img src="/assets/banner.png" alt="Pi4-Kali Imagebuilder"></h1>
 <div class="section-heading"><h2 data-i18n>Sprache</h2><div class="language" role="group" aria-label="Sprache" data-i18n-label="Sprache"><button type="button" data-language="de" lang="de" aria-pressed="true">DE</button><button type="button" data-language="en" lang="en" aria-pressed="false">EN</button></div></div>
-<form id="builder">
+<form id="builder" novalidate>
 <div class="field"><h2><label for="image" data-i18n>Kali-Image</label></h2><div class="input-action"><input id="image" required spellcheck="false"><button type="button" id="browse" class="icon-button" data-i18n-label="Kali-Image durchsuchen" data-i18n-title="Durchsuchen"><span class="icon icon-folder" aria-hidden="true"></span></button></div><div class="muted">Kali ARM64 2026.2 · <a id="download" target="_blank" rel="noreferrer" data-i18n>Offizielles Image herunterladen</a></div></div>
-<div class="field"><h2 data-i18n>Pakete</h2><label for="packages" data-i18n>Paketordner (optional)</label><div class="input-action"><input id="packages" spellcheck="false" data-i18n-placeholder="Ohne Pfad beim Imagebau herunterladen"><button type="button" id="browse-packages" class="icon-button" data-i18n-label="Paketordner durchsuchen" data-i18n-title="Durchsuchen"><span class="icon icon-folder" aria-hidden="true"></span></button></div><button type="button" id="download-packages" class="package-download" data-i18n>Pakete herunterladen</button><div id="package-status"></div></div>
+<section class="field" aria-labelledby="fan-heading">
+  <h2 id="fan-heading" data-i18n>Lüftersteuerung</h2>
+  <div class="credentials">
+    <label class="switch-field"><span data-i18n>Lüfter einbinden</span><input id="fan-enabled" type="checkbox" role="switch" aria-controls="fan-settings"></label>
+    <div id="fan-settings" class="fan-thresholds" hidden>
+      <label><span data-i18n>Einschalten ab (°C)</span><input id="fan-on" type="number" min="21" max="80" step="1" value="60" required disabled></label>
+      <label><span data-i18n>Ausschalten unter (°C)</span><input id="fan-off" type="number" min="20" max="79" step="1" value="50" required disabled></label>
+    </div>
+  </div>
+</section>
+<div class="field"><h2><label for="hostname" data-i18n>Gerätename (Hostname)</label></h2><input id="hostname" value="kali-pi4" required autocomplete="off" spellcheck="false" autocapitalize="none"></div>
 <div class="field"><h2><label for="ssid" data-i18n>Steuer-WLAN</label></h2><input id="ssid" value="Pi4" required></div>
 <div class="section-heading"><h2 data-i18n>Steuergeräte</h2><div class="device-actions"><button type="button" id="add" class="icon-button" data-i18n-label="Steuergerät hinzufügen" data-i18n-title="Steuergerät hinzufügen"><span class="icon icon-plus" aria-hidden="true"></span></button><button type="button" id="remove" class="icon-button" data-i18n-label="Letztes Steuergerät entfernen" data-i18n-title="Letztes Steuergerät entfernen"><span class="icon icon-minus" aria-hidden="true"></span></button></div></div><div id="devices"></div>
 <section id="remote-access" hidden>
@@ -181,10 +194,146 @@ a { color: var(--accent); }
 <div id="image-status"><div id="status" class="status" role="status"><div class="progress-head"><span class="status-label"><span id="spinner" class="spinner" aria-hidden="true" hidden></span><span id="message">Bereit</span></span><span id="percent"></span></div><progress id="progress" value="0" max="100" hidden></progress><div id="output"></div></div></div>
 </main>
 <script>
-let token = '', lastStatus = '', validationError = false, pickingImage = false, deviceId = 0, lastPackageOutput = '', activeOperation = 'image', remoteEnabled = false;
+let token = '', lastStatus = '', validationError = false, pickingImage = false, deviceId = 0, remoteEnabled = false;
 const $ = selector => document.querySelector(selector);
 let language = 'de', currentMessage = 'Bereit';
 const english = {
+  'Ungültige Cheatsheet-Sammlung.': 'Invalid cheatsheet collection.',
+  'Bootdateien nach erneutem Einhängen geprüft': 'Boot files verified after remounting',
+  'Bootdateien wurden nicht dauerhaft ins Image geschrieben; kein Ausgabeimage erstellt.': 'Boot files were not persisted in the image; no output image was created.',
+  'Keine gültige ausgehängte FAT32-Arbeitskopie.': 'No valid unmounted FAT32 working copy.',
+  'FAT32-Partition liegt außerhalb der Arbeitskopie.': 'The FAT32 partition extends beyond the working copy.',
+  'Unerwarteter FAT32-Bootsektor; keine Statuskorrektur.': 'Unexpected FAT32 boot sector; state correction refused.',
+  'FAT32-Bootsektoren unterscheiden sich außerhalb der Statusmarkierung.': 'FAT32 boot sectors differ beyond the state flag.',
+  'FAT32-Arbeitskopie wurde beim Lesen verkürzt.': 'The FAT32 working copy was truncated during reading.',
+  'FAT32-Arbeitskopie wurde während der Prüfung verändert.': 'The FAT32 working copy changed during verification.',
+  'Eigener sshd.service gefunden; keine Änderung.': 'Custom sshd.service found; no changes made.',
+  'Eigener sslh-Generatoroverride; keine Änderung.': 'Custom sslh generator override found; no changes made.',
+  'Unbekannter SSH-Dienstalias; keine Änderung.': 'Unknown SSH service alias; no changes made.',
+  'Unerwarteter sslh-Generator; keine Änderung.': 'Unexpected sslh generator; no changes made.',
+  'Unerwartetes Generatorverzeichnis; keine Änderung.': 'Unexpected generator directory; no changes made.',
+  'Vorhandene sslh-Konfiguration; Portbelegung vor Imageänderung prüfen.': 'Existing sslh configuration; check port assignments before modifying the image.',
+  'Gerätename (Hostname)': 'Device name (hostname)',
+  'Gerätename: 1 bis 63 Buchstaben (a–z), Ziffern oder Bindestriche verwenden; Anfang und Ende müssen Buchstabe oder Ziffer sein.': 'Device name: use 1 to 63 letters (a–z), digits or hyphens; start and end with a letter or digit.',
+  'Gerätename benötigt die eingehängte Kali-Imagekopie.': 'Device naming requires the mounted Kali image copy.',
+  'Unsicherer Konfigurationspfad für den Gerätenamen.': 'Unsafe device-name configuration path.',
+  'Mehrere lokale Gerätenamen-Zeilen; Basisimage prüfen.': 'Multiple local device-name entries; check the base image.',
+  'Ungültige Imagebau-Anfrage.': 'Invalid image build request.',
+  'Ungültige Lüfterauswahl.': 'Invalid fan selection.',
+  'Ungültige mitgelieferte Komponentenliste.': 'Invalid bundled component list.',
+  'Ungültiger mitgelieferter Komponentenpfad.': 'Invalid bundled component path.',
+  'Mitgelieferte Lüfterkomponente fehlt.': 'Bundled fan component is missing.',
+  'Mitgelieferte Komponenten fehlen oder sind ungültig.': 'Bundled components are missing or invalid.',
+
+  'Lüftersteuerung': 'Fan control', 'Lüfter einbinden': 'Include fan control',
+  'Einschalten ab (°C)': 'Switch on at (°C)', 'Ausschalten unter (°C)': 'Switch off below (°C)',
+  'Lüfter: ganze Temperaturen mit 20 ≤ Aus < Ein ≤ 80 °C angeben.': 'Fan: enter whole temperatures with 20 ≤ off < on ≤ 80 °C.',
+  'Lüfter: Automatik und beide Temperaturen angeben.': 'Fan: specify automatic mode and both temperatures.',
+  'Lüfterautomatik aktivieren oder deaktivieren.': 'Enable or disable automatic fan control.',
+  'Lüfter: ganze Temperaturen mit 20 ≤ Aus < Ein ≤ 80 °C verwenden.': 'Fan: use whole temperatures with 20 ≤ off < on ≤ 80 °C.',
+  'Lüfterkonfiguration benötigt die ausgewählte Komponente fan-control.': 'Select fan-control to configure the fan.',
+  'Lüfter: ungültige Bootdatei.': 'Fan: invalid boot file.',
+  'Lüfter: mehrdeutiger eigener Bootkonfigurationsblock.': 'Fan: duplicate or incomplete managed boot configuration.',
+  'Lüfter: eigener Bootkonfigurationsblock wurde verändert.': 'Fan: the managed boot configuration was modified.',
+  'Lüfter: ungültige vorhandene Temperaturschwellen.': 'Fan: invalid existing temperature thresholds.',
+  'Lüfter: unbekannter Bootfilter; GPIO14-Zuordnung kann nicht geprüft werden.': 'Fan: unknown boot filter; GPIO14 assignment cannot be verified.',
+  'Lüfter: eingebundene Bootkonfiguration zuerst prüfen.': 'Fan: review included boot configuration first.',
+  'Lüfter: unbekannte Bootkonfiguration.': 'Fan: unknown boot configuration.',
+  'Lüfter: vorhandenes GPIO-/UART-Overlay oder unbekannte Pinbelegung.': 'Fan: existing GPIO/UART overlay or unknown pin assignment.',
+  'Lüfter: vorhandene Hardwareparameter zuerst prüfen.': 'Fan: review existing hardware parameters first.',
+  'Lüfter: GPIO14 wird für UART verwendet.': 'Fan: GPIO14 is used for UART.',
+  'Lüfter: widersprüchliche Pin- oder Bootkonfiguration.': 'Fan: conflicting pin or boot configuration.',
+  'Lüfter: Kernelparameter müssen in einer Zeile stehen.': 'Fan: kernel parameters must occupy one line.',
+  'Lüfter: unbekannte serielle Konsole; Bootparameter zuerst prüfen.': 'Fan: unknown serial console; review boot parameters first.',
+  'Lüfter: serielle Debug-Konfiguration zuerst prüfen.': 'Fan: review serial debugging configuration first.',
+  'Lüfter: Bootpfad liegt außerhalb der Imagekopie.': 'Fan: boot path is outside the image copy.',
+  'Lüfter: Symlink in der Image-Bootkonfiguration.': 'Fan: symbolic link in image boot configuration.',
+  'Lüfter: benötigte Imagedatei fehlt oder ist zu groß.': 'Fan: required image file is missing or too large.',
+  'Lüfter: Imagedatei ist zu groß.': 'Fan: image file is too large.',
+  'Lüfter: kein gültiger Boot-Mount der Imagekopie.': 'Fan: no valid boot mount in the image copy.',
+  'Lüfter: keine eingehängte Imagekopie.': 'Fan: image copy is not mounted.',
+  'Lüfter: natives gpio-fan-Overlay fehlt.': 'Fan: native gpio-fan overlay is missing.',
+  'Komponenten': 'Components', 'Komponentenordner (optional)': 'Component folder (optional)',
+  'Ordner mit Komponentenpaketen': 'Folder containing component packages',
+  'Komponentenordner durchsuchen': 'Browse component folder', 'Komponenten laden': 'Load components',
+  'Komponenten werden geprüft …': 'Verifying components …',
+  'Keine Komponenten ausgewählt.': 'No components selected.',
+  'Keine Komponentenpakete gefunden.': 'No component packages found.',
+  'Komponentenordner auswählen.': 'Select a component folder.',
+  'Diese Komponente benötigt auto-cli.': 'This component requires auto-cli.',
+  'Abhängiges Komponentenpaket fehlt: ': 'Required component package is missing: ',
+  'Zyklische Komponentenabhängigkeit.': 'Component dependency cycle detected.',
+  'Benötigt: ': 'Requires: ',
+  'Bei zusätzlicher Auswahl: ': 'When also selected: ',
+  'Komponentenversion nicht kompatibel: ': 'Incompatible component version: ',
+  'Ungültige Komponenten-Versionsanforderung.': 'Invalid component version requirement.',
+  'Tor-Ausleitung': 'Tor egress',
+  'Tor-Laufzeit': 'Tor runtime',
+  'Automations-Befehle': 'Automations commands', 'Zertifikatsdownload': 'Certificate downloads',
+  'SSH-Steuerung': 'SSH control', 'WLAN-Sichtbarkeit': 'Wi-Fi visibility',
+  'USB-WLAN verbinden': 'Connect USB Wi-Fi', 'Internetfreigabe': 'Internet sharing',
+  'ALFA AWUS036ACM prüfen': 'Check ALFA AWUS036ACM',
+  'Ausgewählte Komponenten und Desktop-Hilfe installieren': 'Installing selected components and desktop help',
+  'Ausgewählte Komponenten sind zusammen zu groß.': 'The selected components exceed the total size limit.',
+  'Ausgewählte Komponenten überschreiben dieselben Pfade.': 'Selected components target the same paths.',
+  'Dateirechte widersprechen dem Komponentenmanifest.': 'File permissions do not match the component manifest.',
+  'Deutsche und englische Komponentenhilfe fehlen.': 'German and English component help files are required.',
+  'Doppelte oder zu große Komponentendatei.': 'Duplicate or oversized component file.',
+  'Doppelter Komponenteneintrag.': 'Duplicate component entry.',
+  'Doppeltes JSON-Feld im Komponentenpaket.': 'Duplicate JSON field in component package.',
+  'Eine Komponente darf nur einmal ausgewählt werden.': 'A component can only be selected once.',
+  'Entpacktes Komponentenarchiv ist zu groß.': 'The unpacked component archive exceeds the size limit.',
+  'Für auto-Unterbefehle muss auto-cli mit ausgewählt werden.': 'Select auto-cli together with auto subcommands.',
+  'Kollidierende Komponentenzielpfade.': 'Conflicting component destination paths.',
+  'Komponente unterstützt Kali ARM64 nicht.': 'The component does not support Kali ARM64.',
+  'Komponente überschreibt Builder-Dokumentationsdateien.': 'The component conflicts with builder documentation files.',
+  'Komponente überschreibt den Dokumentationsindex.': 'The component conflicts with the documentation index.',
+  'Komponenten benötigen eine eingehängte Imagekopie.': 'Components require a mounted image copy.',
+  'Komponenten müssen als Liste mit höchstens 32 Einträgen angegeben werden.': 'Components must be a list with at most 32 entries.',
+  'Komponenten-ID oder Version stimmt nicht mit der Auswahl überein.': 'Component ID or version does not match the selection.',
+  'Komponentenarchiv benötigt einen Namen im Format ID-Version.tar.gz.': 'Name the component archive ID-Version.tar.gz.',
+  'Komponentenarchiv darf nur reguläre Dateien enthalten.': 'Component archives may only contain regular files.',
+  'Komponentenarchiv enthält fehlende oder nicht deklarierte Dateien.': 'Component archive has missing or undeclared files.',
+  'Komponentenarchiv fehlt, ist ein Symlink oder zu groß.': 'Component archive is missing, a symbolic link or oversized.',
+  'Komponentenarchiv ist ungültig: ': 'Invalid component archive: ',
+  'Komponentenarchiv stimmt nicht mit der ausgewählten SHA-256 überein.': 'Component archive does not match the selected SHA-256.',
+  'Komponentenauswahl benötigt ID, Version, SHA-256 und Archivpfad.': 'Component selection requires ID, version, SHA-256 and archive path.',
+  'Komponentendatei stimmt nicht mit ihrer Prüfliste überein.': 'Component file does not match its checksum manifest.',
+  'Komponentenhilfe muss kurzer UTF-8-Text sein.': 'Component help must be short UTF-8 text.',
+  'Komponentenmanifest ist zu groß.': 'Component manifest exceeds the size limit.',
+  'Komponentenordner enthält zu viele Archive.': 'Component folder contains too many archives.',
+  'Komponentenordner fehlt oder ist ein Symlink.': 'Component folder is missing or a symbolic link.',
+  'Komponentenpfad muss relativ und normalisiert sein.': 'Component path must be relative and normalized.',
+  'Lokale SHA-256-Datei für Komponente fehlt.': 'Local SHA-256 file for the component is missing.',
+  'Lokale Experimentalkomponente ist vom Imagebau ausgeschlossen: ': 'Local experimental component is excluded from image builds: ',
+  'Lokale Experimentalkomponenten sind vom Imagebau ausgeschlossen.': 'Local experimental components are excluded from image builds.',
+  'Paketdownload erwartet ausschließlich eine Komponentenauswahl.': 'Package download only accepts a component selection.',
+  'Paketordner passt nicht zur ausgewählten Komponentenversion oder Prüfsumme.': 'Package folder does not match the selected component version or checksum.',
+  'Unbekannte oder standardmäßig aktivierte Komponente.': 'Unknown component format or component enabled by default.',
+  'Ungültige Archivdateirechte.': 'Invalid archive file permissions.',
+  'Ungültige Komponentenauswahl.': 'Invalid component selection.',
+  'Ungültige Komponentenbeschreibung.': 'Invalid component description.',
+  'Ungültige Komponentendateien.': 'Invalid component files.',
+  'Ungültige Komponentendateizuordnung.': 'Invalid component file mapping.',
+  'Ungültige Komponentenhardware.': 'Invalid component hardware declaration.',
+  'Ungültige Komponentenhilfe.': 'Invalid component help.',
+  'Ungültige Komponentenkennung oder Version.': 'Invalid component ID or version.',
+  'Ungültige Komponentenkennung, Version oder Prüfsumme.': 'Invalid component ID, version or checksum.',
+  'Ungültige Komponentenliste.': 'Invalid component list.',
+  'Ungültige Komponentenprüfliste.': 'Invalid component checksum manifest.',
+  'Ungültige Komponentenquelle.': 'Invalid component source path.',
+  'Ungültige Metadatenrechte.': 'Invalid metadata permissions.',
+  'Ungültige lokale Komponentenprüfsumme.': 'Invalid local component checksum.',
+  'Ungültiger Komponentenarchivpfad.': 'Invalid component archive path.',
+  'Ungültiger Komponentenpfad.': 'Invalid component path.',
+  'Ungültiges Komponentenmanifest.': 'Invalid component manifest.',
+  'Ungültiges Komponentenziel oder Dateirecht.': 'Invalid component destination or file permissions.',
+  'Ungültiges Komponentenziel.': 'Invalid component destination.',
+  'Unvollständige Komponentendatei.': 'Incomplete component file.',
+  'Unvollständiges Komponentenarchiv.': 'Incomplete component archive.',
+  'Unerwartete Buildkennung der Guacamole-Startseite.': 'Unexpected Guacamole homepage build identifier.',
+  'Unerwartete Ressourcenadresse der Guacamole-Startseite.': 'Unexpected Guacamole homepage resource address.',
+  'Ungültige UI-Revision für die Guacamole-Startseite.': 'Invalid Guacamole homepage UI revision.',
   'Sprache': 'Language', 'Kali-Image': 'Kali image', 'Kali-Image durchsuchen': 'Browse Kali image',
   'Durchsuchen': 'Browse', 'Offizielles Image herunterladen': 'Download official image',
   'Pakete': 'Packages', 'Paketordner (optional)': 'Package folder (optional)',
@@ -276,7 +425,15 @@ const english = {
   'Im Ausgabeordner liegt bereits ein anderes Vertrauenszertifikat.': 'The output folder already contains a different trust certificate.',
   'Desktop und Shell verwenden das Kali-Konto kali.': 'Desktop and shell use the Linux account kali.',
   'Unerwarteter Pfad im Guacamole-Archiv.': 'Unexpected path in the Guacamole archive.',
+  'Unerwarteter HTML-Kopf der Guacamole-Startseite.': 'Unexpected HTML head in the Guacamole start page.',
+  'Unerwartetes Hintergrundformat der Guacamole-Startseite.': 'Unexpected background format in the Guacamole start page.',
   'Die Guacamole-Oberfläche passt nicht zur Standardanmeldung.': 'The Guacamole interface does not match standard authentication.',
+  'Die Sitzungs-Erweiterung passt nicht zu Guacamole.': 'The session extension does not match Guacamole.',
+  'XFCE benötigt die eingehängte Kali-Imagekopie.': 'XFCE requires the mounted Kali image copy.',
+  'Die XFCE-Paketversion oder Architektur passt nicht zum geprüften Backport.': 'The XFCE package version or architecture does not match the verified backport.',
+  'Die XFCE-Quelldatei oder der Backport wurde verändert.': 'The XFCE source archive or backport has changed.',
+  'Der XFCE-Neubau enthält nicht die benötigten Desktopfunktionen.': 'The rebuilt XFCE binary lacks required desktop features.',
+  'Der XFCE-Neubau ist nicht mit der Kali-Laufzeit kompatibel.': 'The rebuilt XFCE binary is incompatible with the Kali runtime.',
   'Guacamole-Oberfläche enthält eine Dateiverknüpfung.': 'The Guacamole interface contains a symbolic link.',
   'Guacamole benötigt die eingehängte Kali-Imagekopie.': 'Guacamole requires the mounted Kali image copy.',
   'Das vorhandene Kali-Benutzerkonto passt nicht zum Basisimage.': 'The existing Kali user account does not match the base image.',
@@ -336,9 +493,19 @@ function showMessage(message) {
 
 function validateField(input) {
   input.setCustomValidity('');
-  if (input.validity.valueMissing) input.setCustomValidity(translate('Dieses Feld ausfüllen.'));
+  if (input.id === 'hostname') {
+    if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(input.value.trim()))
+      input.setCustomValidity(translate('Gerätename: 1 bis 63 Buchstaben (a–z), Ziffern oder Bindestriche verwenden; Anfang und Ende müssen Buchstabe oder Ziffer sein.'));
+  } else if (input.id === 'fan-on' || input.id === 'fan-off') {
+    const on = Number($('#fan-on').value), off = Number($('#fan-off').value);
+    if (!Number.isInteger(on) || !Number.isInteger(off) || off < 20 || off >= on || on > 80)
+      input.setCustomValidity(translate('Lüfter: ganze Temperaturen mit 20 ≤ Aus < Ein ≤ 80 °C angeben.'));
+  } else if (input.validity.valueMissing) input.setCustomValidity(translate('Dieses Feld ausfüllen.'));
   else if (input.validity.tooShort || input.validity.tooLong)
     input.setCustomValidity(translate('WPA2 benötigt ein WLAN-Passwort mit 8 bis 63 Zeichen.'));
+  input.setAttribute('aria-invalid', String(!input.validity.valid));
+  if (!input.validity.valid) input.setAttribute('aria-describedby', 'message');
+  else input.removeAttribute('aria-describedby');
 }
 
 function setLanguage(next, persist = true) {
@@ -352,6 +519,7 @@ function setLanguage(next, persist = true) {
     if (input.validity.customError) validateField(input);
   });
   if (persist) { try { localStorage.setItem('pi4-builder-language', language); } catch (_) {} }
+  updateControls();
 }
 
 function togglePassword(button, input, name = 'Passwort') {
@@ -379,12 +547,6 @@ function addDevice() {
 }
 
 function display(state) {
-  activeOperation = state.operation || activeOperation;
-  const packageOperation = activeOperation === 'packages';
-  const statusParent = $(packageOperation ? '#package-status' : '#image-status');
-  if ($('#status').parentElement !== statusParent) statusParent.append($('#status'));
-  const cancelParent = $(packageOperation ? '#status' : '.actions');
-  if ($('#cancel').parentElement !== cancelParent) cancelParent.append($('#cancel'));
   const running = state.status === 'running';
   $('#spinner').hidden = !running;
   showMessage(state.message);
@@ -395,10 +557,6 @@ function display(state) {
   $('#cancel').disabled = false;
   $('#status').classList.toggle('error', state.status === 'failed');
   $('#output').textContent = state.output || '';
-  if (state.status === 'complete' && state.operation === 'packages' && state.output !== lastPackageOutput) {
-    $('#packages').value = state.output;
-    lastPackageOutput = state.output;
-  }
   lastStatus = state.status;
   updateControls();
 }
@@ -407,6 +565,10 @@ function updateControls() {
   document.querySelectorAll('#builder input, #builder button:not(#cancel)')
     .forEach(element => element.disabled = !token || lastStatus === 'running' || pickingImage ||
       (!remoteEnabled && element.closest('#remote-access') !== null));
+  $('#fan-settings').hidden = !$('#fan-enabled').checked;
+  document.querySelectorAll('#fan-settings input').forEach(element => {
+    element.disabled ||= $('#fan-settings').hidden;
+  });
   if (!$('#devices').children.length) {
     $('#remove').disabled = true;
     $('#build').disabled = true;
@@ -455,6 +617,7 @@ async function browse(field, kind) {
       validateField($(field));
       validationError = false;
       display(await (await fetch('/api/status')).json());
+      return true;
     }
   } catch (error) {
     validationError = true;
@@ -465,26 +628,27 @@ async function browse(field, kind) {
   }
 }
 $('#browse').onclick = () => browse('#image', 'image');
-$('#browse-packages').onclick = () => browse('#packages', 'packages');
-$('#download-packages').onclick = async () => {
-  validationError = false;
-  activeOperation = 'packages';
-  try {
-    await post('/api/packages', {image: $('#image').value});
-    display({status: 'running', percent: 0, message: 'Paketdownload vorbereiten'});
-  } catch (error) {
-    validationError = true;
-    display({status: 'failed', percent: 0, message: error.message});
-  }
-};
+$('#fan-enabled').onchange = updateControls;
 $('#builder').onsubmit = async event => {
   event.preventDefault();
   validationError = false;
-  activeOperation = 'image';
   const devices = [...document.querySelectorAll('.device')].map(row =>
     Object.fromEntries([...row.querySelectorAll('input')].map(input => [input.name, input.value])));
   try {
-    const payload = {image: $('#image').value, packages: $('#packages').value, ssid: $('#ssid').value, devices, keyboard_layout: language === 'en' ? 'us' : 'de'};
+    for (const input of document.querySelectorAll('#builder input:not(:disabled)')) {
+      validateField(input);
+      if (!input.validity.valid) {
+        input.focus();
+        throw Error(input.validationMessage);
+      }
+    }
+    const payload = {image: $('#image').value, hostname: $('#hostname').value.trim().toLowerCase(), ssid: $('#ssid').value, devices, keyboard_layout: language === 'en' ? 'us' : 'de'};
+    if ($('#fan-enabled').checked) {
+      validateField($('#fan-on')); validateField($('#fan-off'));
+      if ($('#fan-on').validity.customError || $('#fan-off').validity.customError)
+        throw Error('Lüfter: ganze Temperaturen mit 20 ≤ Aus < Ein ≤ 80 °C angeben.');
+      payload.fan = {enabled: true, on_celsius: Number($('#fan-on').value), off_celsius: Number($('#fan-off').value)};
+    }
     if (remoteEnabled) payload.remote = {username: 'kali', guacamole_password: $('#guacamole-password').value, direct_ssh: $('#direct-ssh').checked};
     await post('/api/build', payload);
     display({status: 'running', percent: 0, message: 'Bauumgebung starten'});
@@ -504,7 +668,12 @@ $('#cancel').onclick = async () => {
 
 document.querySelectorAll('[data-language]').forEach(button => button.onclick = () => setLanguage(button.dataset.language));
 $('#builder').addEventListener('invalid', event => validateField(event.target), true);
-$('#builder').addEventListener('input', event => validateField(event.target));
+$('#builder').addEventListener('input', event => {
+  validateField(event.target);
+  if (event.target.id === 'fan-on' || event.target.id === 'fan-off') {
+    validateField($('#fan-on')); validateField($('#fan-off'));
+  }
+});
 let savedLanguage;
 try { savedLanguage = localStorage.getItem('pi4-builder-language'); } catch (_) {}
 setLanguage(savedLanguage, false);

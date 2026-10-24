@@ -1,0 +1,204 @@
+TOOL: sed – Text zeilenweise auswählen und umformen
+KATEGORIE: Linux und Text
+
+ZWECK:
+Textströme zeilenweise auswählen und verändern: Ausschnitte, Ersetzungen,
+Entfernen von Leerzeilen und kleine Normalisierungen.
+sed ist sinnvoll, wenn ein überschaubarer Textschritt ohne Editor wiederholbar
+werden soll. Für verschachtelte Formate einen passenden Parser benutzen.
+
+VORAUSSETZUNGEN:
+GNU sed, Bash und eigene Übungsdateien unter ~/lab/sed.
+Die ersten Beispiele schreiben ausschließlich auf stdout.
+Ein eigener neuer Ausgabe- oder Sicherungsname ist nötig, sobald Dateien geändert
+werden. Originale wichtiger Daten vorher unabhängig sichern.
+
+GRUNDLAGEN:
+Grundform:
+  sed OPTIONEN 'PROGRAMM' DATEI...
+sed liest eine Zeile in den sogenannten Musterpuffer, wendet Befehle darauf an
+und gibt den Puffer normalerweise aus. Danach folgt die nächste Zeile.
+Ein Befehl kann durch eine Adresse eingeschränkt werden:
+  3p                 Zeile 3 drucken
+  2,5p               Zeilen 2 bis 5 drucken
+  /WARN/p            Zeilen mit passender Regex drucken
+  /START/,/ENDE/p    inklusive Begrenzungszeilen ab erstem bis nächstem Muster
+
+-n schaltet die automatische Ausgabe aus. Dann nur gewünschte Zeilen mit p
+ausgeben. Ohne -n kann ein p-Befehl Treffer doppelt ausgeben.
+
+Ersetzung:
+  s/SUCHE/ERSATZ/FLAGS
+Ohne g wird nur der erste Treffer je Zeile ersetzt; mit g jeder Treffer.
+In der Suche gelten Regex-Zeichen. Im Ersatz steht & für den gesamten Treffer,
+\1 für die erste zuvor eingefangene Gruppe.
+Einfaches Quoting schützt Backslashes und Dollarzeichen vor der Shell.
+
+PLATZHALTER:
+~/lab/sed/config.txt: eigene Übungseingabe.
+server, port, mode: künstliche Schlüssel; keine echte Systemkonfiguration.
+s#...#...# nutzt # als Trennzeichen, damit Pfade mit / leichter lesbar bleiben.
+\1 ist in einem sed-Programm ein Rückverweis, kein Shellargument.
+
+SCHNELLSTART:
+# Eigenen Übungsordner anlegen
+  $ mkdir -p "$HOME/lab/sed"
+
+# Text mit Kommentaren, Leerzeile und Schlüsselwerten erstellen
+  $ printf '%s\n' '# Labor' 'server=alt.example.test' '' 'port=8080' 'mode=demo' > "$HOME/lab/sed/config.txt"
+
+# Die ersten fünf Zeilen kontrolliert ausgeben
+  $ sed -n '1,5p' "$HOME/lab/sed/config.txt"
+
+# Eine Ersetzung nur ansehen, die Eingabe bleibt unverändert
+  $ sed 's/alt\.example\.test/neu.example.test/g' "$HOME/lab/sed/config.txt"
+
+Die Punkte in der Suche sind maskiert, weil sie wörtlich gemeint sind.
+
+BEISPIELE:
+# Nur eine konkrete Zeile lesen
+  $ sed -n '4p' "$HOME/lab/sed/config.txt"
+
+# Nur Schlüsselzeilen mit port am Anfang anzeigen
+  $ sed -n '/^port=/p' "$HOME/lab/sed/config.txt"
+
+# Leerzeilen aus der Ausgabe entfernen
+  $ sed '/^[[:space:]]*$/d' "$HOME/lab/sed/config.txt"
+
+# Kommentar- und Leerzeilen aus der Ausgabe entfernen
+  $ sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' "$HOME/lab/sed/config.txt"
+
+# Nur den Wert des Schlüssels server extrahieren
+  $ sed -nE 's/^server=(.*)$/\1/p' "$HOME/lab/sed/config.txt"
+
+# Port nur auf exakt passender Schlüsselzeile ersetzen
+  $ sed 's/^port=8080$/port=8443/' "$HOME/lab/sed/config.txt"
+
+# Zwei nachvollziehbare Bearbeitungsschritte kombinieren
+  $ sed -e 's/^mode=demo$/mode=test/' -e '/^#/d' "$HOME/lab/sed/config.txt"
+
+# Ausgabe als neue Datei speichern, nicht auf die Eingabe umleiten
+  $ sed 's/^port=8080$/port=8443/' "$HOME/lab/sed/config.txt" > "$HOME/lab/sed/config-neu.txt"
+
+# Änderungen zwischen Original und neuer Ausgabe vergleichen
+  $ diff -u "$HOME/lab/sed/config.txt" "$HOME/lab/sed/config-neu.txt"
+
+FORTGESCHRITTEN:
+Adressbereiche sind inklusiv. Bei zwei Musteradressen beginnt der Vergleich der
+Endadresse gewöhnlich erst mit der Folgezeile. GNU 0,/MUSTER/ kann dagegen auch
+einen Treffer in Zeile 1 als Ende berücksichtigen.
+Mehrere Eingabedateien gelten ohne -s als zusammenhängender Strom.
+
+# Pro Eingabedatei nur die erste Zeile anzeigen
+  $ sed -s -n '1p' "$HOME/lab/sed/config.txt" "$HOME/lab/sed/config-neu.txt"
+
+# Alle Zeilen ab der ersten port-Zeile bis zum Ende zeigen
+  $ sed -n '/^port=/,$p' "$HOME/lab/sed/config.txt"
+
+# Einen Pfad ohne Slash-Maskierung ersetzen und nur die Ausgabe betrachten
+  $ printf '%s\n' '/srv/lab/alt' | sed 's#/srv/lab/alt#/srv/lab/neu#'
+
+# Ampersand im Ersatz wörtlich ausgeben
+  $ printf '%s\n' 'A' | sed 's/A/A\&B/'
+
+Gezielte In-place-Bearbeitung gehört zu sed, ist aber eine eigene Entscheidung.
+GNU -i.bak schreibt eine neue Version und behält eine Sicherung mit .bak.
+Das Sicherungsziel darf nicht schon wichtige Daten enthalten.
+
+# Eigene Übungsdatei nach Sichtprüfung mit zusätzlicher Sicherung ändern
+  $ sed -i.bak 's/^mode=demo$/mode=test/' "$HOME/lab/sed/config.txt"
+
+# Sicherung und Ergebnis vergleichen
+  $ diff -u "$HOME/lab/sed/config.txt.bak" "$HOME/lab/sed/config.txt"
+
+Niemals sed ... eingabe > eingabe schreiben: Die Shell leert die Datei schon
+vor dem Lesen. -n zusammen mit -i ohne ausreichendes p kann ebenfalls eine
+Datei leeren. Für komplexe Änderungen zuerst eine getrennte Ausgabe prüfen.
+
+OPTIONEN:
+Auswahl und Regex:
+  -n unterdrückt die Standardausgabe; p muss gewünschte Zeilen explizit drucken.
+  -E aktiviert erweiterte Regex: Gruppen mit ( ... ) statt \( ... \).
+  Bei Basis- und erweiterten Regex unterscheiden sich +, ?, | und Gruppen.
+  -r ist eine ältere GNU-Schreibweise für erweiterte Regex; -E ist deutlicher.
+
+Programme:
+  -e TEXT fügt einen Programmschritt hinzu; mehrfach verwendbar.
+  -f DATEI liest ein eigenes sed-Programm; alle Schritte laufen je Zeile.
+  Semikolon trennt viele Befehle; a/i/c und bestimmte Schreibformen haben
+  zusätzliche Zeilenregeln. Für längere Programme eine eigene Datei verwenden.
+  -s setzt Zeilennummern/Dateibereiche pro Eingabedatei neu an.
+
+Schreiben:
+  -i[SUFFIX] bearbeitet Dateien; ohne Suffix gibt es keine automatische Sicherung.
+  Das optionale Suffix muss direkt angehängt werden: -i.bak.
+  s///w DATEI und w DATEI schreiben zusätzlich; sie sind nicht bloße Anzeige.
+  Kein e-Flag bei ungeprüften Ersetzungen: Es würde einen Shellbefehl ausführen.
+
+Ersetzungsflags:
+  g alle Treffer; p nach einer erfolgreichen Ersetzung zusätzlich ausgeben.
+  Eine Zahl wie 2 wählt den zweiten Treffer. Kombinationen bewusst prüfen.
+  i/I für case-insensitive Suche sind GNU-Erweiterungen.
+
+AUSGABEN LESEN:
+Bei der Extraktion von server wird illustrativ ausgegeben:
+  alt.example.test
+
+Bei einer fehlenden Schlüsselzeile ist sed -n ... ohne Fehler möglicherweise leer.
+Das ist ein gültiger Nichttreffer, keine Bestätigung einer vorhandenen Einstellung.
+Sed-Exit 0 bedeutet grundsätzlich erfolgreiche Verarbeitung, nicht erfolgte
+Ersetzung. Den Inhalt oder die Anzahl der tatsächlich passenden Zeilen separat
+prüfen, wenn eine Änderung verpflichtend ist.
+diff-Exit 1 bedeutet Unterschiede; das ist bei einem erwarteten Vergleich normal.
+Ein nichtnull sed-Status zeigt unter anderem Syntax-, Datei- oder Schreibfehler.
+
+FEHLERDIAGNOSE:
+Doppelte Trefferzeilen:
+  p war aktiv, aber -n fehlte. Automatische und explizite Ausgabe überlagern sich.
+
+Unterminated s command:
+  Ein Trennzeichen oder Backslash wurde falsch behandelt. Einfach quotieren
+  und für Pfade ein anderes Trennzeichen wie # benutzen.
+
+Die Ersetzung trifft unerwartet viel:
+  Punkte und Sterne sind Regex-Zeichen. Literale Punkte maskieren und Schlüssel
+  am Anfang/Ende verankern, statt nur eine beliebige Teilzeichenfolge zu ersetzen.
+
+Ergebnis enthält den ganzen Treffer statt &:
+  Im Ersatz muss ein wörtliches Ampersand als \& geschrieben werden.
+
+Nichts wurde ersetzt, aber Status ist 0:
+  Das Muster passte nicht. Eingabe zuerst mit sed -n 'l' auf versteckte Zeichen,
+  etwa CR bei Windows-Zeilenenden, prüfen.
+
+Datei wurde versehentlich geleert:
+  Aus unabhängiger Sicherung wiederherstellen; danach getrennte Ausgabe verwenden.
+  Weder ein erfolgreiches Exit 0 noch eine leere diff-Ausgabe ersetzt dieses Backup.
+
+ARBEITSABLAUF:
+1. Eingabedatei und erwartete Schlüsselzeile zunächst anzeigen.
+2. Suchmuster ohne Änderung auf die relevanten Zeilen eingrenzen.
+3. Ersetzung auf stdout ansehen.
+4. Ergebnis in einen neuen Labpfad schreiben.
+5. Mit diff prüfen: nur die beabsichtigten Zeilen dürfen abweichen.
+6. Falls In-place wirklich nötig ist, eine neue Sicherungsendung festlegen.
+7. Änderung ausführen, Zustand und Sicherung erneut vergleichen.
+8. Bei ungeklärten Abweichungen die Änderung nicht auf eine echte Konfiguration
+   übertragen. Für Schlüsselwerte mit eigener Grammatik lieber deren Parser nutzen.
+
+GRENZEN:
+sed kennt keine Konfigurationssemantik. Kommentare, Escapes und mehrere passende
+Schlüssel können eine textuell richtige Ersetzung fachlich falsch machen.
+Mehrzeilenprogramme sind möglich, werden jedoch schnell schwerer zu prüfen als
+ein kleines Parserprogramm. GNU-spezifische Optionen nicht auf BSD sed übertragen.
+
+HILFE:
+# Lokale Optionen und GNU-Version ansehen
+  $ sed --help
+
+# Beispiele und Syntaxregeln der installierten Fassung lesen
+  $ man sed
+
+QUELLEN:
+https://www.gnu.org/software/sed/manual/sed.html
+Geprüft: 2026-10-23

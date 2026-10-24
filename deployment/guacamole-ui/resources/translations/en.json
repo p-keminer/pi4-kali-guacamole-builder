@@ -1,6 +1,12 @@
 {
-  "APP": {"NAME": "Pi4 – Desktop and Shell"},
+  "APP": {
+    "NAME": "Pi4 – Desktop and Shell"
+  },
+  "HOME": {
+    "SECTION_HEADER_ALL_CONNECTIONS": "Access"
+  },
   "PI4": {
+    "BACK_TO_HOME": "Back to overview",
     "KEY_HOME": "Home",
     "KEY_END": "End",
     "KEY_LEFT": "Left",
@@ -12,6 +18,24 @@
     "SETTINGS": "Settings",
     "LANGUAGE": "Language",
     "CLOSE_MENU": "Close menu",
-    "OPEN_CLIPBOARD": "Open clipboard"
+    "OPEN_CLIPBOARD": "Open clipboard",
+    "SHOW_KEYS": "Show special keys",
+    "HIDE_KEYS": "Hide special keys",
+    "SELECT_TEXT": "Select text first.",
+    "COPIED": "Copied.",
+    "COPY_FAILED": "The text could not be copied.",
+    "COPIED_DEVICE_UNAVAILABLE": "Copied on Pi. Device clipboard access unavailable.",
+    "ACTIVE_SESSIONS": "Active access",
+    "STOP_SESSION": "End session",
+    "POPUP_BLOCKED": "Please allow this site to open new tabs.",
+    "SESSIONS_UNAVAILABLE": "Sessions are currently unavailable.",
+    "SESSION_CREATE_FAILED": "The session could not be opened.",
+    "SESSION_STOP_FAILED": "The session could not be ended.",
+    "CLIPBOARD": "Clipboard",
+    "COPY": "Copy",
+    "PASTE": "Paste",
+    "PASTE_IN_SHELL": "Paste into shell",
+    "COPY_MANUALLY": "Select the text and choose Copy from the selection menu.",
+    "PASTE_MANUALLY": "Open the selection menu in the text field and choose Paste."
   }
 }

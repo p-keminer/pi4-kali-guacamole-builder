@@ -1,0 +1,159 @@
+TOOL: ncat – Eigene TCP-/UDP-Dialoge, lokale Listener und verifiziertes TLS
+KATEGORIE: Netzwerk
+
+ZWECK:
+Standardein-/ausgabe mit einem eigenen Socket verbinden.
+Damit kleine Protokolldialoge, Listenerbindung und Dateitransfer im eigenen Labor
+verstehen, ohne Programme über das Netzwerk fernzustarten.
+
+VORAUSSETZUNGEN:
+Ncat aus dem Nmap-Projekt; andere nc-Varianten haben abweichende Syntax.
+Freie lokale Ports oberhalb 1023 benötigen meist kein sudo.
+TLS-Beispiele setzen eine passende Labor-CA und einen gültigen Servernamen voraus.
+
+GRUNDLAGEN:
+Ohne -l arbeitet Ncat als Client, mit -l als Listener.
+Beim Listener bestimmt ein angegebener Host die Bindeadresse.
+Ohne diese Adresse könnte er an mehr Interfaces lauschen als gewünscht.
+
+TCP ist ein Bytestrom ohne automatische Nachrichtengrenzen.
+UDP bewahrt Datagramme, besitzt aber keinen TCP-Handshake.
+Weder ein verbundener TCP-Socket noch ein erfolgreiches UDP-send bestätigt
+automatisch eine inhaltlich korrekte Antwort.
+
+-w begrenzt den Verbindungsaufbau. --idle-timeout begrenzt Inaktivität im Dialog.
+EOF auf stdin und das Schließen einer Netzwerkseite sind unterschiedliche Ereignisse.
+Details des Halbschließens unterscheiden sich zwischen Ncat-Versionen.
+
+PLATZHALTER:
+127.0.0.1:8080 ist ein eigener lokaler Testlistener.
+192.0.2.10 ist der eigene Webserver; lab.example.test dessen gültiger TLS-Name.
+lab-ca.pem ist die eigene CA. lab-eingang.txt und lab-ausgang.txt sind harmlose
+eigene Textdateien. Zwei gleichzeitig benutzte Terminals sind ausdrücklich getrennt.
+
+SCHNELLSTART:
+  # In Terminal 1 ausschließlich auf Loopback eine TCP-Verbindung annehmen.
+  $ ncat -4 -l 127.0.0.1 8080
+  # In Terminal 2 denselben Listener öffnen und Text eingeben.
+  $ ncat -4 -w 3s --idle-timeout 20s 127.0.0.1 8080
+Text und Enter werden übertragen. Strg+D beendet die lokale Eingabe, Strg+C den Lauf.
+Es wird keine Shell auf der Gegenstelle gestartet.
+
+BEISPIELE:
+1. Einen bekannten eigenen TCP-Port prüfen.
+  # Eine einzige Verbindung ohne Dialogdaten versuchen.
+  $ ncat -4 -n -v -z -w 3s 192.0.2.10 80
+Ein erfolgreicher Connect sagt nur etwas über TCP.
+Für HTTP braucht es anschließend eine passend formatierte Anfrage.
+
+2. Eine kleine HTTP-Anfrage manuell senden.
+  # HEAD mit korrektem CRLF-Abschluss an den eigenen Webserver senden.
+  $ printf 'HEAD / HTTP/1.0\r\n\r\n' | \
+    ncat -n -w 3s --idle-timeout 5s 192.0.2.10 80
+HTTP/1.0 ohne Keepalive vereinfacht das Ende dieses Beispiels.
+Virtuelle Hosts können stattdessen einen passenden Host-Header benötigen.
+
+3. Eine eigene Textdatei lokal übertragen.
+  # In Terminal 1 genau einen lokalen Empfänger mit neuer Ausgabedatei öffnen.
+  $ ncat -4 -l --recv-only 127.0.0.1 8080 > lab-eingang.txt
+  # In Terminal 2 nur die eigene Testdatei senden und bei EOF beenden.
+  $ ncat -4 --send-only -w 3s 127.0.0.1 8080 < lab-ausgang.txt
+  # Nach Abschluss beide eigenen Dateien inhaltlich vergleichen.
+  $ sha256sum lab-ausgang.txt lab-eingang.txt
+Vorhandene Ausgabe würde durch die Shell überschrieben. Neuen Namen wählen.
+TCP ohne TLS verschlüsselt die Datei nicht, auch wenn sie fehlerfrei ankommt.
+
+4. Einen lokalen UDP-Dialog vergleichen.
+  # In Terminal 1 nur an Loopback UDP empfangen.
+  $ ncat -4 -u -l 127.0.0.1 8081
+  # In Terminal 2 genau eine harmlose Testzeile senden.
+  $ printf 'LAB\n' | ncat -4 -u --send-only 127.0.0.1 8081
+UDP hat keinen verlässlichen Connect-Erfolg als Zustellnachweis.
+Empfang in Terminal 1 ist der konkrete Beleg dieser Probe.
+
+FORTGESCHRITTEN:
+TLS mit CA und Namen prüfen, nicht nur Verschlüsselung einschalten.
+  # Verifizierte TLS-Verbindung zum eigenen gültigen DNS-Namen öffnen.
+  $ ncat --ssl-verify --ssl-trustfile lab-ca.pem -w 3s \
+    --idle-timeout 10s lab.example.test 443
+--ssl allein verlangt nicht denselben Vertrauensnachweis.
+--ssl-servername setzt SNI für die Serverauswahl; SNI allein ist keine
+Namensvalidierung.
+
+Ein Listener für mehrere aufeinanderfolgende eigene Tests.
+  # Nur lokalen Listener offenhalten; mit Strg+C ausdrücklich beenden.
+  $ ncat -4 -l -k --max-conns 2 127.0.0.1 8080
+-k nimmt weitere Verbindungen an und hält den Prozess offen.
+Es ist keine Sitzungs- oder Benutzeranmeldung. Mehrere Clients verändern das
+Dialogmodell.
+
+Nutzdaten zur eigenen Diagnose protokollieren.
+  # Einen eigenen Testdialog hexadezimal in eine neue lokale Datei protokollieren.
+  $ ncat -n -w 3s --hex-dump lab-dialog.hex 192.0.2.10 8080
+Die Datei kann übertragene Geheimnisse enthalten. Nur synthetische Labdaten verwenden.
+Der Dump ist kein Mitschnitt mit vollständigen IP-/TCP-Headern.
+
+OPTIONEN:
+-l: Listener; -k: weitere Verbindungen annehmen, Lauf bleibt offen.
+-4 / -6: Adressfamilie festlegen; -n: DNS-Auflösung unterdrücken.
+-w ZEIT: Connectfrist, nicht maximale Dauer des gesamten Dialogs.
+--idle-timeout ZEIT: Inaktivitätsfrist bei laufender Verbindung.
+-z: Verbindung testen ohne normalen Datenstrom; kein umfassender Diensttest.
+--send-only / --recv-only: eine Datenrichtung bewusst einschränken.
+--ssl-verify: Zertifikatsvertrauen und Name prüfen.
+--ssl-trustfile DATEI: ausdrückliches PEM-CA-Bündel für die Verifikation.
+--hex-dump DATEI: Nutzdaten protokollieren; Ausgabe vertraulich behandeln.
+
+AUSGABEN LESEN:
+Illustrativ, keine aktuelle Verbindung:
+  Ncat: Connected to 192.0.2.10:80.
+Das bestätigt den TCP-Verbindungsaufbau, noch keinen HTTP-Erfolg.
+
+Illustrative HTTP-Antwort:
+  HTTP/1.0 200 OK
+  Content-Length: 0
+Die Anwendung hat eine HTTP-Antwort geliefert.
+Bei TLS gehören erfolgreiche Vertrauensprüfung und diese Anwendungsebene getrennt dazu.
+
+Ein stiller normaler Dialog ist nicht automatisch fehlgeschlagen.
+Ein Listener und manche Server warten zunächst auf Eingabe.
+
+FEHLERDIAGNOSE:
+Connection refused: falscher Port oder kein Listener; mit ss auf der eigenen
+Serverseite Bindung und Protokoll prüfen.
+
+Timed out: Route, Firewall und Ziel prüfen. -w gilt primär für den Aufbau.
+Ein aufgebauter wartender Dialog braucht eine passende Inaktivitätsfrist.
+
+Address already in use: Port wird lokal genutzt. Vorhandenen Besitzer lesen,
+nicht beliebige Prozesse beenden.
+
+Zertifikatsfehler: CA, URL-/Zielname und Systemzeit prüfen.
+--ssl statt --ssl-verify ist keine gleichwertige Reparatur.
+
+Dateiübertragung bleibt offen: send-only/recv-only und EOF-Semantik prüfen.
+Nicht jede alte nc-Anleitung funktioniert mit derselben Abschlusslogik.
+
+ARBEITSABLAUF:
+1. Eigene lokale Listeneradresse und freien hohen Port festlegen.
+2. Listener in Terminal 1 starten und mit ss seine Bindung kontrollieren.
+3. Client in Terminal 2 verbinden und eine harmlose definierte Zeile übertragen.
+4. Danach Datei- oder Protokollbeispiel separat ausführen und Inhalt prüfen.
+5. Für entfernte eigene vertrauliche Dialoge verifiziertes TLS verwenden.
+6. Alle selbst gestarteten Listener beenden und erzeugte Dateien bewusst behandeln.
+
+GRENZEN:
+Ncat ist ein Transportwerkzeug, kein HTTP-/SSH-Parser.
+Zertifikatswiderrufe werden nicht vollständig geprüft.
+Keine Exec-/Shell-Weiterleitung, fremde Portbrücke oder Schutzumgehung ist Bestandteil
+dieser Laborabläufe. nc, netcat und ncat sind nicht beliebig austauschbar.
+
+HILFE:
+  # Optionen und unterstützte Protokolle der eigenen Ncat-Version lesen.
+  $ ncat --help
+  # EOF-, Listener- und TLS-Semantik im Handbuch prüfen.
+  $ man ncat
+
+QUELLEN:
+https://nmap.org/book/ncat-man.html
+Geprüft: 2026-10-23

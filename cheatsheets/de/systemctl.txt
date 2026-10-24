@@ -1,0 +1,249 @@
+TOOL: systemctl – Systemd-Dienste und ihre Zustände lesen
+KATEGORIE: Linux und Text
+
+ZWECK:
+systemd-Units untersuchen und gezielt steuern. Dieses Blatt trennt
+aktuellen Laufzustand, Startverknüpfungen und Unitdefinition.
+Der vollständige Übungsablauf benutzt eine eigene Benutzer-Unit.
+
+VORAUSSETZUNGEN:
+Ein Linux-System mit systemd. Für --user muss der eigene Benutzermanager
+erreichbar sein; eine vollständige Login-Sitzung ist dafür üblich.
+Lesende Systemabfragen gehen oft ohne sudo. Änderungen an System-Units
+brauchen je nach Richtlinie Administratorrechte.
+
+# Erreichbarkeit des Benutzermanagers lesen
+  $ systemctl --user is-system-running
+# Platz für eine eigene Labordefinition anlegen
+  $ mkdir -p ~/.config/systemd/user ~/lab/systemd
+
+Keine bestehende Netzwerk-, SSH- oder Speichereinheit als Übungsobjekt verwenden.
+Der Name lab-demo.service muss unbenutzt sein, bevor die Datei angelegt wird.
+# Vorhandene Definition dieses Namens prüfen
+  $ systemctl --user cat lab-demo.service
+
+GRUNDLAGEN:
+Eine Unit ist ein verwaltetes Objekt, zum Beispiel:
+.service: ein Prozess oder eine einmalige Aufgabe.
+.socket: ein lauschender Socket, der einen Dienst aktivieren kann.
+.timer: Zeitplan für eine andere Unit.
+.target: gruppiert Zustände/Abhängigkeiten.
+
+Systemmanager und Benutzermanager sind verschiedene Namensräume.
+systemctl ... spricht normalerweise den Systemmanager an.
+systemctl --user ... spricht den Manager des aktuellen Benutzers an.
+sudo systemctl --user ... bedeutet nicht automatisch den ursprünglichen Benutzer.
+
+Drei wichtige Fragen:
+Ist die Definition geladen? LOAD.
+Läuft die Unit gerade oder ist sie abgeschlossen? ACTIVE und SUB.
+Wird sie über Startverknüpfungen automatisch angefordert? enabled/disabled.
+
+start startet jetzt, enable richtet Startverknüpfungen ein.
+enable startet ohne --now nicht.
+stop beendet jetzt, disable entfernt Startverknüpfungen.
+disable stoppt ohne --now nicht.
+Eine disabled Unit kann durch Abhängigkeiten oder manuell starten.
+
+Ein Type=oneshot kann erfolgreich enden und danach inactive sein.
+Mit RemainAfterExit=yes wird ein erfolgreicher Abschluss als active (exited)
+behalten. Das bedeutet nicht, dass noch ein Dauerprozess läuft.
+
+PLATZHALTER:
+UNIT: vollständiger Name, etwa lab-demo.service.
+--user: immer beibehalten, solange es um diese Labor-Unit geht.
+SYSTEMUNIT: vorhandene System-Unit, nur zur lesenden Diagnose.
+Drop-in: ergänzende .conf unter einem UNIT.d-Verzeichnis.
+Labordatei: ~/.config/systemd/user/lab-demo.service, kein vorhandener Dienst.
+
+SCHNELLSTART:
+# Geladene Dienste einschließlich inaktiver anzeigen
+  $ systemctl list-units --type=service --all --no-pager
+# Installierte Definitionen und Startzustände auflisten
+  $ systemctl list-unit-files --type=service --no-pager
+# Fehlgeschlagene Units anzeigen
+  $ systemctl --failed --no-pager
+# Eine ungefährliche vorhandene Systemdefinition lesen
+  $ systemctl cat systemd-journald.service
+# Maschinenlesbare ausgewählte Eigenschaften lesen
+  $ systemctl show systemd-journald.service -p LoadState -p ActiveState -p SubState -p MainPID
+
+BEISPIELE:
+1. Eigene einfache User-Unit anlegen.
+Der folgende printf schreibt nur den zuvor als unbenutzt geprüften Labornamen.
+ExecStart ist keine Shellzeile; Umleitungen und Pipes funktionieren dort
+ohne ausdrücklich gestartete Shell nicht.
+# Eigene One-shot-Definition erstellen
+  $ printf '[Unit]\nDescription=Eigene systemd-Laboraufgabe\n\n[Service]\nType=oneshot\nExecStart=/usr/bin/printf Laborstart\nRemainAfterExit=yes\n\n[Install]\nWantedBy=default.target\n' > ~/.config/systemd/user/lab-demo.service
+
+2. Definition einlesen und Zustand abfragen.
+daemon-reload lädt Unitdateien neu, startet aber keine Aufgabe erneut.
+# User-Manager über die neue Definition informieren
+  $ systemctl --user daemon-reload
+# Geladene Definition samt Herkunft ansehen
+  $ systemctl --user cat lab-demo.service
+# Eigene Aufgabe einmal starten
+  $ systemctl --user start lab-demo.service
+# Ausführungsergebnis und letzten Kontext lesen
+  $ systemctl --user status lab-demo.service --no-pager --full
+
+3. Laufzustand und Aktivierung unterscheiden.
+# Aktuellen Zustand als kurze Antwort lesen
+  $ systemctl --user is-active lab-demo.service
+# Automatische Aktivierung getrennt abfragen
+  $ systemctl --user is-enabled lab-demo.service
+active und disabled können gleichzeitig richtig sein.
+
+4. Aktivierung nur für das eigene Labor einrichten und wieder zurücknehmen.
+# Startverknüpfung für künftige Benutzerstarts anlegen
+  $ systemctl --user enable lab-demo.service
+# Verknüpfung sofort wieder entfernen und Laborzustand stoppen
+  $ systemctl --user disable --now lab-demo.service
+
+5. Abhängigkeiten vor einer Änderung verstehen.
+# Anfordernde und angeforderte Einheiten betrachten
+  $ systemctl --user list-dependencies lab-demo.service --all --no-pager
+# Umgekehrte Abhängigkeiten lesen
+  $ systemctl --user list-dependencies --reverse lab-demo.service --all --no-pager
+
+6. Logs passend zur eigenen Unit lesen.
+# Nur Meldungen dieser Benutzer-Unit im aktuellen Boot anzeigen
+  $ journalctl --user -u lab-demo.service -b --no-pager
+
+FORTGESCHRITTEN:
+reload fordert den Dienst auf, seine Anwendungskonfiguration neu zu lesen,
+wenn die Unit das unterstützt. restart stoppt und startet die Unit.
+daemon-reload betrifft dagegen die systemd-Definitionen.
+Keiner dieser Begriffe ersetzt die beiden anderen.
+
+Drop-ins ändern einzelne Einstellungen, ohne die mitgelieferte Datei zu kopieren.
+systemctl edit UNIT öffnet dafür den konfigurierten Editor.
+Bei Listenwerten kann zuerst eine leere Zuweisung nötig sein.
+ExecStart für eine normale Service-Unit etwa mit ExecStart= zurücksetzen,
+bevor ein neuer einzelner Wert gesetzt wird.
+
+# Nur die eigene User-Unit zur redaktionellen Änderung öffnen
+  $ systemctl --user edit lab-demo.service
+Im Editor beispielsweise folgenden eigenen Block speichern:
+[Service]
+Environment=LAB_MODE=demo
+Danach Definition mit cat prüfen. Ein Environmentwert ist nicht automatisch
+ein Shell-Ausdruck und enthält keine sichere Geheimnisablage.
+
+# Effektive Herkunft und Drop-ins lesen
+  $ systemctl --user show lab-demo.service -p FragmentPath -p DropInPaths
+# Nach einer eigenen Änderung den Laborlauf erneut starten
+  $ systemctl --user restart lab-demo.service
+
+mask verhindert zusätzliche Starts und ist stärker als disable.
+Eine eigene im selben Userpfad liegende Unitdatei kann das Erstellen einer
+gleichnamigen Maskierung blockieren. Nicht mit --force Dateien verdrängen.
+Maskierungsübungen erst mit explizit geplanten Pfaden durchführen.
+
+Timer und Socketaktivierung können Dienste nach stop erneut anfordern.
+Vor dem Abschalten eines realen Dienstes daher den Aktivierungsweg prüfen.
+Ein Systemdienst mit Restart= kann nach Fehlern neu starten; eine erfolgreiche
+stop-Anforderung ist etwas anderes als absichtlich den Prozess zu töten.
+
+reset-failed löscht den Fehlerstatus und Startlimit-Zähler,
+behebt aber keine Ursache. Diagnose vorher sichern.
+# Fehlerstatus ausschließlich der eigenen Labor-Unit zurücksetzen
+  $ systemctl --user reset-failed lab-demo.service
+
+Für die vollständige Labor-Rückkehr: disable --now ausführen, nur die eigene
+neu angelegte Unit und selbst erzeugte Drop-ins gezielt entfernen, dann
+daemon-reload. Die übrige systemd-Konfiguration bleibt unberührt.
+
+OPTIONEN:
+--user                 Benutzermanager statt Systemmanager.
+--system               Systemmanager ausdrücklich wählen.
+--no-pager             Ausgabe ohne Pager.
+--full                 Lange Namen und Zeilen nicht verkürzen.
+--all                  Auch inaktive/weitere Einheiten einbeziehen.
+--type=service         Nach Unitart filtern.
+--state=failed         Nach Zustand filtern.
+-p EIGENSCHAFT         show auf konkrete Werte begrenzen.
+--now                  enable/disable zusätzlich jetzt starten/stoppen.
+--runtime              Geeignete Änderungen nur in flüchtiger Ablage vornehmen.
+
+status ist für Menschen, show eher für strukturierte Abfragen.
+is-active bei mehreren Units kann Erfolg melden, wenn nur eine aktiv ist;
+für eine konkrete Bedingung jeden gewünschten Zustand bewusst auswerten.
+list-units zeigt geladene Instanzen, list-unit-files die installierten Dateien.
+Ein Template foo@.service ist nicht dieselbe Sache wie foo@bar.service.
+
+AUSGABEN LESEN:
+Loaded: loaded (...) zeigt eine erfolgreich gelesene Definition.
+Active: active (running) bezeichnet typischerweise einen laufenden Dienst.
+Active: active (exited) kann eine erfolgreiche One-shot-Aufgabe sein.
+Active: failed enthält einen Fehlerzustand, nicht nur "gestoppt".
+Main PID: zeigt bei passenden Diensttypen den Hauptprozess.
+
+Result=exit-code und ExecMainStatus=1 weisen auf einen Programmfehler hin.
+Result=timeout deutet auf eine überschrittene Start-/Stoppfrist.
+NRestarts zeigt Neustarts, ist aber ohne Zeitfenster kein Belastungsnachweis.
+enabled beschreibt Verknüpfungen; static bedeutet ohne eigene [Install]-Aktivierung.
+
+Statusausgaben enthalten nur einen Ausschnitt der Logs.
+Für eine vollständige zeitliche Ursache journalctl mit Boot und Zeitfenster lesen.
+Ein erfolgreiches start bedeutet Unitstart gemäß ihrem Typ,
+keine fachliche End-to-End-Funktion des Dienstes.
+
+FEHLERDIAGNOSE:
+"System has not been booted with systemd":
+Diese Umgebung hat keinen erreichbaren Systemmanager; Container/WSL-Kontext prüfen.
+
+"Failed to connect to bus" mit --user:
+Benutzersitzung, UID und Manager prüfen. sudo ist keine allgemeine Lösung.
+# Eigenen Benutzer und Runtimepfad lesen
+  $ id
+# Verfügbare eigene Umgebungsvariable anzeigen
+  $ printf '%s\n' "$XDG_RUNTIME_DIR"
+
+"Unit not found":
+Exakten Namen und richtigen Manager prüfen, dann cat/list-unit-files.
+Nach neuer eigener Datei ist daemon-reload erforderlich.
+
+"Start request repeated too quickly":
+Ursprünglichen Fehler im Journal lesen. Erst danach reset-failed.
+Startlimit nur hochzusetzen verdeckt die Ursache.
+
+Geänderte Datei wirkt nicht:
+Unitdefinition verlangt daemon-reload, Anwendungskonfiguration eventuell
+reload/restart. Die beiden Ebenen unterscheiden.
+
+Stop war erfolgreich, Dienst kommt wieder:
+Socket/Timer/Abhängigkeiten und Restart= prüfen, nicht wahllos Prozesse beenden.
+
+ARBEITSABLAUF:
+1. Manager und Unitnamen ausdrücklich bestimmen.
+2. cat, show und Abhängigkeiten lesen.
+3. Nur die eigene Labor-Unit erstellen und daemon-reload ausführen.
+4. start, status und Journal gemeinsam bewerten.
+5. Aktivierungszustand separat prüfen.
+6. Gewollte eigene Änderung als Drop-in durchführen und erneut kontrollieren.
+7. Mit disable --now in den inaktiven nicht aktivierten Laborzustand zurückkehren.
+
+# Eigene Laboraufgabe abschließend stoppen und deaktivieren
+  $ systemctl --user disable --now lab-demo.service
+# Rückkehrzustand beider Ebenen getrennt lesen
+  $ systemctl --user is-active lab-demo.service
+# Verbliebene Aktivierung getrennt lesen
+  $ systemctl --user is-enabled lab-demo.service
+
+GRENZEN:
+systemctl kennt die Dienstverwaltung, nicht automatisch die Fachfunktion.
+Remotezugang, Speicher und Netzwerk nur mit passendem Rückweg ändern.
+Die Befehle sind ein eigener Laborablauf und wurden hier nicht ausgeführt.
+
+HILFE:
+# Lokale Version und Optionen lesen
+  $ systemctl --version
+# Befehlsübersicht lesen
+  $ systemctl --help
+# Unit- und Servicedefinitionen vertiefen
+  $ man systemd.service
+
+QUELLEN:
+https://www.freedesktop.org/software/systemd/man/latest/systemctl.html
+Geprüft: 2026-10-23

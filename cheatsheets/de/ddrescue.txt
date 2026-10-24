@@ -1,0 +1,150 @@
+TOOL: ddrescue / ddrescuelog – Lesekopie planen, retten und kontrolliert fortsetzen
+KATEGORIE: Forensik und Dateien
+
+ZWECK:
+GNU ddrescue kopiert Daten, überspringt vorläufig schwierige Bereiche und hält
+den Fortschritt in einer Mapdatei fest. Dadurch können weitere Durchläufe genau
+an bekannten Lücken ansetzen, statt die gesamte Quelle erneut gleich zu lesen.
+ddrescuelog wertet diese Map aus. Es ist nicht dasselbe Programm wie dd_rescue.
+
+VORAUSSETZUNGEN:
+Unter Kali stellt gddrescue die GNU-Werkzeuge bereit. Genügend Platz für das
+Ausgabeimage und eine separat gesicherte Mapdatei vorsehen. Die normale Übung
+verwendet reguläre Dateien; bei echten Medien Quelle und Ziel anhand stabiler
+Gerätekennungen und lsblk eindeutig bestimmen, bevor ein Kopierbefehl startet.
+Die Quelle während der Rettung nicht normal beschreiben lassen.
+
+GRUNDLAGEN:
+Aufbau: ddrescue [OPTIONEN] QUELLE ZIEL MAPDATEI
+Die Reihenfolge ist wesentlich: Das zweite Argument wird beschrieben.
+Als ZIEL hier eine neue reguläre Imagedatei verwenden, kein ungeprüftes /dev/sdX.
+Die Mapdatei ist ein drittes eigenständiges Artefakt, nicht das gerettete Image.
+
+ddrescue arbeitet phasenweise und kann gut lesbare Bereiche früh sichern.
+-n lässt die aufwendige Scraping-Phase zunächst aus. -r N ermöglicht später
+weitere Wiederholungsdurchgänge für problematische Sektoren.
+
+Die Map beschreibt fertige und noch offene Bereiche. Sie muss genau zur
+gleichen Quelle, gleichem Ziel und den gewählten Positionen gehören.
+Eine fremde Map kann vorhandene Daten fälschlich als bereits gerettet einstufen.
+
+PLATZHALTER:
+lab-quelle.img ist die Übungsquelle; lab-rettung.img ein neuer Zielname.
+lab-rettung.map gehört ausschließlich zu diesem Paar.
+SRC muss für einen echten Medientest ausdrücklich selbst als stabiler Pfad
+gesetzt werden, z.B. anhand /dev/disk/by-id; hier wird kein Gerätename geraten.
+
+SCHNELLSTART:
+  # Eine kleine vollständig lesbare Übungsdatei erzeugen
+  $ printf 'Eigene ddrescue-Uebung\n' > lab-quelle.img
+  # Ersten Durchlauf samt Map durchführen
+  $ ddrescue -n lab-quelle.img lab-rettung.img lab-rettung.map
+  # Status unabhängig aus der Map lesen
+  $ ddrescuelog -t lab-rettung.map
+  # Bei dieser vollständig lesbaren Übung beide Inhaltsdigests vergleichen
+  $ sha256sum lab-quelle.img lab-rettung.img
+Die Übung demonstriert Aufruf und Map, simuliert aber keinen echten defekten
+Datenträger. Identische Hashes sind hier erwartbar, bei unlesbaren Sektoren nicht.
+
+BEISPIELE:
+  # Dasselbe Quellen-/Zielpaar mit derselben Map fortsetzen
+  $ ddrescue -n lab-quelle.img lab-rettung.img lab-rettung.map
+  # Für noch schlechte Bereiche einen zusätzlichen Retry-Durchgang zulassen
+  $ ddrescue -r 1 lab-quelle.img lab-rettung.img lab-rettung.map
+  # Status und Umfang danach erneut auswerten
+  $ ddrescuelog --show-status lab-rettung.map
+  # Nur einen ausdrücklich bekannten Bereich als eigene Teilkopie lesen
+  $ ddrescue -i 4096 -s 65536 lab-gross.img lab-teil.img lab-teil.map
+  # Die zu einem Zeitpunkt verwendete Map zusätzlich sichern
+  $ cp -- lab-rettung.map lab-rettung.map.sicherung
+Bei Teilkopien haben Eingabe- und Ausgabeposition jeweils eine Bedeutung.
+Ohne bewusstes -o nicht annehmen, ein ab Offset 4096 gelesener Bereich würde
+in jedem Modus automatisch bei Zielposition null beginnen; die lokale Hilfe lesen.
+Für eine neue Positionskonfiguration ein neues Ziel-/Map-Paar verwenden.
+
+FORTGESCHRITTEN:
+  # Tatsächliche Geräteidentitäten zunächst nur lesend prüfen
+  $ lsblk -o NAME,SIZE,MODEL,SERIAL,TYPE,MOUNTPOINTS
+  # Stabile Gerätepfade ansehen und den eigenen Quellpfad bewusst daraus wählen
+  $ ls -l /dev/disk/by-id
+  # Diesen Platzhalter ausdrücklich durch den eigenen geprüften Quellpfad ersetzen
+  $ SRC='/dev/disk/by-id/MEIN_EIGENES_QUELLMEDIUM'
+  # Einen zuvor eindeutig selbst gesetzten physischen Quellpfad nur lesen
+  $ sudo ddrescue -n "$SRC" lab-medium.img lab-medium.map
+  # Direkten Eingabezugriff nur bei passender Sektorgröße und Unterstützung versuchen
+  $ sudo ddrescue -d -r 1 "$SRC" lab-medium.img lab-medium.map
+  # Aus dem bestehenden Ergebnis erst nach der Rettung Strukturen untersuchen
+  $ file -- lab-medium.img
+  # Gerettetes Image zur späteren Inhaltsidentifikation hashen
+  $ sha256sum lab-medium.img > lab-medium.img.sha256
+-d umgeht den normalen Eingabecache und stellt Ausrichtungsanforderungen.
+Es ist nicht generell schneller oder erfolgreicher. Sektorgröße korrekt bestimmen;
+bei einem Direct-I/O-Fehler nicht wahllos andere Größen oder Geräte probieren.
+Ctrl+C regulär beendet normalerweise mit gesicherter Map; Stromverlust ist etwas anderes.
+Die tatsächlich gemounteten Partitionen der Quelle vor der Rettung anhand des
+eigenen Plans aushängen, damit sie nicht weiter beschrieben werden. Nicht das
+laufende Steuer-/Systemmedium oder wahllos alle Mounts aushängen.
+
+OPTIONEN:
+  -n / --no-scrape: Scraping zunächst auslassen.
+  -r N / --retry-passes=N: Zahl zusätzlicher Retry-Durchgänge, nicht Sekunden.
+  -d / --idirect: direkter Eingabezugriff, wenn System und Ausrichtung es erlauben.
+  -b N / --sector-size=N: tatsächliche Hardwaresektorgröße der Quelle.
+  -i N / --input-position=N: Startposition in der Quelle.
+  -o N / --output-position=N: Startposition im Ziel.
+  -s N / --size=N: zu rettenden Bereich begrenzen, nicht die Dateistruktur erraten.
+  -R / --reverse: Lesereihenfolge umkehren; keine generelle Reparaturfunktion.
+  -v / --verbose: zusätzliche Diagnose.
+  -f / --force: Schreiben auf bestimmte nichtreguläre Ziele erlauben.
+Die Beispiele benötigen -f absichtlich nicht: Ihr Ziel ist eine reguläre Datei.
+Weitere Phasenoptionen unterscheiden sich zwischen ddrescue-Versionen.
+Eine Mapdatei nie löschen, nur um einen erfolglosen Durchgang als neuen Erfolg auszugeben.
+
+AUSGABEN LESEN:
+Die Statusanzeige unterscheidet u.a. erfolgreich gerettete Daten, noch nicht
+versuchte Bereiche und bekannte schlechte Bereiche. read errors ist die Zahl
+gemeldeter Leseereignisse, nicht automatisch die Anzahl verlorener Dateien.
+rescued und bad-sector/bad areas müssen zusammen mit offenen Bereichen gelesen werden.
+
+Map-Zustände sind u.a. + für fertig, ? für unversucht und - für schlechte Sektoren;
+weitere Zeichen kennzeichnen Zwischenphasen. ddrescuelog -t gibt dafür eine
+verständliche Zusammenfassung. Ein fertig durchgelaufener Prozess kann weiterhin
+Lücken besitzen; die Map ist der entscheidende Zustandsbeleg.
+
+FEHLERDIAGNOSE:
+Quelle/Ziel wird abgelehnt:
+  Argumentreihenfolge, Rechte und Dateityp kontrollieren, nicht reflexhaft -f setzen.
+Map passt nicht zum aktuellen Gerät:
+  Geräteidentität, Größe und vorherige Aufrufparameter prüfen, keine fremde Map verwenden.
+Direct-I/O-/unaligned-read-Fehler:
+  Unterstützung und tatsächliche Sektorgröße klären, gegebenenfalls ohne -d fortsetzen.
+Ziel voll:
+  Freien Platz auf dem Ziel und dessen Dateigrößenbeschränkung prüfen; Map erhalten.
+Geschwindigkeit fällt stark:
+  Phase, Fehlerbereiche und Gerätegesundheit betrachten; nicht beliebig viele Retries starten.
+Hash des Images unterscheidet sich vom defekten Original:
+  Bei unlesbaren Bereichen ist das kein überraschender Beweis eines Kopierbugs.
+  Vollständigkeit anhand Map und lesbarer Bereiche beschreiben.
+
+ARBEITSABLAUF:
+1. Quelle eindeutig identifizieren, Größe/Sektorgröße und Zielplatz dokumentieren.
+2. Lesenden ersten Durchgang mit neuer Imagedatei und neuer Map starten.
+3. Nach regulärem Stopp Map sichern und ddrescuelog-Status lesen.
+4. Zusätzliche Versuche anhand der offenen Bereiche und des Gerätezustands entscheiden.
+5. Immer dasselbe bekannte Quellen-/Ziel-/Map-Paar fortsetzen.
+6. Ergebnis, verbleibende Lücken und tatsächliche Parameter dokumentieren.
+7. Dateisystemreparaturen und Carving erst auf einer weiteren Kopie des Ergebnisses machen.
+
+GRENZEN:
+Lesen kann einen mechanisch geschädigten Datenträger weiter belasten. Das Werkzeug
+stellt keine bereits überschriebenen Daten wieder her und repariert kein Dateisystem.
+Eine Map ist Fortschrittsinformation, kein eigenständiges vollständiges Datenbackup.
+
+HILFE:
+  # Optionen der installierten GNU-Fassung lesen
+  $ ddrescue --help
+  # Status- und Mapwerkzeug getrennt nachschlagen
+  $ ddrescuelog --help
+QUELLEN:
+https://www.gnu.org/software/ddrescue/manual/ddrescue_manual.html
+Geprüft: 2026-10-23

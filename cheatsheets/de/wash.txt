@@ -1,0 +1,160 @@
+TOOL: wash – WPS-Merkmale aus eigenen WLAN-Dateien lesen
+KATEGORIE: WLAN und Funkanalyse
+
+ZWECK:
+WPS-Ankündigungen aus eigenen Mitschnitten oder passiver Laborbeobachtung lesen.
+WPS-Inventur ist kein PIN-Angriff und kein Nachweis einer PIN-Schwachstelle.
+
+VORAUSSETZUNGEN:
+Installiertes wash aus dem Reaver-Paket; eigener 802.11-PCAP-Mitschnitt.
+ausgabe/ besteht. Steuerfunk und ctrl0 nicht verändern.
+
+GRUNDLAGEN:
+WPS ist ein Einrichtungsverfahren, dessen Merkmale APs ankündigen können.
+Eine WPS-Ankündigung sagt nichts darüber, ob ein bestimmter PIN-Angriff funktioniert.
+Wash ist das Bestandswerkzeug im Reaver-Paket.
+Es ist von Reavers aktiven PIN-Prüfungen zu unterscheiden.
+
+-f liest vorhandene 802.11-Dateien.
+-i wählt eine Livequelle.
+Survey-Modus -u ist passiv; Scan-Modus -s kann Probe-Anfragen senden.
+Diese Modi dürfen nicht wegen ähnlicher Namen verwechselt werden.
+Ein Kanalparameter bestimmt bei Livequellen die beobachtete Funkseite.
+
+Für eine neue passive Beobachtung ist ein separater eigener Monitoradapter nötig.
+Sein PHY darf weder ctrl0 noch einen aktiven Zugang tragen.
+Eine bestehende Dateiauswertung braucht diese Hardware nicht.
+-a zeigt auch APs ohne erkannte WPS-Ankündigung.
+-j gibt zusätzliche strukturierte WPS-Felder aus.
+Ein fehlendes Feld ist eine Beobachtungsgrenze statt sicherer Gerätezustand.
+
+PLATZHALTER:
+lab/wps.cap: eigene Aufzeichnung mit Beacons oder Probe-Antworten.
+lab/zweiter.cap: zweite eigene Aufzeichnung desselben Labors.
+
+SCHNELLSTART:
+1. Eigene bereits vorhandene WPS-Aufzeichnung mit -f lesen.
+2. Bekannte BSSID gegen den eigenen Labor-AP vergleichen.
+3. Mit -a den Unterschied zwischen allen APs und WPS-APs ansehen.
+4. Strukturierte Angaben mit -j gegen vorhandene Frames einordnen.
+5. Neue passive Surveyaufnahme nur am separat vorbereiteten Adapter vornehmen.
+6. Keine PIN-Versuche oder aktiven Probes aus dem Ergebnis ableiten.
+
+BEISPIELE:
+# WPS-Informationen ausschließlich aus einer Datei lesen.
+  $ wash -f lab/wps.cap
+
+# Auch aufgezeichnete APs ohne WPS anzeigen.
+  $ wash -f lab/wps.cap -a
+
+# Enthaltene WPS-Details strukturiert als JSON ausgeben.
+  $ wash -f lab/wps.cap -j
+
+# Zwei vorhandene eigene Mitschnitte zusammen auswerten.
+  $ wash -f lab/wps.cap lab/zweiter.cap -a
+
+# Lokale JSON-Auswertung für die spätere Prüfung sichern.
+  $ wash -f lab/wps.cap -j > ausgabe/wps.jsonl
+
+FORTGESCHRITTEN:
+Passiver eigener Survey:
+wlan_labmon muss ein tatsächlich vorhandenes separat freigegebenes Monitorinterface
+sein.
+Die Kanalwahl gilt dem eigenen AP; keine Steuerfunkhardware umschalten.
+Den bisherigen Adapterzustand vorher dokumentieren.
+
+# Eigene vorbereitete Quelle auf dem Laborkanal ausdrücklich passiv beobachten.
+  $ sudo wash -i wlan_labmon -u -c 6
+
+Nicht mit -s ersetzen: Scan-Modus kann zusätzliche Funkanfragen erzeugen.
+Mit Strg+C regulär beenden und den vorbereiteten Adapterzustand zurücknehmen.
+Ein sichtbarer WPS-Status ist kein Anstoß für automatische PIN-Aktionen.
+
+Mehrere Dateien:
+-f kann mehrere eigene Aufzeichnungen einlesen.
+Das verbindet Beobachtungen unterschiedlicher Zeitpunkte.
+Einen Wechsel zwischen WPS an/aus zeitlich getrennt dokumentieren,
+statt beide Aufnahmen als gleichzeitigen Zustand zu behandeln.
+
+# Zwei eigene historische Beobachtungen mit allen AP-Hinweisen auswerten.
+  $ wash -f lab/wps.cap lab/zweiter.cap -a -j
+
+FCS:
+Frame Check Sequence bewertet Übertragungsfehler.
+Eine Meldung über FCS kann von falscher Linktyp-/Captureinterpretation stammen.
+-F blendet diese Prüfung aus und ist keine Reparatur beschädigter Frames.
+Zuerst den tatsächlichen Aufnahmeformat-/Treiberkontext klären.
+
+Darstellung:
+Normale ESSID-Sanitierung beibehalten.
+Rohes ungefiltertes Darstellen fremder Beacontexte ist für einfache Inventur unnötig.
+Datei- und Livebeobachtungen im Bericht unterscheiden.
+Keine Reaveroptionen oder PIN-Zähler in die Wash-Anleitung übertragen.
+
+OPTIONEN:
+-f DATEIEN  Pakete aus vorhandenen Aufzeichnungen lesen.
+-a          Auch APs ohne sichtbare WPS-Ankündigung anzeigen.
+-j          Erweiterte WPS-Informationen als JSON ausgeben.
+-u          Survey-Modus wählen; Standard, bei Funkquelle passiv.
+-h          Verfügbare Optionen anzeigen.
+
+AUSGABEN LESEN:
+Illustrative eigene Ansicht:
+  BSSID 02:00:00:00:00:10 | Kanal 6 | WPS-Merkmal vorhanden | ESSID LabNet
+Ein WPS-Feld beschreibt eine beobachtete Ankündigung.
+Ein Lock-Hinweis kann ein gemeldeter Momentzustand sein.
+WPS unbekannt ist nicht dasselbe wie WPS dauerhaft abgeschaltet.
+-a kann auch Nicht-WPS-APs in die Anzeige aufnehmen.
+Mehrere Zeilen aus zwei Dateien können unterschiedliche Zeitpunkte betreffen.
+Ein angezeigter Hersteller ist kein unabhängiger Identitätsbeweis.
+Das Beispiel ist synthetisch und keine gemessene Funkbeobachtung.
+
+FEHLERDIAGNOSE:
+Keine WPS-Zeilen:
+Zuerst -a und tatsächlichen Framebestand prüfen.
+Die Datei kann nur Datenframes statt passender Ankündigungen enthalten.
+
+FCS-Fehler:
+Linktyp, Treiber und Aufnahmevollständigkeit kontrollieren.
+-F nicht als Beweis reparierter Daten verwenden.
+
+Interface fehlt:
+Realen Monitornamen mit iw dev prüfen.
+Steuerinterface nicht als schnellen Ersatz wählen.
+
+Kanalproblem:
+Eigenen AP-Kanal und gemeinsame PHY-Abhängigkeiten ansehen.
+Keinen aktiven Zugang beiläufig umstimmen.
+
+WPS-Zustände widersprechen sich:
+Zeitpunkte und AP-BSSIDs der Aufnahmen getrennt betrachten.
+Ein historischer Zustand ist keine aktuelle Konfiguration.
+
+JSON-Datei unerwartet:
+Strukturierte Ausgabe und Terminalmeldungen getrennt lesen.
+Lokale Version kann andere Feldnamen besitzen.
+
+ARBEITSABLAUF:
+1. Eigene BSSID, Aufnahmezeit und gewünschte WPS-Frage notieren.
+2. Vorhandene Datei ohne Livehardware auswerten.
+3. Alle APs und WPS-gefilterte Sicht vergleichen.
+4. Optional eigene separate passive Surveyaufnahme durchführen.
+5. Regulär stoppen und Adapterzustand zurücknehmen.
+6. WPS-Ankündigung von bestätigter Gerätekonfiguration trennen.
+7. Historische Zustände und fehlende Frames erklären.
+8. Keine Aussage zu PIN-Angreifbarkeit ohne gesonderte fachliche Prüfung ableiten.
+
+GRENZEN:
+Die Paketansicht kann nur enthaltene Ankündigungen zeigen; fehlendes WPS ist
+kein Beweis einer dauerhaft deaktivierten Funktion. Ein angekündigtes WPS
+beweist keine PIN-Schwachstelle. Kein -s verwenden: Scan-Modus kann senden.
+Dateieingabe -f und Livequelle -i sind unterschiedliche Betriebsarten.
+Keinen Reaver-PIN-Versuch aus diesem Bestandsbefund ableiten.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ wash -h
+
+QUELLEN:
+https://www.kali.org/tools/reaver/
+Geprüft: 2026-10-23

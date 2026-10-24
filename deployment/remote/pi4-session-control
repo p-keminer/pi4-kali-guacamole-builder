@@ -1,0 +1,280 @@
+#!/usr/bin/python3 -I
+"""Small local lifecycle bridge; Guacamole authenticates callers before using it.
+
+No credentials, shell input, paths, or commands cross this interface. tmux and
+systemd remain the session inventory. The daemon never reads terminal contents.
+"""
+import json
+import os
+from pathlib import Path
+import pwd
+import re
+import resource
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+
+RUNTIME = Path("/run/pi4-sessions")
+CONTROL = RUNTIME / "control.sock"
+TMUX = RUNTIME / "shells/tmux.sock"
+LEGACY = RUNTIME / "legacy.sock"
+LEGACY_ID = "shell-" + "0" * 32
+ID = re.compile(r"(shell|desktop)-([0-9a-f]{32})\Z")
+MAX_SESSIONS = 64
+MAX_MESSAGE = 16384
+DESKTOP_LISTENER = "0100007F:170D"  # /proc/net/tcp: 127.0.0.1:5901
+ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8"}
+
+
+def run(arguments, allow_failure=False):
+    # File-backed output prevents a compromised kali tmux socket from filling
+    # the root process's memory. Only the bounded prefix is ever read/returned.
+    with tempfile.TemporaryFile() as output:
+        result = subprocess.run(arguments, stdin=subprocess.DEVNULL, stdout=output,
+                                stderr=subprocess.DEVNULL, env=ENV, timeout=8,
+                                preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_FSIZE,
+                                                                     (MAX_MESSAGE + 1, MAX_MESSAGE + 1)))
+        output.seek(0)
+        text = output.read(MAX_MESSAGE + 1)
+    if len(text) > MAX_MESSAGE or (result.returncode and not allow_failure):
+        raise RuntimeError("Session command failed")
+    return result.returncode, text.decode("utf-8", errors="strict")
+
+
+class Sessions:
+    def tmux(self, *arguments, allow_failure=False, socket_path=None):
+        # -N is essential: a missing server must never be recreated in the
+        # privileged helper's sandbox/cgroup. Its own kali service owns it.
+        return run(["/usr/sbin/runuser", "-u", "kali", "--", "/usr/bin/tmux",
+                    "-N", "-S", str(TMUX if socket_path is None else socket_path), *arguments], allow_failure)
+
+    def legacy(self):
+        # Only an explicit live bind exposes the pre-upgrade socket. New images
+        # have no bind and never create, rename, or adopt the old tmux server.
+        if LEGACY.exists():
+            code, _ = self.tmux("has-session", "-t", "=pi4", allow_failure=True, socket_path=LEGACY)
+            if code == 0:
+                return [{"id": LEGACY_ID, "name": "Shell (bisherig)", "protocol": "ssh"}]
+        return []
+
+    def desktop(self):
+        _, output = run(["/usr/bin/systemctl", "show", "pi4-desktop.service",
+                         "--property=ActiveState,InvocationID"])
+        values = dict(line.split("=", 1) for line in output.splitlines() if "=" in line)
+        generation = values.get("InvocationID", "")
+        if values.get("ActiveState") == "active" and re.fullmatch("[0-9a-f]{32}", generation):
+            return {"id": "desktop-" + generation, "name": "Desktop", "protocol": "vnc"}
+        return None
+
+    def desktop_listening(self):
+        # Inspect the kernel listener table instead of opening VNC connections:
+        # no failed authentication attempts and no broader socket permissions.
+        with open("/proc/net/tcp", encoding="ascii") as sockets:
+            for line in sockets:
+                fields = line.split()
+                if len(fields) > 3 and fields[1] == DESKTOP_LISTENER and fields[3] == "0A":
+                    return True
+        return False
+
+    def shells(self):
+        code, output = self.tmux("list-sessions", "-F", "#{session_id} #{session_name}", allow_failure=True)
+        if code:
+            if not TMUX.exists():
+                return []
+            # An empty server is normal after the last shell exits.
+            _, state = run(["/usr/bin/systemctl", "show", "pi4-session-tmux.service",
+                            "--property=ActiveState", "--value"])
+            if state.strip() != "active":
+                return []
+            if not output:
+                _, count = self.tmux("display-message", "-p", "#{server_sessions}")
+                if count.strip() == "0":
+                    return []
+            raise RuntimeError("Session inventory unavailable")
+        names = []
+        for line in output.splitlines():
+            match = re.fullmatch(r"\$([0-9]+) pi4-([0-9a-f]{32})", line)
+            if match:
+                names.append((int(match[1]), match[2]))
+        if len(names) > MAX_SESSIONS:
+            raise RuntimeError("Session inventory exceeds limit")
+        return [{"id": "shell-" + identity, "name": "Shell " + str(number + 1), "protocol": "ssh"}
+                for number, identity in sorted(names)]
+
+    def list(self):
+        desktop = self.desktop()
+        return ([desktop] if desktop else []) + self.legacy() + self.shells()
+
+    def create(self, kind):
+        if kind == "desktop":
+            current = self.desktop()
+            if current:
+                return current
+            run(["/usr/bin/systemctl", "start", "pi4-desktop.service"])
+            deadline = time.monotonic() + 5
+            while True:
+                current = self.desktop()
+                if current and self.desktop_listening():
+                    return current
+                if time.monotonic() >= deadline:
+                    raise RuntimeError("Desktop did not become ready")
+                time.sleep(.05)
+        if kind != "shell":
+            raise ValueError("Invalid session kind")
+        if len(self.shells()) >= MAX_SESSIONS:
+            raise ValueError("Too many sessions")
+        run(["/usr/bin/systemctl", "start", "pi4-session-tmux.service"])
+        identity = uuid.uuid4().hex
+        self.tmux("new-session", "-d", "-s", "pi4-" + identity, "-c", "/home/kali")
+        for session in self.shells():
+            if session["id"] == "shell-" + identity:
+                return session
+        raise RuntimeError("Shell did not start")
+
+    def delete(self, identifier):
+        match = ID.fullmatch(identifier)
+        if not match:
+            raise ValueError("Invalid session identifier")
+        if identifier == LEGACY_ID:
+            if self.legacy():
+                self.tmux("kill-session", "-t", "=pi4", allow_failure=True, socket_path=LEGACY)
+                if self.legacy():
+                    raise RuntimeError("Shell did not stop")
+            return
+        if match[1] == "desktop":
+            current = self.desktop()
+            if current and current["id"] == identifier:
+                run(["/usr/bin/systemctl", "stop", "pi4-desktop.service"])
+                remaining = self.desktop()
+                if remaining and remaining["id"] == identifier:
+                    raise RuntimeError("Desktop did not stop")
+        else:
+            # Exact target syntax prevents tmux's prefix matching from ending a
+            # different shell. A stale ID is an idempotent no-op, never a create.
+            self.tmux("kill-session", "-t", "=pi4-" + match[2], allow_failure=True)
+            if any(session["id"] == identifier for session in self.shells()):
+                raise RuntimeError("Shell did not stop")
+
+
+def dispatch(request, sessions):
+    if not isinstance(request, dict):
+        raise ValueError("Invalid request")
+    if request == {"action": "list"}:
+        return {"sessions": sessions.list()}
+    if set(request) == {"action", "kind"} and request["action"] == "create":
+        return {"session": sessions.create(request["kind"])}
+    if set(request) == {"action", "id"} and request["action"] == "delete" and isinstance(request["id"], str):
+        sessions.delete(request["id"])
+        return {"ok": True}
+    raise ValueError("Invalid request")
+
+
+def receive(connection):
+    data = bytearray()
+    while not data.endswith(b"\n"):
+        block = connection.recv(min(4096, MAX_MESSAGE + 1 - len(data)))
+        if not block:
+            raise ValueError("Incomplete request")
+        data.extend(block)
+        if len(data) > MAX_MESSAGE:
+            raise ValueError("Request too large")
+    return json.loads(data)
+
+
+def encode(value):
+    data = json.dumps(value, separators=(",", ":"), ensure_ascii=True).encode() + b"\n"
+    if len(data) > MAX_MESSAGE:
+        raise ValueError("Response too large")
+    return data
+
+
+def notify_ready():
+    address = os.environ.get("NOTIFY_SOCKET")
+    if address:
+        if address.startswith("@"):
+            address = "\0" + address[1:]
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as notification:
+            notification.connect(address)
+            notification.sendall(b"READY=1")
+
+
+def serve():
+    if os.getuid() != 0:
+        raise PermissionError("Daemon requires root")
+    web = pwd.getpwnam("pi4-web")
+    kali = pwd.getpwnam("kali")
+    directory = TMUX.parent
+    directory.mkdir(mode=0o700, exist_ok=True)
+    if directory.is_symlink() or not directory.is_dir():
+        raise RuntimeError("Invalid tmux directory")
+    os.chown(directory, kali.pw_uid, kali.pw_gid)
+    directory.chmod(0o700)
+    CONTROL.unlink(missing_ok=True)
+    sessions = Sessions()
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
+        server.bind(str(CONTROL))
+        os.chown(CONTROL, 0, web.pw_gid)
+        CONTROL.chmod(0o660)
+        server.listen(8)
+        notify_ready()
+        while True:
+            connection, _ = server.accept()
+            with connection:
+                connection.settimeout(12)
+                _, uid, _ = struct.unpack("3i", connection.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+                if uid not in (0, web.pw_uid):
+                    continue
+                try:
+                    response = dispatch(receive(connection), sessions)
+                except (ValueError, TypeError, RuntimeError, OSError, subprocess.TimeoutExpired):
+                    response = {"error": "Session operation failed"}
+                try:
+                    connection.sendall(encode(response))
+                except (OSError, ValueError):
+                    pass
+
+
+def main(arguments):
+    if arguments == ["--wait-tmux"]:
+        deadline = time.monotonic() + 5
+        while True:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
+                try:
+                    probe.connect(str(TMUX))
+                    return 0
+                except OSError:
+                    if time.monotonic() >= deadline:
+                        raise
+                    time.sleep(.02)
+    if arguments == ["--serve"]:
+        serve()
+        return 0
+    if arguments == ["list"]:
+        request = {"action": "list"}
+    elif len(arguments) == 2 and arguments[0] == "create" and arguments[1] in ("shell", "desktop"):
+        request = {"action": "create", "kind": arguments[1]}
+    elif len(arguments) == 2 and arguments[0] == "delete" and ID.fullmatch(arguments[1]):
+        request = {"action": "delete", "id": arguments[1]}
+    else:
+        raise ValueError("Invalid arguments")
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.settimeout(12)
+        client.connect(str(CONTROL))
+        client.sendall(encode(request))
+        response = receive(client)
+    if not isinstance(response, dict) or "error" in response:
+        raise RuntimeError("Session operation failed")
+    sys.stdout.buffer.write(encode(response))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired):
+        print("Pi session service unavailable", file=sys.stderr)
+        sys.exit(1)

@@ -1,0 +1,272 @@
+TOOL: sqlmap – SQL-Injection im eigenen Labor prüfen und Sitzungen auswerten
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+Einen gewählten Eingabeparameter einer eigenen Laborapp auf SQL-Injection prüfen.
+Gespeicherte eigene Sitzungen anschließend ausdrücklich offline nachvollziehen.
+
+VORAUSSETZUNGEN:
+Installiertes sqlmap; aktive Übungen benötigen eine rücksetzbare eigene Laborapp.
+Für Offline-Abfragen eine eigene Sitzungskopie zur gleichen Ziel-URL bereithalten.
+
+GRUNDLAGEN:
+SQL-Injection entsteht, wenn Eingabedaten die Struktur einer Datenbankabfrage ändern.
+Die Ursache liegt in der Anwendung, etwa einer unsicheren SQL-Zusammensetzung.
+sqlmap automatisiert verschiedene Prüfstrategien und speichert Erkenntnisse lokal.
+Eine aktive Erkennung sendet veränderte HTTP-Anfragen; das kann die App belasten.
+
+Boolean-based vergleicht unterschiedliche fachliche Antwortzustände.
+Time-based beurteilt gezielt ausgelöste Verzögerungen und braucht stabile
+Messbedingungen.
+Error-based nutzt aussagekräftige Datenbankfehler.
+Nicht jede Strategie passt zu jeder Anwendung; mehr Strategien sind kein Selbstzweck.
+Für den Einstieg wird ein eigener reversibler Datensatz nur auf einem Parameter geprüft.
+
+-u setzt die URL, -p benennt den ausdrücklich zu prüfenden Parameter.
+--level bestimmt Prüfumfang und zusätzliche Eingabestellen.
+--risk betrifft die Art potenziell eingreifender Tests und ist kein Risikofreibrief.
+Ein niedrig gewählter Wert macht eine fremde oder produktive App nicht zum Labor.
+
+--offline hat bei sqlmap eine besondere Bedeutung: nur vorhandene Sitzungsdaten,
+keine neuen Verbindungsversuche. Das ist anders als Commixs gleichnamiger Schalter.
+Eine alte erfolgreiche Sitzung beweist keine aktuelle Verwundbarkeit.
+
+PLATZHALTER:
+lab/sqlmap.sqlite: eigene bestehende Sitzungsdatenbank.
+127.0.0.1:8080/?id=1: ursprüngliches eigenes Laborziel der Sitzung.
+
+SCHNELLSTART:
+1. Eigene isolierte, bewusst verwundbare Laborapp mit synthetischen Daten verwenden.
+2. Einen gültigen id-Wert und eine stabile Antwort manuell nachweisen.
+3. Gewünschten Parameter und höchstens eine einfache Prüfmethode auswählen.
+4. Den ersten aktiven Lauf beobachten und unerwartete Folgeaktionen ablehnen.
+5. Requestbeleg und identifizierten Parameter dokumentieren.
+6. Sitzungskopie später mit --offline lesen.
+7. Nach Appkorrektur einen neuen Vergleichsfall statt nur alten Cache verwenden.
+
+BEISPIELE:
+# Genaue lokale Version feststellen.
+  $ sqlmap --version
+
+# Ausführliche Optionshilfe lesen.
+  $ sqlmap -hh
+
+# Sitzungsstand zur ursprünglichen Labor-URL ohne Verbindung laden.
+  $ sqlmap --offline -u 'http://127.0.0.1:8080/?id=1' -s lab/sqlmap.sqlite
+
+# Bereits gespeicherten Datenbankbanner offline erneut abfragen.
+  $ sqlmap --offline -u 'http://127.0.0.1:8080/?id=1' -s lab/sqlmap.sqlite --banner
+
+# Den Offline-Ladevorgang ausführlicher protokollieren.
+  $ sqlmap --offline -u 'http://127.0.0.1:8080/?id=1' -s lab/sqlmap.sqlite -v 2
+
+FORTGESCHRITTEN:
+Begrenzter aktiver Labortest:
+Die einfachen Beispiele oben lesen Sitzungen offline.
+Für eine neue Erkennung ist die rücksetzbare eigene App Voraussetzung.
+Kein produktiver Datenbestand und keine reale Anmeldung gehören in diese Übung.
+
+# Nur id mit antwortbasiertem Vergleich und niedriger Last prüfen.
+  $ sqlmap -u 'http://127.0.0.1:8080/?id=1' -p id \
+    --technique=B --level=1 --risk=1 --threads=1 --delay=1
+
+Auf Fragen bewusst antworten und angebotene weitergehende Aktionen nicht blind wählen.
+Ein positiver Eingabefund genügt für diese Übung; keine Tabelleninhalte exportieren.
+Die Zahl der Anfragen und verwendete Technik zum Befund notieren.
+
+Eigener POST-Fall:
+Zuerst einen tatsächlich funktionierenden Request aus dem Laborbrowser erfassen.
+Formparameter und Session-/CSRF-Werte nicht durcheinanderbringen.
+Der gleiche Parametername in Query und Body sind getrennte Eingabestellen.
+
+# Den eigenen Formularparameter ausschließlich im POST-Body prüfen.
+  $ sqlmap -u 'http://127.0.0.1:8080/suche' --data='id=1' -p id \
+    --technique=B --level=1 --risk=1 --threads=1 --delay=1
+
+Requestdatei:
+-r lädt eine vollständige eigene rohe HTTP-Anfrage aus Datei.
+Damit lassen sich Host, Methode und Body zusammen dokumentieren.
+Die Datei kann Sitzungsgeheimnisse enthalten; nur synthetische Testdaten verwenden.
+
+# Den Parameter einer eigenen Requestdatei im Labor prüfen.
+  $ sqlmap -r lab/request.txt -p id --technique=B --level=1 --risk=1
+
+Cache und Wiederholungen:
+Ein resumed-Hinweis bezeichnet geladene Erkenntnisse statt eine neue Bestätigung.
+Für einen Korrekturtest eine gesonderte frische Sitzungs-/Ausgabeumgebung verwenden.
+Nicht die einzige alte Sitzung löschen, um einen neuen Lauf zu erzwingen.
+--offline kann nur vorhandene Werte anzeigen; unbekannte Daten bleiben unbekannt.
+--banner ist eine Datenbankinformation und kein vollständiger fachlicher Nachweis.
+
+HTTP-Requestdatei verstehen:
+lab/request.txt ist kein sqlmap-Skript, sondern der eigene rohe HTTP-Request.
+Eine kleine selbst verfasste Datei kann so aussehen; die Leerzeile gehört dazu:
+  POST /suche HTTP/1.1
+  Host: 127.0.0.1:8080
+  Content-Type: application/x-www-form-urlencoded
+
+  id=1
+Die App muss genau diese Route und dieses Eingabeformat tatsächlich unterstützen.
+Eine aus Burp exportierte Anfrage kann weitere Header und Testcookies enthalten.
+Host und Port dürfen nicht mehr auf eine andere Umgebung zeigen.
+Ein unverändertes Replay sollte dieselbe normale Laborantwort liefern.
+Erst danach die ausdrücklich gewählte Eingabestelle automatisch variieren lassen.
+Ein alleiniger URL-Text oder JSON-Export einer Proxyhistory ist keine rohe Anfrage.
+
+GET und POST mit gleichem Namen:
+Bei /suche?id=1 und zusätzlichem Body id=2 muss die App ihr Verhalten festlegen.
+Manche Frameworks bevorzugen einen Ort oder fassen Werte zusammen.
+-p id wählt den Namen; --param-filter=POST begrenzt auf den Eingabeort.
+Mit den niedrig gewählten Prüfumfängen und einer bekannten normalen Anfrage beginnen.
+
+# Bei doppeltem Namen nur die eigene POST-Eingabestelle auswählen.
+  $ sqlmap -u 'http://127.0.0.1:8080/suche?id=1' --data='id=2' \
+    -p id --param-filter=POST --technique=B --level=1 --risk=1 \
+    --threads=1 --delay=1 --timeout=10 --retries=1
+
+JSON ist kein URL-kodiertes Formular:
+Ein JSON-Endpunkt braucht passenden Content-Type und syntaktisch gültigen Body.
+Ein numerischer Wert 1 und der String "1" können in der App verschieden wirken.
+Zuerst die tatsächliche eigene API-Anfrage im Proxy lesen.
+sqlmaps Rückfragen zur JSON-Verarbeitung bewusst prüfen.
+Für den ersten Versuch keine verschachtelten Felder oder Arrays verwenden.
+Nur die bereits im eigenen Labor vorhandene API nutzen; kein Endpunkt wird hier
+erstellt.
+
+# Den bekannten id-Parameter einer eigenen JSON-Route eng prüfen.
+  $ sqlmap -u 'http://127.0.0.1:8080/api/suche' \
+    --data='{"id":1}' -H 'Content-Type: application/json' -p id \
+    --technique=B --level=1 --risk=1 --threads=1 --delay=1
+
+Antwortvergleich begründen:
+Boolean-based funktioniert nur mit verlässlich unterscheidbaren Zuständen.
+Eine eigene Laborseite kann bei vorhandenem Datensatz Laborfund anzeigen,
+bei einem gültigen, aber nicht vorhandenen Wert dagegen Kein Laborfund.
+Beide normalen Zustände zuerst unabhängig von sqlmap manuell beobachten.
+--string setzt ein erwartetes positives Textmerkmal; --not-string ein negatives.
+Ein Merkmal darf nicht schon im Menü, JavaScript oder reflektierten Request stehen.
+Eine falsche Entscheidungshilfe erzeugt falsche Sicherheit oder falsche Treffer.
+--text-only reduziert HTML-Einflüsse, löst aber keine fachlich instabile Anwendung.
+--code eignet sich nur, wenn der Status tatsächlich die beiden Zustände unterscheidet.
+Nicht alle Vergleichsschalter gleichzeitig einschalten und damit die Ursache verdecken.
+
+Sauberer neuer Prüflauf:
+Für Zustand vor und nach einer Korrektur getrennte Ausgabeordner verwenden.
+Die gewählten Ordner müssen neue eigene Arbeitsorte sein, keine fremden Belege.
+--output-dir trennt die Arbeitsdaten, -t schreibt den tatsächlichen HTTP-Verkehr.
+Eine bereits gefüllte Ausgabeumgebung ist nicht allein durch neuen Lognamen frisch.
+--fresh-queries ignoriert zwischengespeicherte Abfrageergebnisse;
+es setzt nicht sämtliche bereits bekannten Injektionsinformationen neu auf.
+--flush-session verändert den vorhandenen Cache und ist kein Ersatz für Belegsicherung.
+Hier wird der alte Zustand deshalb erhalten und ein neuer Ordner verwendet.
+
+# Eigenen frischen Kontrolllauf mit vollständigem Verkehrsbeleg ablegen.
+  $ sqlmap -u 'http://127.0.0.1:8080/?id=1' -p id \
+    --technique=B --level=1 --risk=1 --threads=1 --delay=1 \
+    --output-dir=ausgabe/sqlmap-nach-fix -t ausgabe/sqlmap-nach-fix-http.txt
+
+Nachweis ohne Datensammlung:
+Ein Eingabefund beantwortet bereits, ob Daten die Abfragestruktur beeinflussen können.
+Datenbankbanner, Betriebssystemannahme und konkrete Schwachstelle sind getrennte
+Aussagen.
+Tabelleninhalte, Benutzerkonten und Zugangsdaten sind für diese Lernfrage unnötig.
+Die Korrektur liegt in gebundenen Parametern und passenden Datenbankrechten.
+Nur Sonderzeichen zu löschen schützt nicht zuverlässig vor allen Eingabevarianten.
+Der normale gültige Suchfall muss nach der Korrektur weiterhin funktionieren.
+Ein Test mit Boolean-Technik beurteilt keine ungetesteten zeit- oder fehlerbasierten
+Pfade.
+
+OPTIONEN:
+--offline   Ausschließlich gespeicherte Daten verwenden.
+-u URL      Ursprüngliche Ziel-URL für die Sitzungszuordnung angeben.
+-s DATEI    Vorhandene Sitzungsdatenbank laden.
+--banner    Banner abfragen; hier nur bei vorhandenem Offline-Cache sinnvoll.
+-v N        Detailgrad der Meldungen festlegen.
+-hh         Vollständige Optionshilfe anzeigen.
+--version   Installierte Version ausgeben.
+-r DATEI    Eigene vollständige HTTP-Anfrage statt nur einer URL laden.
+-p NAME     Gewünschten Parameternamen auswählen.
+--param-filter ORT  Eingabeort wie GET oder POST begrenzen.
+--technique B       Boolean-based Tests auswählen; keine Last-/Vollständigkeitszusage.
+--level N / --risk N  Prüfumfang und Testarten getrennt steuern.
+--delay SEK / --threads N  Anfrageabstand und Parallelität bestimmen.
+--output-dir PFAD   Eigene Sitzung und Ergebnisse getrennt ablegen.
+-t DATEI    HTTP-Verkehr mit möglichen synthetischen Sitzungstokens sichern.
+
+AUSGABEN LESEN:
+Illustrative eigene Befundstruktur:
+  Parameter: id (GET)
+  Type: boolean-based
+  Status: als möglicherweise injizierbar bestätigt oder nicht bestätigt
+GET benennt den Eingabeort, nicht automatisch jede id-Stelle der Anwendung.
+Ein resumed-Ergebnis stammt aus gespeicherter Sitzung.
+Eine Datenbankvermutung kann schwächer belegt sein als der Eingabefehler selbst.
+Abbruch, Verbindungsfehler und negativer abgeschlossener Test sind verschiedene
+Zustände.
+Hier werden keine echten Payload- oder Datenbankinhalte als Übungsausgabe benötigt.
+Ein vollständiger Bericht nennt auch getestete Technik und unbehandelte Parameter.
+Eine Meldung parameter appears to be injectable bezeichnet einen Erkennungshinweis.
+Prüfort, Technik, bestätigter Request und Serverkontext gehören gemeinsam zum Befund.
+Die Ausgabe nicht gekürzt so zitieren, dass resumed wie eine frische Messung wirkt.
+
+FEHLERDIAGNOSE:
+Target URL content is not stable:
+Zufallswerte, Zeitfelder, Sprache, Sitzung und dynamische Daten prüfen.
+Eine stabile Testseite wählen statt Ergebnisse durch immer mehr Last zu erzwingen.
+
+Parameter appears to be not dynamic:
+Ändern sich eigene gültige Eingaben überhaupt sichtbar?
+Ein ignorierter Parameter eignet sich nicht als erwarteter Positivfall.
+
+401/403 oder Loginredirect:
+Sitzung und CSRF-Baseline erneuern.
+Kein Passwortangriff als Ersatz für die autorisierte Laborsitzung.
+
+Connection timeout:
+Eigene App und Datenbankzustand prüfen.
+Zeitbasierte Methoden nicht mit allgemeiner Netzinstabilität verwechseln.
+
+Offline liefert keinen Banner:
+Der Wert wurde vermutlich nicht gespeichert oder die Sitzung passt nicht.
+Offline wird absichtlich nichts nachgeladen.
+
+Nach Fix immer noch alter Treffer:
+resumed-Meldungen beachten und frische Vergleichssitzung verwenden.
+Originalbeleg dabei als Historie behalten.
+
+Requestdatei wird nicht erkannt:
+Requestzeile, Hostheader und Leerzeile vor dem Body prüfen.
+Datei mit einem lesenden Textviewer kontrollieren; kein Proxy-JSON als -r übergeben.
+
+JSON-Endpunkt liefert immer 400:
+Bodyformat und Content-Type gegen die funktionierende eigene Baseline vergleichen.
+Ein Parserfehler der App ist kein positiver SQL-Injection-Nachweis.
+
+Bekannter Positivfall bleibt negativ:
+Eigene Datenbankanbindung, ausgewählten Parameter und erreichbare Codestrecke prüfen.
+Ein erzwungenes falsches --dbms oder falsches Textmerkmal kann den Test verfälschen.
+
+ARBEITSABLAUF:
+1. Eigenes isoliertes Labor und synthetischen Ausgangsdatensatz dokumentieren.
+2. Stabile normale Anfrage und erwartete Antwort aufnehmen.
+3. Genau einen Parameter mit niedrigem Umfang aktiv prüfen.
+4. Positivhinweis durch Request-/Serverbeobachtung fachlich bestätigen.
+5. Beim ersten ausreichenden Nachweis stoppen; keine Datensammlung anhängen.
+6. Ursache im eigenen Code durch parametrisierte Abfrage korrigieren.
+7. Dieselbe Funktion mit frischer Sitzung und normaler Regression nachprüfen.
+8. Alten Befund offline reproduzierbar erhalten.
+9. Aktiv neu bestätigte, nur gecachte und nicht geprüfte Aussagen getrennt ausweisen.
+
+GRENZEN:
+Fehlende Cachewerte werden offline nicht neu ermittelt. Weglassen von --offline
+ändert das Verhalten entscheidend. Alte Befunde sind kein aktueller Nachweis.
+Sitzungsdaten und Berichtskopien können sensible Informationen enthalten.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ sqlmap -hh
+
+QUELLEN:
+https://github.com/sqlmapproject/sqlmap/wiki/Usage
+https://www.kali.org/tools/sqlmap/
+Geprüft: 2026-10-23

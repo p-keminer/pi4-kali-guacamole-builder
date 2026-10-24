@@ -12,9 +12,9 @@ const {spawnSync} = require('node:child_process');
 const war = process.argv[2] || path.resolve(__dirname, '../../build/evidence/remote-upstream/guacamole-1.6.0.war');
 const python = process.env.PYTHON || (process.platform === 'win32' ? 'py' : 'python3');
 const args = (process.platform === 'win32' && !process.env.PYTHON) ? ['-3'] : [];
-const extraction = spawnSync(python, [...args, '-c', 'import sys,zipfile,json; z=zipfile.ZipFile(sys.argv[1]); print(json.dumps([z.read(p).decode() for p in ["app/login/directives/login.js","app/client/directives/guacClientNotification.js","app/home/templates/home.html","app/form/controllers/passwordFieldController.js","app/form/templates/passwordField.html","guacamole-common-js/modules/Keyboard.js","app/index/controllers/indexController.js","jquery.min.js"]]))', war], {encoding: 'utf8'});
+const extraction = spawnSync(python, [...args, '-c', 'import sys,zipfile,json; z=zipfile.ZipFile(sys.argv[1]); print(json.dumps([z.read(p).decode() for p in ["app/login/directives/login.js","app/client/directives/guacClientNotification.js","app/home/templates/home.html","app/form/controllers/passwordFieldController.js","app/form/templates/passwordField.html","guacamole-common-js/modules/Keyboard.js","app/index/controllers/indexController.js","jquery.min.js","app/home/templates/connection.html","app/groupList/types/GroupListItem.js","app/navigation/types/ClientIdentifier.js"]]))', war], {encoding: 'utf8'});
 assert.equal(extraction.status, 0, extraction.stderr || extraction.error?.message);
-const [upstream, upstreamNotification, upstreamHome, upstreamPasswordController, upstreamPasswordTemplate, upstreamKeyboard, upstreamIndex, upstreamJQuery] = JSON.parse(extraction.stdout);
+const [upstream, upstreamNotification, upstreamHome, upstreamPasswordController, upstreamPasswordTemplate, upstreamKeyboard, upstreamIndex, upstreamJQuery, upstreamConnection, upstreamGroupListItem, upstreamClientIdentifier] = JSON.parse(extraction.stdout);
 const extension = fs.readFileSync(path.join(__dirname, 'resources/pi4.js'), 'utf8');
 
 function invoke(injected, services) {
@@ -287,24 +287,65 @@ for (const eventLayer of ['native', 'jquery']) test(`Space restores exactly one 
     keyboard.reset();
 });
 
-test('removing the native Home filter preserves its unfiltered connection list and recent-history setting', () => {
+test('Home keeps native access links and history while adding the persistent session launchers', () => {
     const runs = [];
-    const module = {requires: [], directive() { return this; }, constant() { return this; }, run(value) { runs.push(value); return this; }, config() { return this; }};
+    const module = {requires: [], factory() { return this; }, directive() { return this; }, constant() { return this; }, run(value) { runs.push(value); return this; }, config() { return this; }};
     vm.runInNewContext(extension, {angular: {module: () => module}});
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'resources/sessions.js'), 'utf8'), {angular: {module: () => module}});
     const homePath = 'app/home/templates/home.html';
-    const templates = new Map([[homePath, upstreamHome]]);
+    const connectionPath = 'app/home/templates/connection.html';
+    const templates = new Map([[homePath, upstreamHome], [connectionPath, upstreamConnection]]);
+    const storage = new Map([['GUAC_RECENT_CONNECTIONS', 'preserved-history']]);
     const services = {
-        preferenceService: {}, localStorageService: {},
-        $window: {matchMedia: () => ({matches: false})},
+        preferenceService: {}, localStorageService: storage,
+        $window: {matchMedia: () => ({matches: false}), addEventListener() {}},
+        $document: [{addEventListener() {}}], guacClientManager: {getManagedClients: () => ({})},
+        ManagedClient: {updateThumbnail() { assert.fail('Home initialization must not capture a display'); }},
         $templateCache: {get: key => templates.get(key), put: (key, value) => templates.set(key, value)}
     };
-    invoke(runs[0], services);
+    runs.forEach(run => invoke(run, services));
     const home = templates.get(homePath);
     assert.ok(!home.includes('guac-group-list-filter'));
     assert.ok(!home.includes('filteredRootConnectionGroups'));
     assert.match(home, /<guac-group-list\s+connection-groups="rootConnectionGroups"/);
-    assert.ok(home.includes('ng-show="isRecentConnectionsVisible()"'));
-    assert.equal((home.match(/<guac-user-menu>/g) || []).length, 2);
-    invoke(runs[0], services);
+    assert.ok(!home.includes('guac-recent-connections'));
+    assert.ok(!home.includes('section-header-recent-connections'));
+    assert.equal((home.match(/<guac-user-menu>/g) || []).length, 1);
+    assert.equal(storage.get('GUAC_RECENT_CONNECTIONS'), 'preserved-history');
+    const connection = templates.get(connectionPath);
+    assert.ok(connection.includes('ng-href="{{ item.getClientURL() }}"'));
+    assert.equal(connection, upstreamConnection.replace('class="home-connection"',
+        'class="home-connection" pi4-session-launcher')
+        + '<pi4-active-sessions item="item"></pi4-active-sessions>');
+
+    // Use Guacamole's actual identity/URL generators, including datasource.
+    const factories = {}, types = {};
+    const angular = {module: () => ({factory(name, value) { factories[name] = value; }})};
+    vm.runInNewContext(upstreamClientIdentifier, {angular});
+    vm.runInNewContext(upstreamGroupListItem, {angular});
+    const injector = {get(name) {
+        if (name === '$window') return {btoa: value => Buffer.from(value, 'binary').toString('base64')};
+        if (name === 'authenticationService') return {};
+        if (name === 'ConnectionGroup') return {};
+        return types[name];
+    }};
+    types.ClientIdentifier = invoke(factories.ClientIdentifier, {$injector: injector});
+    types.GroupListItem = invoke(factories.GroupListItem, {$injector: injector});
+    const make = (identifier, dataSource = 'xml') => new types.GroupListItem({
+        type: 'connection', dataSource, identifier, name: identifier});
+    const target = item => 'pi4-access-' + item.getClientIdentifier();
+    const desktop = make('Desktop'), shell = make('Shell');
+    assert.notEqual(target(desktop), target(shell));
+    assert.equal(target(make('Desktop')), target(desktop));
+    assert.notEqual(target(make('Desktop', 'another-source')), target(desktop));
+    for (const item of [desktop, shell]) {
+        assert.match(target(item), /^pi4-access-[A-Za-z0-9_-]+$/);
+        const address = new URL(item.getClientURL(), 'https://pi4/remote/');
+        assert.equal(address.origin, 'https://pi4');
+        assert.equal(address.pathname, '/remote/');
+        assert.match(address.hash, /^#\/client\//);
+    }
+    runs.forEach(run => invoke(run, services));
     assert.equal(templates.get(homePath), home);
+    assert.equal(templates.get(connectionPath), connection);
 });

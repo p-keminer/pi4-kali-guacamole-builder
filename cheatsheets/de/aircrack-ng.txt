@@ -1,0 +1,208 @@
+TOOL: aircrack-ng – Eigenen WPA2-Mitschnitt offline mit Testpassphrasen prüfen
+KATEGORIE: WLAN und Funkanalyse
+
+ZWECK:
+Prüft eine eigene Wortliste gegen einen passenden WPA/WPA2-Personal-Handshake.
+Die gezeigten Aufrufe lesen gespeicherte Aufnahmen und senden keine Funkpakete.
+
+VORAUSSETZUNGEN:
+Aircrack-ng und eigene vollständige Aufnahme eines WPA2-Personal-Labornetzes.
+lab/passphrasen.txt enthält wenige eigene synthetische Testpassphrasen.
+Ein korrekter Handshake muss vorhanden sein; hier wird keiner aktiv erzwungen.
+
+GRUNDLAGEN:
+WPA2-Personal leitet Schlüsselmaterial aus Passphrase und Netzname ab.
+Der vierteilige Handshake enthält Material zur Überprüfung einer geratenen Passphrase.
+Offline-Prüfung berechnet Kandidaten lokal und vergleicht sie mit dieser Aufnahme.
+Sie fragt den Access Point dabei nicht erneut nach einem Passwort.
+
+Eine Wörterliste enthält Kandidaten, keine bereits bestätigten Schlüssel.
+Ein nicht enthaltener richtiger Wert kann nicht als Treffer erscheinen.
+Die Übung verwendet wenige selbst gewählte synthetische Passphrasen.
+Ein vollständiger und zum Labor-AP passender Handshake ist Voraussetzung.
+Nicht jede beliebige EAPOL-Sammlung stammt aus derselben gültigen Verbindung.
+
+SSID ist der Netzname; BSSID identifiziert eine konkrete AP-Funkschnittstelle.
+Mehrere APs können dieselbe SSID tragen.
+Deshalb vor der Auswertung die eigene BSSID und den exakten Namen kontrollieren.
+-a 2 wählt das WPA/WPA2-Verfahren.
+-p begrenzt CPU-Nutzung, nicht die Anzahl der Kandidaten.
+WPA3-SAE und Enterprise-Verfahren sind andere Prüfmodelle.
+
+PLATZHALTER:
+lab/wlan.cap: eigene Aufnahme; LabNet: exakter WLAN-Name des eigenen AP.
+02:00:00:00:00:10: Beispiel-BSSID; durch die des eigenen Labor-AP ersetzen.
+ausgabe/ besteht; Ergebnisdateien können die Testpassphrase im Klartext enthalten.
+
+SCHNELLSTART:
+1. Eigene bereits vorhandene Aufnahme eines rücksetzbaren WPA2-Labors verwenden.
+2. SSID und BSSID gegen den eigenen AP-Bestand prüfen.
+3. Kleine Liste mit bekanntem eigenen Positivwert und harmlosen Negativwerten anlegen.
+4. Einen CPU-begrenzten Offlineversuch ausführen.
+5. Treffer mit dem selbst gesetzten Laborpasswort vergleichen.
+6. Danach denselben Fall ohne den richtigen Kandidaten als Negativkontrolle betrachten.
+7. Keine Aufnahme durch Deauthentifizierung oder fremde Sitzungen erzwingen.
+
+BEISPIELE:
+  # Eigene kleine Wortliste gegen den Handshake des benannten Labornetzes prüfen
+  $ aircrack-ng -a 2 -e LabNet -w lab/passphrasen.txt -p 1 lab/wlan.cap
+  # Bei gleichen WLAN-Namen die eigene BSSID ausdrücklich auswählen
+  $ aircrack-ng -a 2 -b 02:00:00:00:00:10 -w lab/passphrasen.txt -p 1 lab/wlan.cap
+  # Einen gefundenen eigenen Testschlüssel in eine separate Datei schreiben
+  $ aircrack-ng -a 2 -e LabNet -w lab/passphrasen.txt -p 1 -l ausgabe/lab-schluessel.txt lab/wlan.cap
+  # Unterstützte Optionen der tatsächlich installierten Version lesen
+  $ aircrack-ng --help
+
+FORTGESCHRITTEN:
+Eigene Testliste:
+Die Beispiele sind für einen AP, dessen Passphrase selbst gesetzt und bekannt ist.
+Eine Positivkontrolle zeigt, ob Aufnahme und Datenweg grundsätzlich zusammenpassen.
+
+# Drei eigene synthetische Kandidaten als kleine Übungsliste schreiben.
+  $ printf '%s\n' LaborFalsch2026 LaborPasswort2026 AndererLabwert \
+    > lab/passphrasen.txt
+
+Nur wenn das selbst gesetzte Passwort tatsächlich LaborPasswort2026 lautet,
+ist ein entsprechender Treffer der erwartete Positivfall.
+Diese Werte sind reine Übungsdaten und keine Empfehlung für reale Zugangsdaten.
+
+# Den eigenen AP anhand seiner BSSID in vorhandener Datei auswählen.
+  $ aircrack-ng -a 2 -b 02:00:00:00:00:10 \
+    -w lab/passphrasen.txt -p 1 lab/wlan.cap
+
+Negativkontrolle:
+Die richtige eigene Passphrase aus einer zweiten Liste weglassen.
+Der negative Lauf zeigt nur, dass diese begrenzte Liste keinen Treffer erzeugt.
+Er beweist weder allgemeine Passwortstärke noch fehlende Verwundbarkeit des Netzwerks.
+
+Last und Reproduzierbarkeit:
+CPU-Optimierungen können die Geschwindigkeit auf verschiedenen Geräten ändern.
+--simd-list zeigt tatsächlich unterstützte Varianten.
+Nicht pauschal x86-Optimierungen auf einen Pi übertragen.
+Baucomputerlast und Temperatur beeinflussen den Durchsatz.
+Neben laufendem Imagebau keine zusätzlichen CPU-Benchmarks starten.
+
+Ergebnisdatei:
+-l kann den gefundenen Wert in Klartext schreiben.
+Die Datei enthält trotz synthetischem Test dieselbe Art vertraulichen Ergebnisses
+wie ein echter Auditbericht. Zugriff begrenzen und nicht mit Screenshots verteilen.
+Aufnahmehash, Liste, Toolversion und Zielauswahl zum Prüfergebnis halten.
+
+Was beim WPA2-Test tatsächlich geschieht:
+Der gezeigte Modus prüft Kandidaten gegen einen bereits aufgezeichneten Austausch.
+Er meldet sich dabei nicht am Access Point an und schickt selbst keine Funkpakete.
+SSID und Passphrase fließen in die WPA2-PSK-Schlüsselableitung ein.
+Gleiche Passphrase bei einem anderen SSID-Namen ist daher kein identischer Prüffall.
+BSSID wählt den konkreten AP aus, SSID den zugehörigen Netznamen.
+Ein unvollständiger, vermischter oder fremder Austausch kann keinen passenden Test
+liefern.
+Die Suite umfasst mehrere Programme; dieser Offlineaufruf startet keine Aufnahme.
+
+Geeignete Übungsaufnahme:
+Eigenen Labor-AP mit selbst festgelegter synthetischer WPA2-Passphrase benutzen.
+Auf dem geschützten separaten Captureadapter passiv eine normale eigene Verbindung
+beobachten, die der eigene Client regulär aufbaut.
+Kein Deauthentifizieren und kein Trennen anderer Clients als Vorbereitung einsetzen.
+Die vorhandene Aufnahme mit bekannten AP-Daten und ihrem Zeitpunkt dokumentieren.
+Vor einer Kopie den Captureprozess sauber beenden.
+Eine EAPOL-Zeile allein beweist noch keinen zusammengehörigen vollständigen Austausch.
+Die Auswahl im Tool und der bekannte eigene Kontrollwert müssen zusammenpassen.
+
+Datei- und Kandidatenqualität:
+Eine normale Textdatei enthält einen Kandidaten pro Zeile.
+Unbeabsichtigte Leerzeichen am Ende verändern den Kandidaten.
+Unterschiedliche Unicode-Darstellungen können optisch gleich und technisch anders sein.
+Für den ersten Fall die gezeigten einfachen ASCII-Testwerte verwenden.
+Keine produktiven Zugangsdaten in eine Lernsammlung kopieren.
+Eine mit -l geschriebene Datei später nicht mit dem Bericht ohne Geheimnisse
+verwechseln.
+
+Passende und unpassende Verfahren:
+Dieser Ablauf passt zum ausdrücklich vorbereiteten WPA2-Personal-Labor.
+WPA-Enterprise mit individuellen Zugangsdaten ist ein anderes Authentifizierungsmodell.
+WPA3-SAE lässt sich nicht einfach als derselbe PSK-Handshakefall behandeln.
+WEP-Optionen und IV-Zählung gehören ebenfalls nicht in diese WPA2-Übung.
+Ein offenes Netz besitzt kein WPA2-PSK-Passwort, das diese Liste prüfen könnte.
+Die Verschlüsselungsart zuerst anhand eigener AP-Konfiguration feststellen.
+
+Ergebnis sinnvoll berichten:
+Ein Treffer für den selbst gesetzten Positivwert bestätigt den gewählten Datenweg.
+Ein negativer Lauf bedeutet nur: keiner der geprüften Kandidaten passte zum Prüffall.
+Anzahl der Kandidaten und alle verworfenen/ungültigen Eingaben ausdrücklich nennen.
+Durchsatzwerte sind geräte-, build- und lastabhängig und nicht allgemein vergleichbar.
+Eine kurze kleine Übung begründet keine Aussage über die Stärke eines realen Passworts.
+
+OPTIONEN:
+  -a 2: WPA/WPA2-Verfahren auswählen.
+  -e NAME: SSID des auszuwertenden Netzes.
+  -b MAC: BSSID ausdrücklich festlegen.
+  -w DATEI: eigene Testpassphrasen, eine pro Zeile.
+  -p N: Anzahl verwendeter CPUs begrenzen.
+  -l DATEI: gefundenen Schlüssel speichern.
+
+AUSGABEN LESEN:
+Illustrativer eigener Kontrollbefund:
+  KEY FOUND! [ LaborPasswort2026 ]
+Das wäre nur dann korrekt, wenn es die selbst gesetzte Laborpassphrase ist.
+Ein Fortschrittswert zählt geprüfte Kandidaten und ist kein Prozentwert allgemeiner
+Stärke.
+No valid WPA handshakes found beschreibt ein Eingabeproblem.
+Ein ausgeschöpfter kleiner Kandidatenbestand ist ein negativer Listentest.
+Ein abgebrochener Lauf ist weder das eine noch das andere.
+Die hier genannte Passphrase ist synthetisch; kein Lauf wurde ausgeführt.
+
+FEHLERDIAGNOSE:
+No valid WPA handshakes found:
+802.11-Datei, AP-Auswahl und Zusammengehörigkeit der EAPOL-Pakete prüfen.
+Nicht durch aktive Störung neue Aufnahmen erzwingen.
+
+An ESSID is required:
+Exakten eigenen Netznamen mit -e angeben.
+Groß-/Kleinschreibung und Zeichenkodierung beachten.
+
+Dictionary cannot be opened:
+Pfad, Leserechte und tatsächliche Textdatei prüfen.
+Keine große fremde Liste als automatischen Ersatz verwenden.
+
+Bekannter Positivwert wird nicht gefunden:
+Passphrase, SSID, BSSID und gültige Aufnahme gegeneinander prüfen.
+Kodierung beziehungsweise unerwartete Leerzeichen in der Liste beachten.
+
+Sehr niedriger Durchsatz:
+CPU-Begrenzung, Temperatur und unterstützte SIMD-Varianten ansehen.
+Keine generelle Hardwareunterstützung aus dem Paketnamen ableiten.
+
+Klartextdatei versehentlich geteilt:
+Geteilte Kopie entfernen und reale betroffene Laborzugänge bei Bedarf neu setzen.
+
+Datei enthält mehrere gleichnamige Netze:
+Den eigenen AP anhand bekannter BSSID und Aufnahmekontext auswählen.
+Ein gleicher sichtbarer SSID-Name identifiziert keinen einzelnen Access Point.
+
+Unpassende Verschlüsselungsart:
+Eigene AP-Konfiguration und Auswahl -a 2 gegenprüfen.
+Nicht WEP-, Enterprise- und WPA3-Fälle als denselben Kandidatentest ausgeben.
+
+ARBEITSABLAUF:
+1. Eigenes bekanntes WPA2-Personal-Labor und zulässige Aufnahme festlegen.
+2. Originalaufnahme und deren Hash erhalten.
+3. Kleine synthetische Kandidatenliste samt erwarteter Kontrolle aufschreiben.
+4. Engen CPU-begrenzten Offlinelauf ausführen.
+5. Positiv-/Negativkontrollen vergleichen.
+6. Eingabeprobleme von ausgeschöpfter Liste unterscheiden.
+7. Klartextresultate privat behandeln.
+8. Ergebnis auf genau Aufnahme, Liste und Verfahren begrenzen.
+
+GRENZEN:
+Ein erfolgloser Durchlauf kann an der Aufnahme oder der Wortliste liegen.
+Er beweist keine allgemeine Passwortstärke. WPA3-SAE und Enterprise-Verfahren
+sind andere Verfahren und werden durch dieses WPA2-Personal-Beispiel nicht geprüft.
+Für die Offline-Auswertung ist kein Monitoradapter erforderlich.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ aircrack-ng --help
+QUELLEN:
+https://www.kali.org/tools/aircrack-ng/
+https://www.aircrack-ng.org/doku.php?id=aircrack-ng
+Geprüft: 2026-10-23

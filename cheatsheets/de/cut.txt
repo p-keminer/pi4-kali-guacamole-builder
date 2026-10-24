@@ -1,0 +1,203 @@
+TOOL: cut – Felder oder feste Positionen aus Text auswählen
+KATEGORIE: Linux und Text
+
+ZWECK:
+Aus jeder Textzeile bestimmte Felder oder Positionen auswählen.
+cut ist besonders für einfache TAB- oder eindeutig getrennte Dateien
+geeignet. Es wertet keine CSV-Anführungszeichen aus.
+
+VORAUSSETZUNGEN:
+GNU coreutils. Die Beispiele benutzen selbst erzeugte TAB-Daten.
+# Eigenes Labor anlegen
+  $ mkdir -p ~/lab/cut
+# Labor öffnen
+  $ cd ~/lab/cut
+# Drei Spalten mit einem absichtlich leeren Feld erzeugen
+  $ printf 'name\tgruppe\tport\nalice\tteam-a\t443\nbob\t\t8080\n' > dienste.tsv
+
+GRUNDLAGEN:
+Grundform: cut AUSWAHL OPTIONEN DATEI ...
+Ohne Datei liest cut von der Standardeingabe.
+Ein Feld ist ein durch ein einzelnes Trennzeichen begrenzter Abschnitt.
+Standardtrennzeichen bei -f ist TAB.
+
+-f LISTE wählt Felder.
+-b LISTE wählt Bytepositionen.
+-c LISTE wählt Zeichenpositionen gemäß Implementierung.
+Die Zählung beginnt immer bei 1, nicht bei 0.
+LISTE kann 1,3 oder 2-4 oder 3- oder -2 sein.
+
+Die Auswahl wird in Eingabereihenfolge ausgegeben.
+-f3,1 vertauscht die Spalten daher nicht zu 3 und 1.
+Überlappende Bereiche werden nicht mehrfach ausgegeben.
+
+Byte und Unicode-Zeichen sind nicht dasselbe: ein UTF-8-Zeichen kann
+mehrere Bytes benötigen. -b kann mitten darin trennen. Auch -c darf
+nicht ohne Versionsprüfung als Unicode-Graphemwerkzeug betrachtet werden.
+Für inhaltlich strukturierte Daten sind Feldnamen oft besser als Positionen.
+
+PLATZHALTER:
+DATEI: eigene einfache Textdatei, hier dienste.tsv.
+LISTE: positive Positionen und Bereiche wie 1,3-5.
+TRENNER: genau ein Zeichen, etwa Doppelpunkt oder TAB.
+Neue Ausgabe: ein neuer Dateiname, der nicht die Eingabe überschreibt.
+
+SCHNELLSTART:
+# Namen aus der ersten TAB-Spalte lesen
+  $ cut -f1 dienste.tsv
+# Namen und Ports auswählen
+  $ cut -f1,3 dienste.tsv
+# Alle Felder ab dem zweiten ausgeben
+  $ cut -f2- dienste.tsv
+# Auswahl getrennt speichern
+  $ cut -f1,3 dienste.tsv > namen-ports.tsv
+
+BEISPIELE:
+1. Anderes eindeutiges Trennzeichen verwenden.
+# Eigene kleine Doppelpunktdatei erzeugen
+  $ printf 'web:443:tcp\ndns:53:udp\n' > ports.txt
+# Nur die Portnummern ausgeben
+  $ cut -d ':' -f2 ports.txt
+
+2. Zeilen ohne Trennzeichen behandeln.
+Standardmäßig gibt -f solche Zeilen unverändert aus, auch wenn Feld 2
+gewählt wurde. -s unterdrückt sie.
+# Eine Kommentarzeile ohne Trenner ergänzen
+  $ printf '# Labor\nweb:443:tcp\n' > kommentiert.txt
+# Nur Zeilen mit Trenner berücksichtigen
+  $ cut -s -d ':' -f2 kommentiert.txt
+
+3. Alle außer einer Spalte ausgeben.
+# Gruppenspalte weglassen
+  $ cut --complement -f2 dienste.tsv
+
+4. Ausgabe zwischen ausgewählten Feldern anders trennen.
+# TAB-Eingabe als lesbare Liste ausgeben
+  $ cut -f1,3 --output-delimiter=' -> ' dienste.tsv
+
+5. Feste ASCII-Positionen ausschneiden.
+# Eigene festbreite Kennungen anlegen
+  $ printf 'ABCD-001\nWXYZ-002\n' > kennungen.txt
+# Vier Anfangsbytes auswählen
+  $ cut -b1-4 kennungen.txt
+
+6. Header vom Datenstrom getrennt behandeln.
+# Nur die erste Zeile als Kopf prüfen
+  $ head -n1 dienste.tsv
+# Nur Datenports ohne Kopfzeile auswählen
+  $ tail -n +2 dienste.tsv | cut -f3
+
+FORTGESCHRITTEN:
+Leere Felder sind echte Felder: bob, TAB, TAB, 8080 hat eine leere
+zweite Spalte. Mehrere Leerzeichen sind dagegen mehrere Trenner, wenn
+-d ' ' verwendet wird. cut fasst sie nicht zu einem Leerraumblock zusammen.
+
+# Sichtbare TAB- und Leerfeldstruktur überprüfen
+  $ sed -n l dienste.tsv
+
+Spalten neu anordnen, rechnen oder Bedingungen einsetzen ist keine
+Stärke von cut. awk ist dafür geeigneter.
+# Dieselben Felder bewusst in umgekehrter Reihenfolge ausgeben
+  $ awk -F '\t' 'BEGIN {OFS="\t"} {print $3,$1}' dienste.tsv
+
+-z verwendet NUL als Datensatzende. Innerhalb des Datensatzes bleibt
+der gewählte Feldtrenner relevant. Es macht aus CSV keinen CSV-Parser.
+# Eigene NUL-Datensätze mit Doppelpunktfeldern bearbeiten
+  $ printf 'eins:1\0zwei:2\0' | cut -z -d ':' -f1 > auswahl.nul
+
+Für eine einfache Häufigkeitsauswertung kann cut eine Spalte isolieren,
+sort gleiche Werte benachbaren und uniq sie zählen.
+# Gruppen ohne Kopfzeile zählen; leere Gruppe bleibt sichtbar
+  $ tail -n +2 dienste.tsv | cut -f2 | LC_ALL=C sort | uniq -c
+
+Ein CSV-Feld kann selbst ein Komma oder einen Zeilenumbruch enthalten.
+Dann einen tatsächlichen CSV-Parser verwenden, etwa Python csv.
+Vor der Auswahl immer erst Format und tatsächlichen Trenner bestimmen.
+
+OPTIONEN:
+-f LISTE               Felder auswählen.
+-d ZEICHEN             Feldtrenner, Standard ist TAB.
+-b LISTE               Bytepositionen auswählen.
+-c LISTE               Zeichenpositionen laut lokaler Implementierung.
+-s                     Zeilen ohne Feldtrenner unterdrücken.
+--complement           Alles außer dem angegebenen Bereich wählen.
+--output-delimiter=TXT Ausgabefelder mit TXT verbinden.
+-z                     NUL-getrennte Datensätze statt LF.
+--help                 Lokale Syntax und Einschränkungen lesen.
+
+-d gehört zum Feldmodus -f. Nicht mehrere Auswahlmodi kombinieren.
+-b mit Multibyte-Text kann ungültiges UTF-8 erzeugen.
+Eine Position jenseits der vorhandenen Felder erzeugt nicht automatisch
+eine Fehlermeldung. Datenqualität muss separat geprüft werden.
+-f3,1 sortiert die Auswahlliste intern; zum Umordnen awk verwenden.
+Eine offene Grenze wie 3- bedeutet bis zum Ende, nicht nur Feld 3.
+
+AUSGABEN LESEN:
+cut -f1,3 dienste.tsv liefert:
+name    port
+alice   443
+bob     8080
+
+Der sichtbare Abstand entspricht im echten Ergebnis weiterhin einem TAB.
+cut -f2 zeigt nach dem Header team-a und anschließend eine leere Zeile.
+Diese leere Zeile ist der leere Gruppenwert von bob.
+
+Exit 0 bedeutet erfolgreiche Verarbeitung, auch wenn die gewählte Spalte
+in keiner Zeile vorhanden ist.
+Ungültige Auswahlbereiche oder nicht lesbare Dateien ergeben Fehler.
+Eine plausible Zeilenzahl sagt nichts über den korrekten Trenner aus.
+
+FEHLERDIAGNOSE:
+Es erscheinen immer die vollständigen Zeilen:
+Vielleicht enthält die Datei keine TABs. -f gibt Zeilen ohne Trenner
+standardmäßig unverändert aus.
+# Verborgene Zeichen und Zeilenenden ansehen
+  $ sed -n '1,5l' dienste.tsv
+
+Die Ausgabe ist leer:
+-s kann alle Zeilen ohne den gewählten Trenner entfernen.
+-f auf ein nicht vorhandenes Feld kann ebenfalls leere Werte liefern.
+
+Spalten sind verschoben:
+-d ' ' behandelt jedes Leerzeichen einzeln. Für variable Leerraumblöcke
+awk mit Standardfeldtrennung einsetzen, nicht Trennzeichen erraten.
+
+Umlaute sind beschädigt:
+Eine Byteauswahl schnitt ein UTF-8-Zeichen. Mit den Originaldaten neu
+arbeiten; beschädigte Ausgabe nicht als Original übernehmen.
+
+Spalten wurden nicht vertauscht:
+cut ist Auswahl, keine Projektion mit beliebiger Reihenfolge.
+# Umordnung ausdrücklich mit awk durchführen
+  $ awk -F '\t' 'BEGIN {OFS="\t"} {print $3,$1}' dienste.tsv
+
+ARBEITSABLAUF:
+1. Einige Zeilen samt Steuerzeichen lesen.
+2. Eindeutigen Trenner und Headerbehandlung festlegen.
+3. Auswahl auf wenigen bekannten Zeilen plausibilisieren.
+4. Daten in neue Datei schreiben.
+5. Zeilenzahl und leere Felder bewusst prüfen.
+6. Erst dann Zählung, Suche oder Import anschließen.
+
+# Auswahl für den Laborbericht erzeugen
+  $ cut -f1,3 dienste.tsv > bericht.tsv
+# Zeilenzahlen vergleichen
+  $ wc -l dienste.tsv bericht.tsv
+# Ausgabestruktur samt TABs prüfen
+  $ sed -n l bericht.tsv
+
+GRENZEN:
+cut versteht keine verschachtelten Daten, CSV-Zitate oder JSON-Pfade.
+Für Formate mit Escape-Regeln den passenden Parser einsetzen.
+Positionsauswahl ist empfindlich gegen Änderungen am Eingabeformat.
+Die Beispiele sind Dokumentation und wurden nicht ausgeführt.
+
+HILFE:
+# Hilfe der installierten Version lesen
+  $ cut --help
+# Details zu Bereichen und Multibyte-Grenzen nachlesen
+  $ info coreutils 'cut invocation'
+
+QUELLEN:
+https://www.gnu.org/s/coreutils/manual/html_node/cut-invocation.html
+Geprüft: 2026-10-23

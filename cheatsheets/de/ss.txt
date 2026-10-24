@@ -1,0 +1,175 @@
+TOOL: ss – Listener, Verbindungen, TCP-Zustände und Socketwarteschlangen verstehen
+KATEGORIE: Netzwerk
+
+ZWECK:
+Lokale Sockets einem Protokoll, Prozess und Verbindungszustand zuordnen.
+ss eignet sich für Fragen wie: Lauscht der Dienst? An welcher Adresse? Bleiben
+Verbindungen im Aufbau hängen? Es sendet dafür keinen Portscan an einen Zielhost.
+
+VORAUSSETZUNGEN:
+iproute2 und Linux. Eigene Socketinformationen sind meist ohne sudo sichtbar.
+Prozesszuordnung anderer Benutzer kann erhöhte Rechte benötigen. Sichtbar ist
+jeweils der aktuelle Netzwerk-Namespace, nicht automatisch der gesamte Rechner.
+
+GRUNDLAGEN:
+Ein Socket ist ein Kommunikationsendpunkt. Bei TCP gehört zu einer Verbindung
+lokale IP/Port plus entfernte IP/Port. Ein Listener wartet auf neue Verbindungen.
+Ein UDP-Socket kann gebunden sein, ohne einen TCP-artigen Handshake auszuführen.
+
+Die Form lautet ss [Optionen] [Zustandsfilter] [Adress-/Portausdruck].
+Ohne passende Auswahl werden TCP-Listener leicht übersehen: -l fordert sie an.
+-n verhindert Dienstnamen statt Portnummern. Ein quoted Filter bleibt ein
+zusammenhängendes Argument; Klammern und Vergleichszeichen gehören zu ss.
+
+127.0.0.1 ist nur über Loopback erreichbar. 0.0.0.0 bindet alle lokalen
+IPv4-Adressen. Eine IPv6-Wildcard [::] sagt ohne weitere Prüfung nicht, ob auch
+IPv4 angenommen wird. Firewall und Routing können jeden Listener zusätzlich begrenzen.
+
+PLATZHALTER:
+8080 ist ein eigener lokaler HTTP-Testdienst; 443 sein alternatives TLS-Angebot.
+192.0.2.10 ist eine eigene entfernte Labgegenstelle. 1234 ist eine zuvor gelesene
+Beispiel-PID, die nie ohne erneute Zuordnung übernommen werden sollte.
+lab-sockets.txt ist eine neue lokale Bestandsdatei.
+
+SCHNELLSTART:
+  # TCP- und UDP-Listener mit numerischen Ports anzeigen.
+  $ ss -lntu
+  # Prozesse zu TCP-Listenern ergänzen, soweit zugänglich.
+  $ sudo ss -lntp
+  # Aktuell aufgebaute TCP-Verbindungen anzeigen.
+  $ ss -tn state established
+
+BEISPIELE:
+1. Einen lokalen Webdienst lokalisieren.
+  # Nur Listener am lokalen Port 8080 auswählen.
+  $ ss -lnt 'sport = :8080'
+  # Die Prozesszuordnung desselben Listeners nachlesen.
+  $ sudo ss -lntp 'sport = :8080'
+Kein Treffer bedeutet zunächst: hier und jetzt kein passender TCP-Listener.
+Es beweist nicht, dass das Paket fehlt oder ein Dienst auf einem anderen Port aus ist.
+
+2. Verbindungen zu einer bekannten Labgegenstelle betrachten.
+  # Verbindungen auswählen, deren entfernte Adresse die Lab-IP ist.
+  $ ss -tn dst 192.0.2.10
+  # Zusätzlich den entfernten TLS-Port auswählen.
+  $ ss -tn 'dst 192.0.2.10 and dport = :443'
+sport und dport beziehen sich auf lokalen beziehungsweise entfernten Socketport.
+Bei ausgehenden Webverbindungen ist der eigene sport normalerweise ein hoher Port.
+
+3. Hängenden Verbindungsaufbau von einem aufgebauten Dialog unterscheiden.
+  # Verbindungen vor abgeschlossenem TCP-Handshake anzeigen.
+  $ ss -tn state syn-sent
+  # Bereits aufgebaute Verbindungen mit Timerinformationen lesen.
+  $ ss -tno state established
+SYN-SENT passt zu noch fehlender Handshakeantwort. Ein TCP-ESTAB kann trotzdem
+bei TLS, Authentisierung oder HTTP hängen; diese Protokolle kennt ss nicht vollständig.
+
+4. UDP und Unix-Domain-Sockets bewusst getrennt lesen.
+  # Gebundene UDP-Sockets einschließlich Prozessnamen lesen.
+  $ sudo ss -uanp
+  # Lokale Unix-Domain-Sockets mit allen Zuständen anzeigen.
+  $ ss -xan
+Bei Unix-Sockets kann statt IP/Port ein Pfad oder abstrakter Name erscheinen.
+UDP-UNCONN ist bei vielen Servern ein normaler Zustand, keine Störungsmeldung.
+
+5. Bestandsaufnahme reproduzierbar eingrenzen.
+  # Nur IPv4-TCP-Listener ohne Überschrift in eine lokale Textdatei schreiben.
+  $ ss -4 -H -lnt > lab-sockets.txt
+  # IPv6-Listener separat anzeigen.
+  $ ss -6 -lnt
+Die Ausgaben können sich während des Lesens ändern. Für Portvergleiche gleiche
+Optionen und den gleichen Namespace verwenden.
+
+FORTGESCHRITTEN:
+TCP-Informationen zur gleichen Verbindung statt pauschaler Lastvermutung lesen.
+  # Interne TCP-Werte und Timer für das eigene TLS-Ziel ausgeben.
+  $ ss -tino 'dst 192.0.2.10 and dport = :443'
+Je nach Kernel/Fassung erscheinen RTT-Schätzung, Retransmits und Congestion-Werte.
+Ein RTT-Wert ist kein vollständiger Anwendungszeitwert. Wiederholte Stichproben
+helfen eher als ein isolierter ungewöhnlicher Zahlenwert.
+
+Socketpuffer und Prozessbezug gemeinsam untersuchen.
+  # Speicherinformationen für den eigenen lokalen Dienst anzeigen.
+  $ sudo ss -lntmp 'sport = :8080'
+-m zeigt Socketpufferdaten; sie sind keine vollständige Speicherbilanz des Prozesses.
+Für Prozessspeicher braucht es zusätzlich ein Prozesswerkzeug.
+
+Mehrere Ports mit einem ss-Ausdruck wählen.
+  # Die zwei eigenen Testports in einer Abfrage betrachten.
+  $ ss -lnt '( sport = :8080 or sport = :443 )'
+Der Ausdruck ist gequotet. Ohne Quotes könnte die Shell Klammern oder andere
+Sonderzeichen auswerten. Nicht einfach ungeprüfte Benutzereingaben anhängen.
+
+  # Eine kompakte globale Socketübersicht lesen.
+  $ ss -s
+Die Zusammenfassung ersetzt keine Aufschlüsselung nach Prozess und Port.
+TIME-WAIT zählt gewöhnliche TCP-Abbauzustände, nicht automatisch verlorene Verbindungen.
+
+OPTIONEN:
+-l: nur Listener. Ohne -l fehlen sie in vielen normalen Ausgaben.
+-a: Listener und andere Sockets; bei UDP oft die verständlichere Gesamtsicht.
+-t / -u / -x: TCP, UDP beziehungsweise Unix-Domain-Sockets wählen.
+-n: numerische Ports; -r würde ausdrücklich Namen auflösen lassen.
+-p: Prozesszuordnung; fehlende users-Felder können eine Rechtefrage sein.
+-o: Timer; -i: interne TCP-Informationen; beide liefern verschiedene Details.
+-m: Socketpufferdaten; keine gesamte Prozess-RAM-Messung.
+-4 / -6: Familie einschränken; -H: Überschriften weglassen.
+
+AUSGABEN LESEN:
+Illustrative TCP-Listenerzeile, keine aktuelle Messung:
+  LISTEN 0 128 127.0.0.1:8080 0.0.0.0:*
+Sie beschreibt einen ausschließlich lokalen Listener. Bei LISTEN ist Recv-Q
+gewöhnlich die aktuell wartende Anzahl und Send-Q die Backloggrenze, nicht eine
+Zahl gesendeter Nutzbytes.
+
+Illustrative aufgebaute Verbindung:
+  ESTAB 0 0 192.0.2.20:45000 192.0.2.10:443
+Die beiden Nullwerte bedeuten leere sichtbare Empfangs-/Sendewarteschlangen.
+Sie beweisen weder erfolgreiche TLS-Prüfung noch eine fertige HTTP-Antwort.
+
+Typische Zustände:
+SYN-SENT: Verbindungsaufbau läuft; LISTEN: neue Verbindungen möglich.
+ESTAB: TCP-Verbindung aufgebaut; CLOSE-WAIT: Gegenstelle hat geschlossen,
+die lokale Anwendung hat ihren Abschluss noch nicht vollständig erledigt.
+TIME-WAIT: Schutzfrist nach TCP-Abbau, normalerweise kein Anwendungsfehler.
+
+FEHLERDIAGNOSE:
+Erwarteter Port fehlt: zuerst TCP gegen UDP, IPv4 gegen IPv6 und die Bindeadresse
+prüfen. Danach Dienstkonfiguration und dessen Protokoll lesen.
+
+Listener vorhanden, Client kommt nicht durch: mit einem lokalen Client testen.
+Funktioniert Loopback, aber nicht die Lab-IP, Bindung und Firewall untersuchen.
+ss selbst bestätigt keine entfernte Paketankunft.
+
+Keine Prozessnamen: dieselbe enge Abfrage mit sudo wiederholen. Auch ein anderer
+PID-/Netzwerk-Namespace kann die Zuordnung verhindern.
+
+Viele CLOSE-WAIT: Prozess und Verlauf prüfen. Nicht allein wegen der Anzahl
+Sockets schließen oder Dienste neu starten; die Anwendung kann selbst hängen.
+
+Filter meldet Syntaxfehler: zuerst einen einfachen sport-Ausdruck benutzen.
+Quotes erhalten und Portnamen durch Ziffern ersetzen, um zwei Fehlerquellen zu trennen.
+
+ARBEITSABLAUF:
+1. Protokoll und erwarteten lokalen Port aus der eigenen Dienstkonfiguration lesen.
+2. Mit -lnt beziehungsweise -uan die tatsächliche Bindung prüfen.
+3. Den Listener bei Bedarf mit -p dem richtigen Prozess zuordnen.
+4. Einen normalen eigenen Clientzugriff durchführen und dessen Fehler notieren.
+5. Währenddessen ESTAB oder SYN-SENT mit dem passenden Ziel-/Portfilter ansehen.
+6. Nur bei konkretem TCP-Problem -i/-o ergänzen; für Inhalt auf Clientlog umsteigen.
+7. Befund aus Bindung, Zustand und Clientergebnis zusammenfassen, nicht nur open sagen.
+
+GRENZEN:
+Sockets sind flüchtig. Ein kurzer Zugriff kann zwischen zwei Abfragen verschwinden.
+ss liest lokalen Kernelzustand, keine komplette Firewall und keine Serverantwort.
+Keine zerstörenden Socketoperationen zur normalen Bestandsaufnahme einsetzen.
+
+HILFE:
+  # Verfügbare Optionen der installierten Fassung lesen.
+  $ ss --help
+  # Filtergrammatik und Zustände ausführlich nachschlagen.
+  $ man ss
+
+QUELLEN:
+https://man7.org/linux/man-pages/man8/ss.8.html
+Geprüft: 2026-10-23

@@ -1,0 +1,207 @@
+TOOL: capa – Statische Fähigkeitsmuster in eigenen Programmen finden
+KATEGORIE: Reverse Engineering
+
+ZWECK:
+Fähigkeiten in ausführbaren Dateien anhand regelbasierter Merkmale
+erkennen und die konkreten Matchbelege zur weiteren Analyse nutzen.
+capa beschreibt mögliche Fähigkeiten, nicht automatisch erfolgtes Verhalten.
+
+VORAUSSETZUNGEN:
+capa, passendes Analysebackend und vertrauenswürdiger Regelbestand.
+Keine pauschale Vorinstallation oder ARM64-Unterstützung wird zugesagt.
+Eine eigene freigegebene PE-/ELF-/andere unterstützte Datei liegt vor.
+# Eigenes Labor anlegen
+  $ mkdir -p ~/lab/capa/berichte
+# Eigenes freigegebenes Programm kopieren
+  $ cp ~/lab/eigenes-programm.exe ~/lab/capa/eingabe.exe
+# Labor öffnen
+  $ cd ~/lab/capa
+# Eingabehash notieren
+  $ sha256sum eingabe.exe > eingabe.sha256
+# Unterstützte Formate und Optionen lokal lesen
+  $ capa -h
+Unbekannte Programme nicht zur vermeintlichen Vorbereitung ausführen.
+
+GRUNDLAGEN:
+Feature: beobachtetes Merkmal, etwa API, String, Zahl oder Kontrollflussaspekt.
+Rule: logische Kombination solcher Merkmale.
+Capability: durch die Regel beschriebene Fähigkeit.
+Namespace: Gruppierung thematisch verwandter Regeln.
+Scope: Ebene des Matches, etwa Datei oder Funktion.
+
+Ein Match ist ein begründeter statischer Hinweis.
+Ein Import einer Netzfunktion allein beweist keine Netzwerkverbindung.
+Mehrere kombinierte Merkmale können eine stärkere Hypothese ergeben.
+Die konkrete Matchlogik und Fundadresse sind für die Bewertung wesentlich.
+
+Standardausgabe kann implizit enthaltene untergeordnete Matches weglassen.
+-v zeigt weitere Regelmatches, -vv die zugrunde liegenden Belege.
+Mehr Details sind für Nachprüfung gut, ersetzen aber nicht manuelle Plausibilität.
+
+Statische Datei und Sandboxbericht sind verschiedene Eingabetypen.
+Ein dynamischer Bericht enthält nur beobachtete ausgeführte Pfade.
+capa startet durch dessen Analyse nicht selbst automatisch einen neuen Samplelauf.
+Solche Berichte dürfen nur aus eigener autorisierter Analyse stammen.
+
+PLATZHALTER:
+eingabe.exe: eigene unveränderte unterstützte Datei.
+berichte: eigene neue Berichte.
+ADRESSE: Funktion aus dem eigenen Binär-/capa-Befund.
+REGELPFAD: vertrauenswürdiger lokaler Regelbestand.
+namespace: tatsächlicher Metadatenwert wie communication.
+Dateihash und Regel-/Toolversion zusammen sichern.
+
+SCHNELLSTART:
+# Grundbefund der eigenen Datei lesen
+  $ capa eingabe.exe
+# Alle erkannten Regelmatches ausführlicher lesen
+  $ capa -v eingabe.exe
+# Matchbelege mit Fundstellen lesen
+  $ capa -vv eingabe.exe
+# Maschinenlesbaren Bericht separat speichern
+  $ capa -j eingabe.exe > berichte/capa.json
+# JSONstruktur ohne Annahmen ansehen
+  $ jq keys berichte/capa.json
+
+BEISPIELE:
+1. Einen kurzen Befund zum Nachlesen sichern.
+# Standardbericht der eigenen Datei speichern
+  $ capa eingabe.exe > berichte/kurz.txt
+
+2. Begründung statt bloßer Fähigkeitsnamen erfassen.
+# Detailbericht mit konkreten Merkmalen speichern
+  $ capa -vv eingabe.exe > berichte/belege.txt
+Eine Fundadresse anschließend im passenden Disassembler derselben Datei öffnen.
+
+3. Thematische Auswahl mit Metadatenfilter.
+-t prüft Regelmetadaten, nicht nur einen Dateistring.
+# Eigene Datei auf Regeln im Kommunikationsbereich eingrenzen
+  $ capa -t communication -vv eingabe.exe > berichte/kommunikation.txt
+
+4. Bestimmte Funktionen eingrenzen.
+Adresse vorher aus der eigenen Analyse lesen; 0x401000 ist ein Platzhalter.
+# Eigene tatsächlich bestätigte Funktion gezielt analysieren
+  $ capa --restrict-to-functions 0x401000 -vv eingabe.exe
+Adressmodell und Basis des Backends müssen übereinstimmen.
+
+5. Mit explizitem eigenem Regelbestand arbeiten.
+-r nur verwenden, wenn lokale Hilfe diese Option nennt und Regeln geprüft sind.
+# Eigenen vertrauenswürdigen Regelordner gezielt auswählen
+  $ capa -r ~/lab/capa/eigene-regeln -vv eingabe.exe
+
+6. Eingabe unverändert bestätigen.
+# Originalhash nach Analyseschritten prüfen
+  $ sha256sum -c eingabe.sha256
+
+FORTGESCHRITTEN:
+Einen Match nachvollziehen:
+1. Regelname und Namespace lesen.
+2. Scope bestimmen.
+3. -vv-Belegbaum mit AND/OR/Optional-/Countbedingungen betrachten.
+4. Jede wesentliche Adresse im eigenen Disassembler zuordnen.
+5. Import-/Stringmerkmal von tatsächlichem Kontrollfluss unterscheiden.
+6. Fachliche Schlussfolgerung mit Unsicherheit formulieren.
+
+Ein Backend kann andere Features extrahieren.
+Ghidra, Vivisect und andere Integrationen sind nicht nur Ausgabemodi.
+Unterschiedliche Funktionserkennung kann Matches verändern.
+Tool-/Backend-/Regelversionen bei Vorher/Nachher gleich halten.
+
+Gepackte oder stark obfuskierte Programme:
+capa kann nur die sichtbare Verpackung statt Nutzlogik analysieren.
+Ein Packerhinweis ist eine Analysegrenze.
+Keine automatische Entpack-/Ausführungskette auf unbekannte Samples starten.
+Eine eigene autorisierte entpackte Kopie hätte einen anderen Hash und
+müsste als separates Artefakt dokumentiert werden.
+
+Wrapperfunktionen:
+Wenn Merkmale auf Kindfunktionen verteilt sind, kann eine erwartete
+Kombinationsregel nicht auf der Elternfunktion matchen.
+Keine Treffer heißt daher nicht "Fähigkeit fehlt".
+Auch Schleifen-/Aufrufgrenzen sind backend-/regelabhängig.
+
+Dynamische Berichte:
+--restrict-to-processes wählt berichtete PIDs, wenn Format/Version das unterstützen.
+PID stammt aus dem Sandboxbericht, nicht aus dem aktuellen Host.
+Ein statischer Funktionsfilter und ein dynamischer Prozessfilter sind
+nicht austauschbar.
+
+Taxonomien wie ATT&CK oder MBC ordnen Fähigkeiten ein.
+Ein Tag ist keine Fallzuordnung zu einer konkreten Tätergruppe.
+Capabilities können in legitimer Software vorkommen.
+
+OPTIONEN:
+-v                    Weitere Regelmatches anzeigen.
+-vv                   Matchbelege und Adressen vertiefen.
+-j                    Strukturierter JSONbericht.
+-t WERT               Regeln über Metadatenwert auswählen.
+-r PFAD               Expliziter geprüfter Regelbestand, lokale Hilfe prüfen.
+--restrict-to-functions Liste eigener Funktionsadressen auswählen.
+--restrict-to-processes Berichts-PIDs in passendem dynamischem Format auswählen.
+-h                    Lokale Hilfe mit Formaten/Backendoptionen.
+
+-t ist kein universeller Timeoutschalter.
+-f/Backendoptionen nicht ohne Formatkenntnis erzwingen.
+Eine Ausgabe kann erfolgreich erzeugt und dennoch wegen Packern unvollständig sein.
+JSONformat vor eigener Automatisierung lesen, keine feste Schemaannahme raten.
+
+AUSGABEN LESEN:
+Eine Fähigkeit wie "create file" ist eine Regelbeschreibung.
+-vv kann API-/String-/Instruktionsbelege und zugehörige Adressen zeigen.
+Ein belegter Funktionsscope betrifft diese Funktion, nicht jeden Prozesslauf.
+Untergeordnete Matches können in der kurzen Ansicht zusammengefasst sein.
+
+"packed" oder Analysewarnungen begrenzen Schlussfolgerungen.
+Kein Match kann aus nicht unterstütztem Format, Backendlücken, Obfuskation
+oder fehlender Regel entstehen.
+Ein JSONbericht ist ein Analyseartefakt, kein Signaturattest.
+Ein gezeigter Taxonomietag ist ein Klassifikationsbezug.
+
+FEHLERDIAGNOSE:
+Unsupported format:
+Tatsächlichen Dateityp und lokale Unterstützung prüfen, keine Dateiendung erzwingen.
+
+Regeln fehlen/Version passt nicht:
+Vertrauenswürdigen Regelbestand und Toolversion abgleichen.
+
+Erwarteter Match fehlt:
+-vv, Scope, Wrapper-/Backendgrenzen und konkrete Regelbedingungen lesen.
+Nicht willkürlich Regeln abschwächen, um einen Treffer zu erzeugen.
+
+Funktionseinschränkung liefert nichts:
+Adresse, virtuelle Basis und tatsächlich erkannte Funktionsgrenze prüfen.
+
+Sehr langer Lauf:
+Große/gepackte Datei und Analysebackend beachten.
+Eigene Fragestellung begrenzen statt unbegrenzt neu zu starten.
+
+Treffer erscheint gefährlich:
+Beleg und Kontext manuell prüfen. Auch legitime Werkzeuge haben
+Prozess-, Datei- und Netzfähigkeiten.
+
+ARBEITSABLAUF:
+1. Eigene Eingabe identifizieren und Hash speichern.
+2. Tool-/Backend-/Regelversion festhalten.
+3. Kurzen Befund lesen und Warnungen erkennen.
+4. Einen relevanten Match mit -vv aufklären.
+5. Adressen und Merkmale in unabhängiger statischer Ansicht prüfen.
+6. Thematische/funktionsbezogene Auswahl gezielt nutzen.
+7. Bericht mit belegter Aussage und Grenzen erstellen.
+8. Keine Fähigkeit als tatsächlich ausgeführten Angriff beschreiben.
+
+GRENZEN:
+Regel-/Backendabdeckung, Packing und verteilte Aufruflogik begrenzen Matches.
+Keine Installation, Plattformunterstützung oder vollständige Erkennung zugesagt.
+Kein Beispiel wurde ausgeführt.
+
+HILFE:
+# Lokale Optionen und Formatunterstützung lesen
+  $ capa -h
+Offizielle Usage- und Limitations-Dokumente gemeinsam lesen.
+
+QUELLEN:
+https://raw.githubusercontent.com/mandiant/capa/master/README.md
+https://raw.githubusercontent.com/mandiant/capa/master/doc/usage.md
+https://raw.githubusercontent.com/mandiant/capa/master/doc/usage.md
+https://raw.githubusercontent.com/mandiant/capa/master/doc/limitations.md
+Geprüft: 2026-10-23

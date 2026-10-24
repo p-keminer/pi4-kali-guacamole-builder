@@ -1,0 +1,174 @@
+#!/usr/bin/python3
+"""Copy verified component help and German cheatsheets after Kali's first boot."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import pwd
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+
+SOURCE = Path("/usr/local/share/automations/help")
+STAMP = Path("/var/lib/pi4-component-docs/complete")
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        require(key not in result, "Duplicate documentation key.")
+        result[key] = value
+    return result
+
+
+def check_path(path, owner, *, stop=Path("/")):
+    for current in (path, *path.parents):
+        if current == stop:
+            break
+        info = current.lstat()
+        require(not stat.S_ISLNK(info.st_mode) and info.st_uid == owner and not info.st_mode & 0o022,
+                "Unsafe documentation path: " + str(path))
+
+
+def verified_docs(source=SOURCE):
+    index = source / "selected-docs.json"
+    check_path(index, 0)
+    require(index.stat().st_size <= 65536, "Documentation index is too large.")
+    entries = json.loads(index.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
+    require(isinstance(entries, list) and 0 < len(entries) <= 64, "Invalid documentation index.")
+    files, ids = {}, {}
+    for entry in entries:
+        require(isinstance(entry, dict) and set(entry) == {"id", "language", "sha256"}, "Invalid documentation entry.")
+        identifier, language, sha = entry["id"], entry["language"], entry["sha256"]
+        require(isinstance(identifier, str) and re.fullmatch(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*", identifier)
+                and language in ("de", "en") and isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{64}", sha), "Invalid documentation identity.")
+        relative = f"docs/{language}/{identifier}.txt"
+        require(relative not in files, "Duplicate documentation entry.")
+        path = source / relative
+        check_path(path, 0)
+        require(path.is_file() and path.stat().st_size <= 65536, "Documentation is missing or too large.")
+        data = path.read_bytes()
+        require(hashlib.sha256(data).hexdigest() == sha and data.decode("utf-8").strip() and b"\0" not in data, "Documentation checksum or text is invalid.")
+        files[relative] = data
+        ids.setdefault(identifier, set()).add(language)
+    require(all(languages == {"de", "en"} for languages in ids.values()), "Both documentation languages are required.")
+    files.update(verified_cheatsheets(source))
+    return files
+
+
+def verified_cheatsheets(source=SOURCE):
+    index = source / "cheatsheets.json"
+    check_path(index, 0)
+    require(index.is_file() and index.stat().st_size <= 262144, "Invalid cheatsheet index.")
+    data = json.loads(index.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
+    require(isinstance(data, dict) and set(data) == {"schema_version", "language", "files"}
+            and type(data["schema_version"]) is int and data["schema_version"] == 1
+            and data["language"] == "de" and isinstance(data["files"], list)
+            and 0 < len(data["files"]) <= 512, "Invalid cheatsheet index.")
+    files = {}
+    for entry in data["files"]:
+        require(isinstance(entry, dict) and set(entry) == {"name", "sha256"}, "Invalid cheatsheet entry.")
+        name, sha = entry["name"], entry["sha256"]
+        require(isinstance(name, str) and re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,79}\.txt", name)
+                and ".." not in name and isinstance(sha, str)
+                and re.fullmatch(r"[0-9a-f]{64}", sha), "Invalid cheatsheet identity.")
+        relative = "cheatsheets/" + name
+        require(relative not in files, "Duplicate cheatsheet entry.")
+        path = source / relative
+        check_path(path, 0)
+        require(path.is_file() and path.stat().st_size <= 65536, "Missing or oversized cheatsheet.")
+        content = path.read_bytes()
+        require(hashlib.sha256(content).hexdigest() == sha and content.decode("utf-8").strip()
+                and content.endswith(b"\n") and b"\r" not in content
+                and b"\0" not in content and b"\x1b" not in content,
+                "Cheatsheet checksum or text is invalid.")
+        require(not content.startswith(b"\xef\xbb\xbf"), "Cheatsheet contains a BOM.")
+        files[relative] = content
+    require(sum(map(len, files.values())) <= 4 * 1024 * 1024, "Cheatsheet collection is too large.")
+    require({path.name for path in (source / "cheatsheets").iterdir()}
+            == {Path(relative).name for relative in files}, "Unlisted cheatsheet file.")
+    return files
+
+
+def copy_docs(files, desktop, home, uid, gid):
+    desktop, home = Path(desktop), Path(home)
+    require(desktop.is_absolute() and desktop != home and desktop.is_relative_to(home), "Desktop must be inside the Kali home directory.")
+    check_path(home, uid, stop=home.parent)
+    check_path(desktop, uid, stop=home.parent)
+    require(desktop.is_dir(), "Desktop directory is missing.")
+    help_dir = desktop / "help"
+    for relative in ("", "docs", "docs/de", "docs/en", "cheatsheets"):
+        directory = help_dir / relative
+        if not directory.exists() and not directory.is_symlink():
+            directory.mkdir(mode=0o755)
+            os.chown(directory, uid, gid)
+        check_path(directory, uid, stop=home.parent)
+        require(directory.is_dir(), "Help directory is not a directory.")
+    for relative, data in files.items():
+        target = help_dir / relative
+        if target.exists() or target.is_symlink():
+            check_path(target, uid, stop=home.parent)
+            require(target.is_file() and target.read_bytes() == data, "Existing desktop documentation was changed; it will not be overwritten.")
+            continue
+        fd, temporary = tempfile.mkstemp(prefix=".component-help-", dir=target.parent)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                os.fchown(stream.fileno(), uid, gid)
+                os.fchmod(stream.fileno(), 0o644)
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+            # Link creates the final name exclusively; it cannot replace a
+            # concurrently created file or follow a target symlink.
+            check_path(target.parent, uid, stop=home.parent)
+            os.link(temporary, target, follow_symlinks=False)
+        finally:
+            Path(temporary).unlink(missing_ok=True)
+
+
+def main():
+    try:
+        require(os.geteuid() == 0, "Root privileges are required.")
+        files = verified_docs()
+        account = pwd.getpwnam("kali")
+        require(account.pw_uid >= 1000 and account.pw_dir == "/home/kali", "Unexpected Kali account.")
+        home = Path(account.pw_dir)
+        check_path(home, account.pw_uid, stop=home.parent)
+        prefix = ["/usr/sbin/runuser", "-u", "kali", "--", "/usr/bin/env", "HOME=" + str(home), "LC_ALL=C"]
+        subprocess.run([*prefix, "/usr/bin/xdg-user-dirs-update"], check=True, timeout=10)
+        desktop = subprocess.run([*prefix, "/usr/bin/xdg-user-dir", "DESKTOP"], check=True, timeout=10,
+                                 text=True, capture_output=True).stdout.strip()
+        # The home directory belongs to kali and can change concurrently. Drop
+        # privileges for every destination operation, not just the XDG helpers.
+        child = os.fork()
+        if child == 0:
+            try:
+                os.setgroups([])
+                os.setgid(account.pw_gid)
+                os.setuid(account.pw_uid)
+                copy_docs(files, desktop, home, account.pw_uid, account.pw_gid)
+                os._exit(0)
+            except BaseException as error:
+                print("ERROR: " + str(error), file=sys.stderr, flush=True)
+                os._exit(1)
+        _, status = os.waitpid(child, 0)
+        require(os.WIFEXITED(status) and os.WEXITSTATUS(status) == 0, "Desktop documentation could not be installed.")
+        STAMP.parent.mkdir(mode=0o755, exist_ok=True)
+        check_path(STAMP.parent, 0)
+        with STAMP.open("x", encoding="ascii") as stream:
+            stream.write("Selected component documentation and German cheatsheets installed.\n")
+        return 0
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        print("ERROR: " + str(error), file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

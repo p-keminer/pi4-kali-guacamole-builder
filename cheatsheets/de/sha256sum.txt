@@ -1,0 +1,140 @@
+TOOL: sha256sum – Dateien identifizieren und gespeicherte Prüfsummen verifizieren
+KATEGORIE: Forensik und Dateien
+
+ZWECK:
+sha256sum berechnet einen SHA-256-Fingerabdruck des Dateiinhalts. Damit lassen
+sich Kopien vergleichen, spätere Änderungen erkennen und freigegebene Downloads
+gegen unabhängig bezogene Sollwerte prüfen. Es verschlüsselt keine Daten.
+
+VORAUSSETZUNGEN:
+GNU Coreutils. Normale Leserechte reichen. Bei Downloadprüfungen muss die
+Sollprüfsumme aus einer vertrauenswürdigen, möglichst separat verifizierten
+Quelle stammen; eine selbst mitgelieferte beliebige Textdatei schafft kein Vertrauen.
+
+GRUNDLAGEN:
+Aufbau zum Berechnen: sha256sum [OPTIONEN] DATEI ...
+Aufbau zum Prüfen: sha256sum -c LISTE
+SHA-256 liefert 256 Bit, dargestellt als 64 Hexzeichen. Gleicher Inhalt liefert
+denselben Digest unabhängig von Dateiname oder Verzeichnis.
+
+Die Prüfsumme betrifft die gelesenen Bytes. Rechte, Eigentümer, Zeitstempel und
+Dateiname sind keine Bestandteile dieses Inhaltsdigest. Ein umbenannter Inhalt
+hat daher weiter denselben Hash; eine umkodierte Textdatei möglicherweise nicht.
+
+Eine Checkliste enthält Hash und Dateinamen. -c berechnet neu und vergleicht mit
+den eingetragenen Sollwerten. Die Namen werden relativ zum aktuellen Ordner
+aufgelöst, nicht automatisch relativ zum Ort der Listen-Datei.
+
+PLATZHALTER:
+lab-a.txt und lab-b.txt sind eigene Dateien. SHA256SUMS ist eine neue Liste.
+Falls sie schon existiert, ersetzt > deren Inhalt. Ein Hersteller-Digest wird
+nicht durch einen selbst errechneten Wert als vertrauenswürdig bestätigt.
+
+SCHNELLSTART:
+  # Einen bekannten Text als Übungsquelle anlegen
+  $ printf 'Hallo Labor\n' > lab-a.txt
+  # Den Inhaltsfingerabdruck berechnen
+  $ sha256sum lab-a.txt
+  # Eine exakte Kopie anlegen
+  $ cp -- lab-a.txt lab-b.txt
+  # Beide Inhalte direkt vergleichen
+  $ sha256sum lab-a.txt lab-b.txt
+Die beiden Digests sollten identisch sein, die dahinterstehenden Namen verschieden.
+Eine zusätzliche oder fehlende letzte Newline würde den Hash bereits verändern.
+
+BEISPIELE:
+  # Für eine Datei eine spätere Prüfliste anlegen
+  $ sha256sum lab-a.txt > SHA256SUMS
+  # Dieselbe Liste aus dem passenden Arbeitsverzeichnis prüfen
+  $ sha256sum -c SHA256SUMS
+  # Mehrere ausdrückliche Dateien in einer gemeinsamen Liste sichern
+  $ sha256sum lab-a.txt lab-b.txt > lab-mehrere.sha256
+  # Erfolgreiche Einzelmeldungen unterdrücken, Fehler aber sichtbar lassen
+  $ sha256sum --check --quiet lab-mehrere.sha256
+  # Bytes aus stdin statt einer Datei hashen
+  $ printf 'Hallo Labor\n' | sha256sum
+  # Eine eigene Datei nach bewusstem Ändern erneut verifizieren
+  $ printf 'Geändert\n' > lab-b.txt
+  # Die geänderte Datei sollte jetzt als abweichend auffallen
+  $ sha256sum -c lab-mehrere.sha256
+Das letzte Beispiel ist absichtlich eine negative Prüfung. FAILED ist hier der
+erwartete Übungsbefund; nicht die Soll-Liste neu schreiben, um ihn verschwinden zu lassen.
+
+FORTGESCHRITTEN:
+  # Strikt auf fehlerhaft formatierte Einträge reagieren
+  $ sha256sum --check --strict lab-mehrere.sha256
+  # Nur den Rückgabewert für eine automatisierte Entscheidung verwenden
+  $ sha256sum --check --status lab-mehrere.sha256
+  # Den Rückgabewert unmittelbar danach ausgeben
+  $ printf 'Prüfstatus: %s\n' "$?"
+  # GNU-NUL-Ausgabe für Dateinamen mit problematischen Zeichen erzeugen
+  $ sha256sum --zero lab-a.txt lab-b.txt > lab-digests.nul
+--status unterdrückt auch Diagnoseausgaben; die Anwendung muss den Exitcode wirklich
+prüfen. --zero ist ein Ausgabeformat für nachfolgende eigene Verarbeitung und
+nicht einfach eine gewöhnliche -c-Liste. Nicht ungeprüft mit --check kombinieren.
+
+OPTIONEN:
+  -c / --check: gespeicherte Sollwerte lesen und gegen Dateien prüfen.
+  --quiet: bei -c erfolgreiche Dateien nicht einzeln melden.
+  --status: nur Exitstatus, keine normale Ausgabe oder Warnmeldungen.
+  --strict: bei falsch formatierten Checklisten-Einträgen erfolglos enden.
+  -w / --warn: falsch formatierte Prüflistenzeilen melden.
+  -b / --binary: Binärmarkierung im Listenformat verwenden.
+  -t / --text: Textmarkierung; unter GNU auf Unix meist dieselben gelesenen Bytes.
+  --tag: BSD-artiges markiertes Ausgabeformat statt Standardformat.
+  -z / --zero: NUL-Terminierung, keine normale Dateinamens-Escape-Darstellung.
+  --ignore-missing: bei Checklisten fehlende Dateien auslassen; bewusst einsetzen.
+  --help / --version: lokale Syntax und konkrete Fassung lesen.
+--ignore-missing macht eine vollständige Lieferprüfung schwächer: Eine abwesende
+Datei wird dann nicht allein deshalb zum Fehler. Für vollständige Bestandsprüfung
+fehlen Dateien also ausdrücklich mit prüfen.
+
+AUSGABEN LESEN:
+Illustrativ, Digest hier nur als Platzhalter beschrieben:
+  <64 Hexzeichen>  lab-a.txt
+  lab-a.txt: OK
+  lab-b.txt: FAILED
+Zwischen Digest und Name stehen Formatzeichen, u.a. die Text-/Binärmarkierung.
+Bei besonderen Dateinamen kann GNU eine escaped Darstellung kennzeichnen.
+Solche Listen nicht mit blindem cut nach festen Leerzeichen auseinandernehmen.
+
+OK bedeutet: Der neu gelesene Inhalt passt zum eingetragenen Hash. Es bedeutet
+nicht, dass der ursprüngliche Veröffentlicher echt oder die Datei ungefährlich ist.
+Ein signierter Prüfsummenindex kann zusätzlich Herkunft absichern; dazu muss die
+Signatur mit einem unabhängig bekannten Schlüssel geprüft werden.
+
+FEHLERDIAGNOSE:
+FAILED open or read:
+  Pfad, Arbeitsverzeichnis und Leserechte prüfen; nicht mit Inhaltsabweichung verwechseln.
+FAILED ohne Lesefehler:
+  Bytes unterscheiden sich. Downloadstatus, Entpackzustand, Encoding und Newline prüfen.
+no properly formatted checksum lines:
+  Ist die Eingabe wirklich eine Prüfliste statt einer HTML-Fehlerseite oder nur ein Hash?
+Dateien aus einem anderen Verzeichnis werden nicht gefunden:
+  In das passende Basisverzeichnis wechseln; relative Namen bleiben relative Namen.
+Ein Skript meldet Erfolg trotz Fehler:
+  Exitcode sofort auswerten. Ein nachfolgendes echo oder eine Pipeline kann den
+  betrachteten Status verändern; --status braucht eine echte Statusprüfung.
+
+ARBEITSABLAUF:
+1. Vor der Bearbeitung eine Liste mit Quellnamen und Hashwerten sichern.
+2. Liste getrennt und unverändert aufbewahren; Arbeitskopie klar benennen.
+3. Nach Kopieren oder Transfer mit -c vom passenden Basisverzeichnis prüfen.
+4. Lesefehler, fehlende Namen und abweichende Inhalte getrennt protokollieren.
+5. Für Downloads die Herkunft der Sollwerte unabhängig absichern.
+6. Erst nach erfolgreicher Inhaltsprüfung zum eigentlichen Analysewerkzeug wechseln.
+
+GRENZEN:
+Ein normaler SHA-256-Hash ist keine Passwortspeicherstrategie, digitale Signatur
+oder Verschlüsselung. Er verhindert keine Manipulation; er macht einen Vergleich
+möglich, sofern der Sollwert selbst geschützt und der gelesene Zustand stabil ist.
+
+HILFE:
+  # Gültige Prüflisten- und Ausgabeoptionen lesen
+  $ sha256sum --help
+  # Lokale ausführliche Referenz öffnen
+  $ info coreutils 'sha2 utilities'
+QUELLEN:
+https://www.gnu.org/software/coreutils/manual/html_node/sha2-utilities.html
+https://www.gnu.org/software/coreutils/manual/html_node/cksum-common-options.html
+Geprüft: 2026-10-23

@@ -1,0 +1,157 @@
+TOOL: katana – Links einer eigenen Laborwebsite nachvollziehen
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+Verlinkte Seiten und Ressourcen innerhalb eines ausdrücklich gesetzten Scopes
+erfassen. Crawling sendet normale HTTP-Anfragen und ist keine Offline-Analyse.
+
+VORAUSSETZUNGEN:
+Installiertes Katana und eigene isolierte Laboranwendung; ausgabe/ besteht.
+Keine Formulare automatisch ausfüllen und keinen Headless-Modus aktivieren.
+
+GRUNDLAGEN:
+Ein Crawler gewinnt aus Startseiten weitere zu besuchende URLs.
+Gefundene Links sind nicht automatisch erlaubte Ziele.
+Scope entscheidet, welche Kandidaten verfolgt werden dürfen.
+Ausgabefilter ändern dagegen nur sichtbare oder gespeicherte Ergebnisse.
+
+-d setzt die maximale Besuchstiefe.
+JavaScript-Parsing, bekannte Dateien und Headless können weitere Kandidaten erzeugen.
+Die Tiefe allein beschreibt deshalb nicht den gesamten Umfang.
+-c steuert gleichzeitige Fetcher, -p die parallelen Eingaben.
+-rl begrenzt Rate; -ct begrenzt die Crawlphase zeitlich.
+
+Normaler Modus liest Antworten und darin erkennbare Verweise.
+Er bildet nicht automatisch alle Browserzustände nach.
+Headless kann JavaScript und dynamische Handlungen ausführen.
+Für den Einstieg eigene harmlose Seiten mit einfachen Links verwenden.
+Auch eine GET-Route darf im eigenen Labor keine unerwarteten Zustände verändern.
+
+PLATZHALTER:
+127.0.0.1:8080: eigene Website mit ungefährlichen GET-Routen.
+ausgabe/katana.jsonl: neuer strukturierter Bericht.
+
+SCHNELLSTART:
+1. Eigene Startseite mit zwei bekannten Links bereitstellen.
+2. Host-/Port-Scope ausdrücklich eingrenzen.
+3. Ohne Headless oder automatische Formularbefüllung bei Tiefe 1 beginnen.
+4. Resultate gegen den erwarteten kleinen Linkbaum vergleichen.
+5. Zeit, Rate und Parallelität begrenzen.
+6. JavaScript-Verweise erst als eigenen zusätzlichen Fall behandeln.
+
+BEISPIELE:
+# Einen Crawl mit geringer Tiefe und niedriger Anfragerate ausführen.
+  $ katana -u http://127.0.0.1:8080 -d 1 -rl 2 -c 1 -duc
+
+# Crawl zusätzlich zeitlich auf zehn Sekunden begrenzen.
+  $ katana -u http://127.0.0.1:8080 -d 1 -rl 2 -c 1 -ct 10s -duc
+
+# Nur den ausdrücklich genannten lokalen Host im Crawl zulassen.
+  $ katana -u http://127.0.0.1:8080 -d 1 -cs '^http://127\.0\.0\.1:8080/' -rl 2 -duc
+
+# Ergebnisse strukturiert ausgeben.
+  $ katana -u http://127.0.0.1:8080 -d 1 -rl 2 -jsonl -o ausgabe/katana.jsonl -duc
+
+# Version feststellen.
+  $ katana -version
+
+FORTGESCHRITTEN:
+Scope präzisieren:
+-cs ist ein regulärer Ausdruck für erlaubte Crawl-URLs.
+Ein Punkt hat darin Sonderbedeutung und muss im IPv4-Beispiel entwertet werden.
+Auch Schema und Port gehören zur Laboradresse.
+Ein Ausgabefilter allein verhindert keine Anfrage.
+-ns würde hostbasierten Scope abschalten und gehört nicht zu dieser Übung.
+
+# Eigenen Laborhost mit genauer Scopegrenze crawlen.
+  $ katana -u http://127.0.0.1:8080/ -d 2 \
+    -cs '^http://127\.0\.0\.1:8080/' -c 1 -p 1 -rl 2 -ct 20s -duc
+
+JavaScript:
+-jc liest zusätzliche Endpunkthinweise aus JavaScriptdateien.
+Das ist von der Ausführung des JavaScript im Browser zu unterscheiden.
+Nicht jeder gefundene String ist eine tatsächlich erreichbare API.
+Neue Kandidaten mit dem eigenen Routen-/Quellbestand vergleichen.
+
+# JavaScript-Verweise nur im eigenen Scope ergänzen.
+  $ katana -u http://127.0.0.1:8080/ -d 1 -jc \
+    -cs '^http://127\.0\.0\.1:8080/' -c 1 -rl 2 -duc
+
+Strukturierte Befunde:
+JSONL erhält Verweis- und Antwortinformationen besser als eine reine URL-Liste.
+Formularerkennung bedeutet keine Formularabsendung.
+Ein erkanntes Login darf nicht automatisch mit realen Konten ausprobiert werden.
+-duc unterbindet Updatechecks, nicht andere bewusst aktivierte Netzwerkfunktionen.
+
+# Ergebnisse der engen Laboraufnahme strukturiert sichern.
+  $ katana -u http://127.0.0.1:8080/ -d 1 -c 1 -rl 2 -duc \
+    -jsonl -o ausgabe/katana-eng.jsonl
+
+Headless ist ein eigener Testmodus mit mehr Seiteneffekten und Voraussetzungen.
+Erst normale Linkaufnahme verstehen und dann einen gesonderten Browserfall planen.
+Crawlgrenzen und fachlich unerreichte Zustände zum Bericht notieren.
+
+OPTIONEN:
+-u URL       Start-URL setzen.
+-d N         Maximale Crawltiefe bestimmen.
+-rl N        Anfragen pro Sekunde begrenzen.
+-c N         Parallelität begrenzen.
+-ct ZEIT     Crawlgesamtdauer begrenzen.
+-cs REGEX    Erlaubten Crawlbereich ausdrücklich festlegen.
+-jsonl       Strukturierte zeilenweise JSON-Ausgabe aktivieren.
+-duc         Automatische Updateprüfung abschalten.
+
+AUSGABEN LESEN:
+Illustrative eigene Ergebnis-URLs:
+  http://127.0.0.1:8080/hilfe
+  http://127.0.0.1:8080/assets/app.js
+Dies sind entdeckte Kandidaten beziehungsweise besuchte Ressourcen.
+Ein Scriptverweis ist noch keine bestätigte API.
+Mehr Tiefe kann denselben Inhalt über mehrere normalisierte URLs erreichen.
+Keine Ausgabe kann durch Scope, Tiefe, Zeitlimit oder fehlende Links entstehen.
+Crawlabschluss bedeutet nicht vollständige Abdeckung aller Appzustände.
+Diese Beispiele sind keine gemessene Aufnahme.
+
+FEHLERDIAGNOSE:
+Keine Links:
+Tatsächlich gelieferten HTML-Body und Verweise prüfen.
+Eine reine JavaScript-App kann im normalen Modus kaum Links zeigen.
+
+Eigener Host ausgeschlossen:
+Regex, Schema, Slash und Port exakt vergleichen.
+localhost und 127.0.0.1 sind unterschiedliche Zeichenfolgen.
+
+Crawl verlässt erwarteten Bereich:
+Redirects, Scopeausdruck und mögliche -ns-Einstellung prüfen.
+Nicht nur die Ausgabe nachträglich ausblenden.
+
+Mehr Requests als erwartet:
+JavaScript-Parsing, bekannte Dateien, Tiefe und parallele Starts kontrollieren.
+Mit kleinem statischem Kontrollfall beginnen.
+
+Zeitlimit:
+Resultat als unvollständig kennzeichnen.
+Längere Laufzeit ersetzt keine korrekte Scopebedingung.
+
+ARBEITSABLAUF:
+1. Eigenen kleinen Linkbaum und erwartete Seiten dokumentieren.
+2. Normale Baseline mit exaktem Scope aufnehmen.
+3. Erreichte und fehlende Seiten anhand des HTML erklären.
+4. JavaScript-Parsing gesondert ergänzen.
+5. Kandidaten gegen eigenen Routenbestand prüfen.
+6. Nur bei Bedarf einen separaten Headless-Fall planen.
+7. JSONL, Scope und Grenzen gemeinsam sichern.
+8. Nicht besuchte Zustände ausdrücklich als offen benennen.
+
+GRENZEN:
+Auch GET-Routen können bei fehlerhaften Anwendungen Zustände verändern.
+JavaScript-Routen ohne sichtbare Links können fehlen. Ein Crawl ist weder
+vollständiges Inventar noch Sicherheitsabnahme. Redirects und Scope kontrollieren.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ katana -h
+
+QUELLEN:
+https://www.kali.org/tools/katana/
+Geprüft: 2026-10-23

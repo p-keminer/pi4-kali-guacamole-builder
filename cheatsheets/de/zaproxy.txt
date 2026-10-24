@@ -1,0 +1,244 @@
+TOOL: zaproxy – Eigene HTTP-Sitzungen mit ZAP untersuchen
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+Manuell erzeugten Laborverkehr im Proxy ansehen und passiv auswerten.
+Ein normaler Programmstart ist noch kein aktiver Schwachstellenscan.
+
+VORAUSSETZUNGEN:
+Installiertes ZAP, Java und grafische Sitzung für die Oberfläche.
+Nur einen eigenen Laborbrowser verbinden; Sitzungskopien privat halten.
+
+GRUNDLAGEN:
+ZAP verbindet einen lokalen HTTP-Proxy mit History, Sites-Baum und Prüfregeln.
+Die passive Prüfung untersucht bereits empfangene Antworten.
+Ein aktiver Scan sendet zusätzliche selbst erzeugte Prüfanfragen.
+Ein Spider besucht Links, statt nur vorhandene Kommunikation auszuwerten.
+AJAX-Spider nutzt Browserfunktionen und kann deshalb weitere Aktionen auslösen.
+
+Context gruppiert Hosts, Pfade, Benutzer und Sitzungsregeln eines Tests.
+Scope ist die daraus ausgewählte aktuell zu bearbeitende Teilmenge.
+Mode beeinflusst, welche Aktionen erlaubt sind: Safe ist ein guter Einstieg;
+Protected begrenzt schaltende Funktionen auf den ausdrücklich gewählten Scope.
+Ein aus der Anzeige ausgeblendeter Host ist nicht automatisch technisch blockiert.
+
+Alerts sind Hinweise mit Risiko und Konfidenz; beides sind verschiedene Angaben.
+Ein vermuteter Headerfehler hat andere Nachweisanforderungen als ein reproduzierter
+Eingabefehler. ZAPs Urteil ersetzt weder Quellcodeprüfung noch fachliche Bewertung.
+Zum Üben genügen eigene Such-/Hilfeseiten mit bekannten Antworten.
+Automatisierte aktive Regeln erst auf einer rücksetzbaren Laborinstanz verwenden.
+
+PLATZHALTER:
+lab/zap-home: separates vorhandenes Benutzerverzeichnis, kein Installationspfad.
+lab/sitzung: eigene gespeicherte ZAP-Sitzung mit zugehörigen Dateien.
+
+SCHNELLSTART:
+1. ZAP mit -silent starten und den Safe-Modus auswählen.
+2. Für die Übung eine neue lokale Sitzung anlegen.
+3. Den Browser über Manual Explore öffnen und die eigene Laboradresse besuchen.
+4. Im Sites-Baum die Laboranwendung einem neuen Context zuordnen.
+5. Include-Regel auf ihren genauen Host/Port begrenzen; Scope kontrollieren.
+6. Ein bekanntes Formular einmal bedienen und den Eintrag in History markieren.
+7. Request, Response und Passive-Scan-Alerts dieses einen Vorgangs ansehen.
+8. Zunächst einen konkreten Hinweis mit der tatsächlichen Antwort abgleichen.
+
+BEISPIELE:
+# Oberfläche ohne unaufgeforderte Hintergrundanfragen starten.
+  $ zaproxy -silent
+
+# Version ausgeben.
+  $ zaproxy -version
+
+# Bereits vorhandene Sitzung in der Oberfläche öffnen.
+  $ zaproxy -silent -session lab/sitzung
+
+# Eigenen Einstellungsbereich für das Labor verwenden.
+  $ zaproxy -silent -dir lab/zap-home
+
+# Installierte Erweiterungen auflisten und anschließend beenden.
+  $ zaproxy -silent -cmd -addonlist
+
+FORTGESCHRITTEN:
+Passives Prüfen:
+Im Browser die fachlich relevanten Seiten besuchen, auch Fehler- und Abmeldeseiten.
+Abwarten, bis die passive Warteschlange abgearbeitet ist.
+Im Alerts-Baum einen Hinweis wählen und seine betroffenen Nachrichten ansehen.
+Nicht aus einem Alert pro URL automatisch mehrere unabhängige Fehler zählen.
+Gleiche Ursache, etwa fehlender Header in einer zentralen Serverkonfiguration,
+zu einem nachvollziehbaren Befund zusammenfassen.
+
+Context und Authentifizierung:
+Öffentliche und angemeldete Pfade im selben Context sauber trennen.
+Für Übungsanmeldungen nur synthetische Testkonten verwenden.
+Sitzungscookie und CSRF-Verhalten zuerst manuell verstehen.
+ZAP muss angemeldet bleiben, sonst wird nur die Loginseite wiederholt untersucht.
+Logged-in-/Logged-out-Indikatoren anhand stabiler eigener Seitenmerkmale wählen.
+Eine rote Warnung nicht durch Ausschalten der Erkennung zum Erfolg erklären.
+
+Kontrollierter aktiver Laborlauf:
+Eine rücksetzbare eigene Laborinstanz mit ungefährlichen Beispieldaten wählen.
+Protected-Modus und ausschließlich deren Context aktivieren.
+Zuerst nur einen ausgewählten Pfad statt des gesamten Sites-Baums markieren.
+In der Scan Policy nur die tatsächlich gewünschte Regelgruppe aktivieren.
+Threadzahl niedrig setzen und den ersten Durchlauf beobachten.
+Active Scan über Kontextmenü starten und Fortschritt sowie Serverlog verfolgen.
+Bei unerwarteten Zustandsänderungen abbrechen und Laborzustand zurücksetzen.
+-silent unterbindet dabei keine bewusst ausgelösten Anfragen.
+
+GUI-Werkzeuge:
+History zeigt die zeitliche Abfolge; Sites ordnet denselben Verkehr nach URL.
+Breakpoints halten gezielte Nachrichten an, ohne jeden Assetrequest anzuhalten.
+Request Editor/Resend eignet sich für eine einzelne harmlose Parametervariation.
+Vor Wiederholung Host, Methode, Body und gültige Sitzung kontrollieren.
+Ein manuell bearbeiteter Request ist ein separater Versuchsfall.
+
+Berichte:
+Risiko, Konfidenz, konkrete Nachricht und manuelle Bestätigung getrennt festhalten.
+Berichtsfunktion hängt von installierten Add-ons ab; lokale Add-onliste prüfen.
+Sessiondateien und deren Datenbankbegleiter zusammen und vertraulich sichern.
+
+Context exakt aufbauen:
+Für die eigene HTTP-App kann die Include-Regel beispielsweise
+  http://127[.]0[.]0[.]1:8080/.*
+lauten. Im Dialog an vorhandenen Labor-URLs prüfen, welche Treffer sie einschließt.
+HTTPS ist ein eigener Schemapräfix; Port 8080 ist hier absichtlich ausdrücklich.
+Ein Regex ist keine Firewall und kann durch einen zu breiten Ausdruck mehr erfassen.
+Abmelde-, Löschen- und Resetpfade bei automatischer Erkundung ausschließen.
+Ein Exclude im Context ersetzt keine durchdachte rücksetzbare Übungsanwendung.
+Vor dem Spiderstart die Start-URL noch einmal unabhängig vom Baum lesen.
+
+Traditioneller Spider Schritt für Schritt:
+Im Sites-Baum den gewünschten Laborpfad auswählen und Spider öffnen.
+Context und Startpunkt kontrollieren, Subtree-only bei gewünschter Teilmenge wählen.
+Für eine kleine statische Hilfeseite niedrige Tiefe und kurze Begrenzungen setzen.
+Erst im Safe-Einstieg manuell erkundete Funktion im Protected-Modus automatisieren.
+Die Spider-Tabelle zeigt besuchte und gefundene URLs; nicht alle sind neue Endpunkte.
+Funde anhand Host, Port, Pfad und Methode auf erlaubten Umfang prüfen.
+Danach die passive Warteschlange erneut abwarten.
+Eine fertige Erkundung bedeutet nicht automatisch fertige passive Auswertung.
+
+AJAX-Spider einordnen:
+Eine JavaScript-Navigation kann im klassischen Spider unvollständig bleiben.
+Der AJAX-Spider steuert einen Browser und braucht passende lokale Browserunterstützung.
+Sein Klickverhalten kann Formulare und andere zustandsändernde Aktionen erreichen.
+Nur eine dafür vorbereitete Laborinstanz und deren erlaubte Teilbereiche verwenden.
+Sichtbare Browserfehler zuerst als Browser-/Appproblem untersuchen.
+Ein leeres Ergebnis ist kein Nachweis, dass die App keine weiteren Routen besitzt.
+
+Kleine eigene Fuzzingübung:
+Fuzzing bezeichnet systematisches Variieren ausgewählter Eingaben.
+In einem gültigen Request der eigenen Suche den Wert q=rot markieren.
+Über das Kontextmenü Fuzz öffnen; genau diese eine Position beibehalten.
+Als Stringliste nur rot, blau und gruen eintragen.
+Keine Passwortfelder, fremden IDs oder unbegrenzten Generatoren auswählen.
+Bei optionalen Payloadprozessoren eine benötigte URL-Kodierung einmal anwenden.
+Vorschau kontrollieren, damit aus Leerzeichen nicht versehentlich doppelte Kodierung
+wird.
+Den kleinen Lauf starten und Request/Response für jede Variante ansehen.
+Status und Antwortgröße sind Sortierhilfen; den tatsächlichen Inhalt vergleichen.
+Ein 400 bei ungültigem Wert kann die beabsichtigte Eingabevalidierung sein.
+Die Funktion und Dialoge hängen vom vorhandenen Fuzzer-Add-on ab.
+
+Aktive Scan Policy fachlich auswählen:
+Name, Regelgruppen und Schwellenwerte der Policy dokumentieren.
+Eine niedrige Alertschwelle kann mehr unbestätigte Hinweise erzeugen.
+Stärke und Threadzahl beeinflussen Aufwand; sie sind keine Vertrauensangabe.
+Keinen ganzen Host erneut scannen, wenn nur ein Headerfix am Hilfepfad geprüft wird.
+Bei einem zustandsändernden Formular zuerst den normalen Requestweg verstehen.
+Konkrete Regeln mit ihrem tatsächlichen Nachrichtenaustausch zusammen ansehen.
+Hinweise ohne passenden Response nicht als abgeschlossene positive Abnahme führen.
+
+Sitzungen und Authentifizierung testen:
+Ein aktiver Test braucht eine nachweisbar angemeldete eigene Testsession.
+Im Context die verwendete Authentifizierungsmethode passend zum Labor wählen.
+Anmeldedaten nur für den synthetischen lokalen Testbenutzer hinterlegen.
+Logged-in- und Logged-out-Erkennung mit beiden bekannten Zuständen gegenprüfen.
+Automatische Neuanmeldung kann zusätzliche Requests erzeugen.
+Vor weiterer Last einen einzelnen eigenen geschützten Hilfepfad anfordern lassen.
+Wenn dieser nur die Loginseite liefert, die Sitzung beheben statt weiter scannen.
+Nicht jede Anwendung lässt sich durch ein universelles Formularschema anmelden.
+
+OPTIONEN:
+-silent       Unaufgeforderte Anfragen einschließlich Updateprüfung vermeiden.
+-session      Vorhandene Sitzung öffnen; relative Pfade sind home-bezogen.
+-dir          Separates Benutzerverzeichnis verwenden.
+-cmd          Nach Abschluss der Kommandozeilenaktionen beenden.
+-addonlist    Installierte Erweiterungen anzeigen.
+-version      Version ausgeben.
+
+AUSGABEN LESEN:
+Illustrativer eigener Befund:
+  Alert: fehlender Sicherheitsheader
+  Risk: Low
+  Confidence: Medium
+  URL: http://127.0.0.1:8080/hilfe
+Das bedeutet einen regelbasierten Hinweis für diese Antwort.
+Im Response-Header prüfen, ob der genannte Header tatsächlich fehlt.
+Eine niedrige Konfidenz erfordert mehr Bestätigung, nicht automatisch mehr Schwere.
+HTTP 302 zur Anmeldung kann zeigen, dass der gewählte Testbenutzer abgemeldet ist.
+Ein leerer Alert-Baum kann auch unbesuchte Seiten oder eine offene Queue bedeuten.
+Bei Fuzzing drei erwartete Farbantworten von Serverfehlern und Transportfehlern trennen.
+Ein Alert mit vielen URLs kann eine gemeinsame Konfigurationsursache besitzen.
+Ein Hinweis, der nach dem Fix weiterhin nur aus der alten Session stammt,
+ist kein frischer Gegenbeweis; neue Nachricht mit Zeit und Antwort belegen.
+
+FEHLERDIAGNOSE:
+Keine Nachrichten in History:
+Browserstart und Proxykonfiguration prüfen; Such- und Contextfilter zurücksetzen.
+Bei falschem Proxyport ist die Anwendung möglicherweise direkt erreichbar.
+
+Browser wartet:
+Break-Button und gehaltene Nachrichten prüfen, dann gezielt weiterleiten.
+Nicht mehrere gleiche Formularaktionen hintereinander auslösen.
+
+Nur Loginseiten werden gescannt:
+Anmeldeindikatoren, Sitzung und CSRF-Token im eigenen Context kontrollieren.
+Zuerst eine angemeldete Baseline manuell in History nachweisen.
+
+Context enthält externe Ziele:
+Include-Ausdruck enger auf Host, Port und Pfad setzen.
+Redirects und eingebettete Drittanbieterressourcen getrennt betrachten.
+
+Keine Berichtsvorlage:
+Lokalen Add-onbestand mit -addonlist prüfen.
+Kein automatisches Installieren als vermeintliche Fehlerbehebung voraussetzen.
+
+Sessionfehler:
+Sessiondateien, absolute Pfade und Zugriffsrechte kontrollieren.
+-session und -newsession nicht gleichzeitig verwenden.
+
+Fuzzer oder Spiderdialog fehlt:
+Installierte Add-ons und die zur Version gehörende Bedienung vergleichen.
+Keinen ähnlich benannten Scan blind als Ersatz auslösen.
+
+Fuzzing erzeugt 400 statt Farbantwort:
+Markierung, Kodierung, Content-Type und gültigen Baselinerequest prüfen.
+Nicht gleichzeitig Parametername, Wert und Sitzung verändern.
+
+ARBEITSABLAUF:
+1. Scope und rücksetzbaren Ausgangszustand definieren.
+2. Anwendung manuell vollständig in den erlaubten Bereichen benutzen.
+3. Passive Queue abwarten und einzelne Alerts am Response belegen.
+4. Für gewünschte aktive Prüfungen Context, Mode und Policy ausdrücklich setzen.
+5. Eine kleine kontrollierte Prüfung durchführen und Serverlog mitlesen.
+6. Reproduzierbare Ursachen von reinen Signaturhinweisen unterscheiden.
+7. Befund nach einer Korrektur mit derselben Anfrage erneut prüfen.
+8. Bericht und Session getrennt sichern; sensible Daten vor Weitergabe entfernen.
+9. Temporäre Browser-/Proxyeinstellungen und Laborzustand wiederherstellen.
+
+GRENZEN:
+Passive Regeln beurteilen nur vorhandenen Verkehr. -silent verhindert keine
+vom Benutzer ausgelösten Scans. In ZAP zunächst Safe-Modus wählen und Scope
+prüfen. Session- und Proxy-Dateien können vertrauliche Inhalte enthalten.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ zaproxy -h
+
+QUELLEN:
+https://www.zaproxy.org/docs/desktop/cmdline/
+https://www.kali.org/tools/zaproxy/
+https://www.zaproxy.org/getting-started/
+https://www.zaproxy.org/docs/desktop/addons/fuzzer/processors/
+https://www.zaproxy.org/docs/desktop/addons/fuzzer/
+Geprüft: 2026-10-23

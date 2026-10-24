@@ -1,0 +1,153 @@
+TOOL: hydra – Eigene Online-Anmeldungen kontrolliert prüfen und Fehlbefunde erkennen
+KATEGORIE: Passwort- und Protokollprüfung
+
+ZWECK:
+Hydra prüft Login-/Passwortkombinationen tatsächlich an einem Dienst.
+Anders als John oder Hashcat ist es keine Offline-Hashprüfung. Die Kernaufgabe
+ist das wiederholbare Testen eines vereinbarten eigenen Anmeldewegs.
+Für den Einstieg reichen eine eigene Laboranwendung und wenige bekannte Testwerte.
+
+VORAUSSETZUNGEN:
+Hydra mit dem benötigten eingebauten Protokollmodul, eigener Dienst und ein
+ausdrücklich dafür vorgesehenes Testkonto. Sperrregeln und serverseitige Logs
+vorher kennen. Keine produktiven Konten oder beliebigen fremden Hosts einsetzen.
+Ein offener Port und ein funktionierender Anmeldeweg müssen zunächst unabhängig
+bestätigt sein; eine Clientfehlermeldung ist noch kein Passwortbefund.
+
+GRUNDLAGEN:
+Zwei gängige Schreibweisen:
+  hydra [OPTIONEN] ssh://LABHOST
+  hydra [OPTIONEN] LABHOST DIENST MODULPARAMETER
+
+-l ist ein einzelner Login, -L eine Loginliste. -p ist ein einzelnes Passwort,
+-P eine Passwortliste. Groß-/Kleinschreibung ändert also die Bedeutung.
+Mehrere Listen können viele Kombinationen erzeugen; Umfang vorher ausrechnen.
+
+Ein Modul muss Erfolg und Fehlschlag anhand der Antwort erkennen. Bei SSH ist
+das anders als bei einem Webformular mit Redirects, Cookies oder CSRF-Tokens.
+Ein falsch gewählter HTTP-Fehlermarker kann scheinbare Treffer produzieren.
+
+PLATZHALTER:
+192.0.2.10 ist ein eigener Laborserver. labuser ist ein dafür angelegtes Konto.
+LabPasswort9! ist ausschließlich ein bekannter synthetischer Übungswert.
+lab-passwoerter.txt enthält nur die ausdrücklich geplanten Testkandidaten.
+Die HTTP-Übung besitzt absichtlich das bekannte Formular /login mit den Feldern
+user/pass und der eindeutigen Fehlermeldung LAB_LOGIN_FAILED.
+
+SCHNELLSTART:
+  # Verfügbare Module und lokale Hauptoptionen ansehen
+  $ hydra -h
+  # Besondere Anforderungen des tatsächlich benötigten SSH-Moduls lesen
+  $ hydra -U ssh
+  # Einen bekannten Laborzugang mit genau einem Worker prüfen
+  $ hydra -l labuser -p 'LabPasswort9!' -t 1 -f ssh://192.0.2.10
+Ein Treffer ist bei einem absichtlich passenden Konto erwartbar. Danach eine
+kontrollierte Negativprobe mit einem bekannten falschen Wert und Serverlog
+vergleichen. Kein größeres Suchziel nötig, um den Arbeitsweg zu verstehen.
+
+BEISPIELE:
+  # Kleine eigene Liste aus einem falschen und dem bekannten richtigen Wert anlegen
+  $ printf '%s\n' 'falsch' 'LabPasswort9!' > lab-passwoerter.txt
+  # Nur das eigene Konto gegen diese Liste prüfen und beim Treffer stoppen
+  $ hydra -l labuser -P lab-passwoerter.txt -t 1 -f ssh://192.0.2.10
+  # Einen ausdrücklich abweichenden eigenen SSH-Port verwenden
+  $ hydra -l labuser -P lab-passwoerter.txt -t 1 -f -s 2222 192.0.2.10 ssh
+  # Gefundene Laborpaare in eine getrennte Ergebnisdatei schreiben
+  $ hydra -l labuser -P lab-passwoerter.txt -t 1 -f -o lab-hydra.txt ssh://192.0.2.10
+  # Zwischen Verbindungen desselben Workers bewusst Abstand halten
+  $ hydra -l labuser -P lab-passwoerter.txt -t 1 -W 1 -f ssh://192.0.2.10
+-t 1 ist die gut beobachtbare Einstiegswahl, keine technische Höchstzahl.
+Weitere Parallelität nur passend zum vereinbarten Labor und den Sperrregeln wählen.
+Ein zusätzlicher Kandidat in einer Liste ist ein zusätzlicher echter Anmeldeversuch.
+
+FORTGESCHRITTEN:
+  # Zunächst die genaue HTTP-Formularsyntax dieses Moduls lesen
+  $ hydra -U http-post-form
+  # Eigenes einfaches Formular mit bekanntem Fehlermarker prüfen
+  $ hydra -l labuser -P lab-passwoerter.txt -t 1 -f 192.0.2.10 http-post-form '/login:user=^USER^&pass=^PASS^:F=LAB_LOGIN_FAILED'
+  # Dasselbe eigene Ergebnis in der unterstützten JSON-Ausgabe protokollieren
+  $ hydra -l labuser -P lab-passwoerter.txt -t 1 -f -b json -o lab-hydra.json ssh://192.0.2.10
+  # Nur einen tatsächlich zuvor unterbrochenen passenden Lauf fortsetzen
+  $ hydra -R
+Im Formular ersetzen ^USER^ und ^PASS^ die Kandidaten. F= bezeichnet den
+bekannten Fehlschlagtext. Eine beliebige Webseite oder eine Loginseite, die
+immer denselben Text liefert, ist dafür kein geeignetes Kontrollbeispiel.
+
+Vor der Formularprüfung beide Fälle im Browser/mit Burp nachvollziehen:
+  Richtige eigene Daten -> tatsächliche erfolgreiche Sitzung.
+  Falsche eigene Daten -> eindeutig andere Antwort mit vereinbartem Marker.
+Redirects, CSRF oder zusätzliche Cookies können weitere Modulanpassungen verlangen.
+Die im Arbeitsverzeichnis gespeicherte hydra.restore gehört zum konkreten Lauf.
+Eine abgeschlossene Kurzprüfung hat möglicherweise nichts mehr zum Fortsetzen.
+
+OPTIONEN:
+  -l NAME / -L DATEI: einzelner Login bzw. Liste.
+  -p WERT / -P DATEI: einzelner Wert bzw. Kandidatenliste.
+  -C DATEI: ausdrücklich vorbereitete login:pass-Paare statt kombinierter Listen.
+  -t N: gleichzeitige Verbindungen pro Ziel.
+  -T N: Gesamtparallelität bei dafür vorgesehenem Mehrzielmodus.
+  -s PORT: ausdrücklich abweichender Dienstport.
+  -S: TLS-Modus für passende Module; nicht gleichbedeutend mit SSH.
+  -f: nach erstem gefundenen Paar für das Ziel stoppen.
+  -o DATEI: gefundene Paare protokollieren.
+  -b FORMAT: unterstütztes Ergebnisformat, z.B. text/json laut lokaler Hilfe.
+  -w SEK: Wartezeit auf eine Antwort, keine allgemeine Download-/Baufrist.
+  -W SEK: Wartezeit zwischen Verbindungen eines Workers.
+  -U MODUL: besondere Modulsyntax lesen.
+  -R: vorhandenen abgebrochenen Lauf fortsetzen.
+  -v: ausführlicher; -V zeigt einzelne Paare und damit auch sensible Klartexte.
+Protokolloptionen nicht von einem Modul auf ein anderes übertragen. Nicht
+pauschal Fehlerausgaben unterdrücken, wenn gerade Zuverlässigkeit geprüft wird.
+
+AUSGABEN LESEN:
+Illustrativer Treffer:
+  [22][ssh] host: 192.0.2.10 login: labuser password: LabPasswort9!
+Das zeigt eine vom Modul als erfolgreich bewertete Kombination. Bei Webmodulen
+mit falsch gewähltem Marker kann die Bewertung dennoch falsch sein.
+Deshalb den eigenen Positiv-/Negativfall und den Serverlogabgleich durchführen.
+
+[DATA]-Zeilen beschreiben Ziele, Tasks und geplante Kombinationen. Eine
+abgeschlossene Kandidatenliste ohne Treffer bedeutet nur, dass dieser gewählte
+Versuchsraum keinen bestätigten Erfolg lieferte; keine allgemeine Passwortstärke.
+Verbindungsfehler oder gesperrte Konten sind gesonderte Zustände.
+
+FEHLERDIAGNOSE:
+Modul fehlt:
+  Eingebautes Modulangebot lesen; benötigte Bibliothek/Buildvariante klären.
+Bekannte richtige Daten scheitern:
+  Dienst, Port, Protokoll und Anmeldemethode unabhängig prüfen, dann Serverlogs lesen.
+Jeder HTTP-Kandidat erscheint erfolgreich:
+  Fehlermarker, Redirect und tatsächliche Antwort vergleichen; Prüfung so nicht werten.
+Konto gesperrt oder Rate-Limit:
+  Serverzustand dokumentieren und Testplan entsprechend anpassen, nicht Schutz umgehen.
+SSH meldet zu viele Verbindungen:
+  Parallelität und serverseitige Limits abgleichen, nicht einen Passwortfehler daraus machen.
+Restore passt nicht:
+  Herkunft und Ziel der vorhandenen Sitzung prüfen; keinen fremden alten Lauf übernehmen.
+Log enthält echte Klartexte:
+  Ergebnis-/Restoredateien vertraulich halten; sie gehören nicht in öffentliche Repos.
+
+ARBEITSABLAUF:
+1. Eigenen Anmeldeweg manuell mit bekannt richtigem und bekannt falschem Wert prüfen.
+2. Testkonto, Sperrregeln, Kandidatenzahl und Protokollmodul festlegen.
+3. Mit wenigen eigenen Werten und beobachtbarer Parallelität starten.
+4. Clientbefund mit Serverlogs und tatsächlicher Sitzung abgleichen.
+5. HTTP-Fehlererkennung gesondert validieren, bevor größere Listen überhaupt sinnvoll sind.
+6. Treffer, Netzfehler und Sperrereignisse getrennt dokumentieren.
+7. Testkonto und vertrauliche Ergebnisse nach dem eigenen Prüfkonzept behandeln.
+
+GRENZEN:
+Hydra erzeugt echte Anmeldungen und kann Kontosperren auslösen. Ein Modulbefund
+ist keine automatische Autorisierung für weitere Aktionen. Offline-Hashprüfungen
+und Online-Loginprüfungen dürfen nicht anhand gleicher Kandidatenrate verglichen werden.
+
+HILFE:
+  # Hauptoptionen der konkreten Installation lesen
+  $ hydra -h
+  # Webmodul vor eigener formularspezifischer Anpassung nachschlagen
+  $ hydra -U http-post-form
+QUELLEN:
+https://www.kali.org/tools/hydra/
+https://github.com/vanhauser-thc/thc-hydra
+https://raw.githubusercontent.com/vanhauser-thc/thc-hydra/master/README
+Geprüft: 2026-10-23

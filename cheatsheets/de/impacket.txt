@@ -1,0 +1,156 @@
+TOOL: Impacket – SMB-, RPC- und Kerberos-Werkzeuge gezielt im eigenen Labor nutzen
+KATEGORIE: Passwort- und Protokollprüfung
+
+ZWECK:
+Impacket ist eine Python-Bibliothek plus Sammlung einzelner Protokollprogramme.
+Es gibt keinen universellen impacket-Befehl, der alle Beispiele gleich bedient.
+Hier werden SMB-Dateizugriff, eigene lokale Freigabe, RPC-Metadaten und ein
+normaler Kerberos-Ticketbezug erklärt, ohne daraus eine Ausführungskette zu bauen.
+
+VORAUSSETZUNGEN:
+Unter Kali sind u.a. python3-impacket und impacket-scripts relevant.
+Die Paketwrapper heißen z.B. impacket-smbclient; im Quellcheckout heißen die
+entsprechenden Beispiele smbclient.py usw. Schreibweise und Hilfe pro Programm prüfen.
+Nur eigene Ziele/Konten und einen eigenen Laborfreigabeordner verwenden.
+
+GRUNDLAGEN:
+Viele Clientprogramme verwenden eine Zielschreibweise nach dem Muster:
+  [DOMÄNE/]BENUTZER@ZIEL
+Passwort nicht im Argument eintragen, wenn die konkrete Fassung es interaktiv
+abfragt. Ein Doppelpunktpasswort kann in Shellhistorie und Prozesslisten landen.
+
+SMB transportiert Freigabe-/Dateioperationen. RPC-Endpunkte beschreiben
+Schnittstellen, nicht automatisch deren erfolgreiche Nutzung durch jedes Konto.
+Kerberos-Tickets sind zeit-/dienst-/namensbezogene Authentifizierungsartefakte;
+ein erhaltener Cache ist selbst vertraulich.
+
+Client und Server sind unterschiedliche Programme. Ein eigener SMB-Server
+lauscht auf einer gewählten Adresse und einem Port. Ohne ausdrückliche Bindung
+kann er mehr Schnittstellen erreichen als beabsichtigt. Loopback ist ein guter
+Einstieg für den lokalen Dateifreigabetest.
+
+PLATZHALTER:
+192.0.2.10 ist ein eigener Labor-SMB-/RPC-Server.
+LAB.EXAMPLE ist eine eigene Testdomäne, labuser ein dafür angelegtes Konto.
+lab-freigabe/ enthält nur synthetische Dateien. LAB ist ihr eigener Freigabename.
+1445 ist der bewusst gewählte lokale Serverport; nicht jeder Client erlaubt
+diesen Port in seiner eigenen CLI.
+
+SCHNELLSTART:
+  # Eigene Clienthilfe einschließlich Zielschreibweise lesen
+  $ impacket-smbclient -h
+  # Mit eigenem Konto verbinden, Passwort interaktiv eingeben
+  $ impacket-smbclient labuser@192.0.2.10
+Im interaktiven SMB-Client, nicht als Shellbefehle:
+  help       verfügbare Clientbefehle lesen
+  shares     zugängliche Freigaben auflisten
+  use LAB    ausdrücklich eigene Freigabe wählen
+  ls         Einträge der aktuellen Freigabe ansehen
+  exit       Client regulär beenden
+Namen und erfolgreiche Anmeldung gegen den eigenen Serverkontext prüfen.
+
+BEISPIELE:
+  # Dasselbe Prinzip mit ausdrücklich benannter eigener Domäne verwenden
+  $ impacket-smbclient 'LAB.EXAMPLE/labuser@192.0.2.10'
+  # RPC-Endpunkte eines eigenen Hosts ohne zusätzliche Kontodaten abfragen
+  $ impacket-rpcdump @192.0.2.10
+  # RPC-Aufrufoptionen der konkreten Installation vor Anpassung lesen
+  $ impacket-rpcdump -h
+  # Einen eigenen Freigabeordner mit bekannter Textdatei vorbereiten
+  $ mkdir -p lab-freigabe
+  # Nur synthetischen Inhalt in die Übungsfreigabe legen
+  $ printf 'Eigene SMB-Uebung\n' > lab-freigabe/labor.txt
+Dateien im Client:
+  Mit get labor.txt einen eigenen Fund in das lokale Arbeitsverzeichnis kopieren.
+  put schreibt dagegen auf den Server; nur bei ausdrücklich geplanter eigener
+  Schreibprobe verwenden. Clienthilfe erklärt Pfadbezug und mögliche Befehlsvarianten.
+
+FORTGESCHRITTEN:
+  # Eigene Freigabe nur lokal und auf hohem Port bereitstellen
+  $ impacket-smbserver -ip 127.0.0.1 -port 1445 -smb2support LAB lab-freigabe
+  # Mit einem zusätzlich vorhandenen Samba-Client genau diesen lokalen Port prüfen
+  $ smbclient -p 1445 -N //127.0.0.1/LAB -c ls
+  # Server mit ausdrücklich angebotenem Nur-Lese-Modus starten, falls lokal unterstützt
+  $ impacket-smbserver -ip 127.0.0.1 -port 1445 -smb2support -readonly LAB lab-freigabe
+Die zwei Serveraufrufe sind alternative Läufe, nicht gleichzeitig derselbe Port.
+Den ersten Prozess regulär mit Ctrl+C beenden, bevor der zweite startet.
+-readonly ist in neuerem Upstream vorhanden; zuerst die eigene -h-Ausgabe prüfen.
+Ohne Benutzerkonfiguration kann der Labserver anonyme Zugriffe erlauben.
+
+  # Einen normalen TGT-Bezug für das eigene Laborkonto interaktiv durchführen
+  $ impacket-getTGT -dc-ip 192.0.2.10 'LAB.EXAMPLE/labuser'
+  # Den erzeugten eigenen Cache in einer passenden lokalen Kerberos-Umgebung ansehen
+  $ klist -c labuser.ccache
+Der tatsächlich gemeldete Cachepfad gilt. Das Beispiel erfordert eine eigene
+passende AD-/Kerberos-Umgebung und ist kein allgemeiner SMB-Servertest.
+Cache nicht öffentlich weitergeben oder mit einem beliebigen fremden Dienst verwechseln.
+
+OPTIONEN:
+  -h: Hilfe des jeweiligen Einzelprogramms; kein gemeinsames vollständiges Inventar.
+  -target-ip IP: bei passenden Clients Zieladresse getrennt vom Namen setzen.
+  -dc-ip IP: eigener Domaincontroller bei dafür vorgesehenen Kerberos-/AD-Clients.
+  -k: Kerberos bei unterstützenden Clients; Cache/SPN/Name müssen passen.
+  -no-pass: keine Passwortabfrage, nur bei vorhandener anderer Authentifizierung.
+  -ts: Zeitstempel in unterstützenden Programmen.
+  -debug: gezielte Diagnose; Ausgabe kann sensible Werte enthalten.
+  Server -ip ADRESSE: konkrete Bindeadresse, hier 127.0.0.1.
+  Server -port N: lokaler Listenerport.
+  Server -smb2support: SMB2-Unterstützung einschalten.
+  Server -readonly: nur lesen erlauben, wenn von der Version angeboten.
+  Server -username NAME: eigenes Freigabekonto; neue Fassungen können Passwort abfragen.
+Diese Flags sind bewusst mit Programmkategorie versehen. -port kann bei einem
+anderen Beispiel auf eine begrenzte Portauswahl beschränkt sein.
+
+AUSGABEN LESEN:
+SMB-Clientmeldungen unterscheiden Anmeldung, gewählte Freigabe und tatsächliche
+Dateioperation. Erfolgreiches Login bedeutet nicht automatisch, dass LAB lesbar ist.
+
+RPC-Dumps enthalten u.a. UUID, Protokollsequenz und Endpoint-Bindung. Eine UUID
+ist eine Schnittstellenkennung, kein Klartextkonto oder Ausnutzbarkeitsnachweis.
+Ein TGT-Cache ist ein Authentifizierungsergebnis mit eigener Gültigkeit, kein
+Beweis für beliebige Rechte an allen Diensten.
+
+Beim Server ist die tatsächlich gebundene Adresse entscheidend. Ein Starttext
+allein beweist nicht, dass nur Loopback lauscht; im eigenen Test mit ss gegenlesen.
+
+FEHLERDIAGNOSE:
+Wrapper nicht gefunden:
+  Kali-Paketwrapper und Quellcheckout unterscheiden; tatsächlichen Pfad/Installation prüfen.
+STATUS_LOGON_FAILURE:
+  Eigenes Konto, Domänen-/lokalen Kontext und Passwort prüfen, Serverlog abgleichen.
+STATUS_ACCESS_DENIED nach Login:
+  Autorisierung der konkreten Freigabe/Operation prüfen, nicht Login erneut erfinden.
+Lokaler Port schon belegt:
+  Vorhandenen Listener mit ss lesen, eigenen alten Prozess regulär beenden oder Port wählen.
+-readonly unbekannt:
+  Ältere Fassung; nicht fälschlich schreibgeschützte Wirkung behaupten.
+Kerberos scheitert:
+  Uhrzeit, Domänenname, DC, DNS und Cachepfad prüfen; IP und Serviceprinzipal nicht verwechseln.
+Client kann 1445 nicht auswählen:
+  Seine tatsächliche Portauswahl lesen; im lokalen Beispiel wurde deshalb Samba smbclient benutzt.
+
+ARBEITSABLAUF:
+1. Protokollfrage festlegen und exakt dafür das Einzelprogramm wählen.
+2. Hilfe, Version, Zielname und tatsächliche Zieladresse dokumentieren.
+3. Bekanntes eigenes Konto interaktiv prüfen, danach erlaubte Freigabe lesen.
+4. Für Serverübungen isolierten Ordner und ausdrückliche lokale Bindung verwenden.
+5. Dateiinhalt bzw. Protokollantwort unabhängig gegenprüfen.
+6. Kontopasswörter, Ticketcaches und detaillierte Diagnoseberichte vertraulich behandeln.
+7. Eigene Listener regulär beenden; keine Dauerdienste aus einer einmaligen Übung machen.
+
+GRENZEN:
+Die Sammlung enthält sehr unterschiedlich wirkende Programme. Die gezeigten
+SMB-/RPC-/Ticketabläufe sind kein Freibrief für Credentialdumping oder entfernte
+Codeausführung. Jedes zusätzliche Beispiel erfordert Verständnis seiner eigenen Wirkung.
+
+HILFE:
+  # Serverflags einschließlich Bindung und möglichem Nur-Lese-Modus prüfen
+  $ impacket-smbserver -h
+  # Ticketbezug des eigenen Pakets nachschlagen
+  $ impacket-getTGT -h
+QUELLEN:
+https://www.kali.org/tools/impacket-scripts/
+https://github.com/fortra/impacket
+https://raw.githubusercontent.com/fortra/impacket/master/examples/smbserver.py
+https://raw.githubusercontent.com/fortra/impacket/master/examples/getTGT.py
+Geprüft: 2026-10-23

@@ -1,0 +1,170 @@
+TOOL: onesixtyone – Bekannte SNMP-Community im eigenen Labor prüfen
+KATEGORIE: Netzwerk
+ZWECK:
+  Bei genau festgelegten eigenen Geräten die Erreichbarkeit der SNMP-
+  Systembeschreibung mit einer bereits bekannten Lese-Community prüfen.
+
+VORAUSSETZUNGEN:
+  onesixtyone und ein eigener SNMPv1-kompatibler Laboragent auf UDP 161.
+  Kein sudo nötig. Eine ausdrücklich bekannte und erlaubte Lese-Community.
+  Das Werkzeug unterstützt nicht den SNMPv3-authPriv-Ablauf von snmpwalk.
+  Für verschlüsselte Managementabfragen stattdessen den v3-Client verwenden.
+
+GRUNDLAGEN:
+  onesixtyone stellt begrenzte SNMP-Anfragen nach sysDescr und sammelt Antworten.
+  Das Ergebnis ist eine Erreichbarkeits-/Beschreibungsprüfung, kein MIB-Inventar.
+  Eine Community ist bei älteren SNMP-Versionen ein unverschlüsseltes
+  Zugangsmittel. Im falschen Netz können andere Teilnehmer sie mitlesen.
+  Die Syntax kennt einzelne IPv4-Ziele, Netzbereiche und Eingabedateien.
+  Der Umfang ergibt sich aus Zielen mal Community-Einträgen.
+  Hier enthält die Community-Datei genau EINEN vorher bekannten Wert.
+  Keine mitgelieferte Community-Liste und keine geratenen Standardwerte verwenden.
+  Ohne explizite Community-Auswahl kann das Programm public/private versuchen.
+  Deshalb ist -c mit der eigenen Ein-Zeilen-Datei in jedem Netzbeispiel gesetzt.
+  -w ist die Pause zwischen Sendungen in Millisekunden, keine Antwortfrist und
+  kein hartes Gesamtzeitlimit. Asynchron gesendete Anfragen können noch Antworten
+  liefern, während weitere Ziele bearbeitet werden.
+  Eine ausbleibende Antwort beweist weder "SNMP aus" noch "Community falsch".
+
+PLATZHALTER:
+  192.0.2.10 und 198.51.100.10 sind zwei ausdrücklich eigene Laboragenten.
+  lab-community.txt enthält eine bekannte Lese-Community, keine Wörterliste.
+  Der Beispielwert lab-readonly gilt nur, wenn der eigene Agent genau so
+  eingerichtet wurde. Sonst vor dem Versuch durch den vereinbarten Wert ersetzen.
+  lab-snmp-targets.txt enthält ausschließlich die beiden freigegebenen Ziele.
+  lab-snmp.log und lab-snmp-ips.txt sind neue lokale Ergebnisdateien.
+
+SCHNELLSTART:
+  # Neue Dateien standardmäßig nur für den eigenen Benutzer lesbar anlegen.
+  $ umask 077
+  # Genau die im eigenen Labor vereinbarte Community in einer neuen Datei ablegen.
+  $ printf '%s\n' 'lab-readonly' > lab-community.txt
+  # Einen einzelnen eigenen Agenten mit dieser bekannten Community anfragen.
+  $ onesixtyone -c lab-community.txt -w 1000 192.0.2.10
+  Die Community kann in Antwortausgaben erscheinen. Konsole und Berichte wie
+  Zugangsmittel behandeln, nicht als beliebigen öffentlichen Scanbericht.
+
+BEISPIELE:
+  1. Zwei bekannte eigene Geräte ausdrücklich auflisten
+  # Eine überschaubare Zielmenge anlegen, statt ein ganzes Netz zu übergeben.
+  $ printf '%s\n' '192.0.2.10' '198.51.100.10' > lab-snmp-targets.txt
+  # Den vollständigen Umfang vor dem Netzwerkaufruf lesen.
+  $ cat lab-snmp-targets.txt
+  # Beide vereinbarten Ziele mit einer Sendepause von einer Sekunde anfragen.
+  $ onesixtyone -c lab-community.txt -i lab-snmp-targets.txt -w 1000
+  Die Datei ist keine Freigabekontrolle des Programms. Alle Zeilen selbst prüfen.
+
+  2. Ergebnis in einer eigenen Datei sichern
+  # Antworten protokollieren und gleichzeitig in der Konsole sehen.
+  $ onesixtyone -c lab-community.txt -i lab-snmp-targets.txt \
+      -w 1000 -o lab-snmp.log
+  Logdateien können Community und Softwarebeschreibung enthalten.
+  Ein neuer Dateiname vermeidet eine unklare Vermischung mehrerer Läufe.
+
+  3. Nur antwortende Adressen ausgeben
+  # Die Kurzansicht für eine kleine eigene Trefferliste verwenden.
+  $ onesixtyone -s -c lab-community.txt -i lab-snmp-targets.txt \
+      -w 1000 > lab-snmp-ips.txt
+  -s entfernt Details aus der Anzeige; es ändert die Netzwerkanfrage nicht.
+  Für die Ursache einer fehlenden Antwort reicht eine reine IP-Liste nicht.
+
+  4. Ruhig protokollieren
+  # Die normale Konsolenausgabe unterdrücken, aber Antworten in eine Datei schreiben.
+  $ onesixtyone -q -c lab-community.txt -i lab-snmp-targets.txt \
+      -w 1000 -o lab-snmp-quiet.log
+  -q mit -o kombinieren. "Keine Konsole" ist sonst leicht mit "kein Ergebnis"
+  zu verwechseln.
+
+  5. Einen bewusst abweichenden eigenen SNMP-Port prüfen
+  # Nur wenn der eigene Laboragent ausdrücklich UDP 1161 verwendet.
+  $ onesixtyone -c lab-community.txt -p 1161 -w 1000 192.0.2.10
+  Den Port nicht raten. Ein anderer UDP-Port ist ein anderer Dienstendpunkt.
+
+FORTGESCHRITTEN:
+  Einen bekannten Transportfehler eingrenzen
+  # Genau ein eigenes Ziel mit einfacher Debugausgabe wiederholen.
+  $ onesixtyone -d -c lab-community.txt -w 1000 192.0.2.10
+  Debugausgabe ist versionsabhängig und kann Zugangsmittel/Antwortbytes zeigen.
+  Nur für eine konkrete Frage verwenden und vor Weitergabe bereinigen.
+
+  Inhaltlich gezielt mit einem anderen Client gegenprüfen
+  Eine positive sysDescr-Antwort sagt: Diese Anfrage erhielt unter diesen
+  Bedingungen eine Antwort. Sie beweist keine vollständige Leseberechtigung.
+  Für nachfolgende eigene Managementabfragen möglichst SNMPv3 authPriv
+  mit einem eingerichteten Benutzer und snmpwalk/snmpbulkwalk verwenden.
+  Falls der eigene Testagent ausschließlich eine Legacy-Community anbietet,
+  diese aus geschützter Clientkonfiguration lesen und keine Kennung im
+  Prozessargument veröffentlichen. Nicht versehentlich eine neue Community
+  oder einen anderen Protokollmodus als angeblich gleichen Test vergleichen.
+
+  Übertragungsrate und Arbeitsmenge unterscheiden
+  Zwei Ziele und ein Community-Eintrag bedeuten einen kleinen geplanten Umfang.
+  Hundert Community-Einträge würden diesen Umfang vervielfachen.
+  Eine längere -w-Pause begrenzt die Sendefrequenz, beseitigt aber weder die
+  Vertraulichkeitsgrenze von SNMPv1 noch die Berechtigungsfrage.
+
+OPTIONEN:
+  -c DATEI     Community-Eingaben; hier genau ein vorher bekannter Wert.
+  -i DATEI     Eigene IPv4-Ziele zeilenweise aus einer geprüften Datei lesen.
+  -o DATEI     Ergebnislog schreiben; Schutz und vorhandenen Inhalt beachten.
+  -w MS        Pause zwischen Sendungen in Millisekunden, Standard sehr kurz.
+  -s           Kurzformat mit IP-Adressen.
+  -q           Normale Logausgabe auf stdout unterdrücken; mit -o verwenden.
+  -p PORT      Abweichender ausdrücklich bekannter SNMP-Zielport.
+  -d           Debug; zweimal kann die Detailmenge weiter erhöhen.
+  -h           Lokale Hilfe anzeigen.
+  Ein Bereich wie /24 umfasst viele Ziele; für diesen Ablauf genügen einzelne
+  explizite Adressen. Mehr Ziele sind keine bessere Diagnose desselben Agenten.
+
+AUSGABEN LESEN:
+  Illustrativ, keine tatsächlich abgefragten Geräte:
+    192.0.2.10 [lab-readonly] Lab SNMP agent
+  Die IP ist der antwortende Agent, der Klammerwert die verwendete Community,
+  der Text eine vom Gerät selbst gemeldete Beschreibung.
+  Eine Versionszeichenfolge ist kein verifizierter Patchstand.
+  Eine leere Trefferdatei bedeutet nur: In diesem Lauf wurde kein passendes
+  Ergebnis aufgezeichnet. Paketverlust, ACL, falsche Version oder Port sind
+  ebenso möglich wie ein nicht aktiver Agent.
+  Kurzformat -s enthält zu wenig Kontext, um diese Ursachen zu unterscheiden.
+
+FEHLERDIAGNOSE:
+  Kein Ergebnis vom bekannten Agenten:
+    Eigene IP, Route, UDP-Port, Agentenstatus und Quell-IP-ACL prüfen.
+    UDP-Erreichbarkeit nicht aus einem erfolgreichen TCP-Test ableiten.
+  v3 funktioniert, onesixtyone nicht:
+    Das sind unterschiedliche Protokoll-/Schutzverfahren. Ein reiner v3-Agent
+    muss Legacy-Anfragen nicht akzeptieren.
+  Ergebnis enthält unerwartete Community:
+    Eingabedatei auf unbeabsichtigte weitere Zeilen prüfen. Nicht ohne -c
+    wiederholen, weil sonst Standardwerte versucht werden können.
+  Log leer, Konsole still:
+    -q und -o, Schreibrechte, neuen Dateinamen und Programmstatus prüfen.
+    Fehlende Konsolenausgabe allein ist kein Netzwerkbefund.
+  Beschreibungen unterscheiden sich:
+    Zeit, tatsächliche Zieladresse und Agenteninstanz prüfen. Ein Banner ist
+    selbst gemeldeter Text und kann nach Konfigurationsänderung abweichen.
+
+ARBEITSABLAUF:
+  1. Ein oder zwei eigene Agenten und die eine bekannte Community vereinbaren.
+  2. In einem geschützten Arbeitsverzeichnis Ein-Zeilen-Community-Datei anlegen.
+  3. Zunächst nur 192.0.2.10 mit -w 1000 anfragen.
+  4. Erst nach sinnvoller Einzelantwort die explizite Zwei-Ziel-Datei verwenden.
+  5. Einen neuen Lognamen wählen; Zielmenge, Zeit und Port dazu dokumentieren.
+  6. Fehlende Antwort gezielt an genau diesem Agenten prüfen, keine Liste raten.
+  7. Für weitere Inventare den passenden SNMPv3-Client nutzen; Log und Community
+     vor Weitergabe bereinigen bzw. geschützt aufbewahren.
+
+GRENZEN:
+  Keine SNMPv3-Verschlüsselung und keine Prüfung der vollständigen MIB.
+  Keine belastbare Erkennung aller laufenden Dienste oder Sicherheitslücken.
+  Community-Datei und Ergebnis können echte Zugangsmittel enthalten.
+  Die Kali-Hilfe zeigt teils eine ältere interne Versionszeichenfolge; lokale
+  Flags prüfen, statt die Paketversion aus dem Hilfebanner abzuleiten.
+
+HILFE:
+  # Lokale Optionen lesen, ohne eine Agentenabfrage zu starten.
+  $ onesixtyone -h
+
+QUELLEN:
+  https://www.kali.org/tools/onesixtyone/
+Geprüft: 2026-10-23

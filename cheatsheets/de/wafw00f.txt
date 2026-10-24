@@ -1,0 +1,148 @@
+TOOL: wafw00f – Hinweise auf vorgeschaltete Webschutzsysteme erkennen
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+Antwortmerkmale mit bekannten WAF-Signaturen vergleichen.
+Das Werkzeug kann nach einer normalen Anfrage zusätzliche Prüfanfragen senden.
+
+VORAUSSETZUNGEN:
+Installiertes WAFW00F und eigener isolierter Labor-Webserver.
+ausgabe/ muss bestehen. Keine fremden Systeme als Beispielziele übernehmen.
+
+GRUNDLAGEN:
+Eine WAF beurteilt HTTP-Anfragen vor oder innerhalb einer Webanwendung.
+Sie ist nicht dasselbe wie eine Paketfilter-Firewall und ersetzt keine Appkorrektur.
+WAFW00F versucht, bekannte Produkte anhand ihres Antwortverhaltens zu unterscheiden.
+Die Erkennung kann Header, Cookies, Fehlerseiten und zusätzliche Anfragen verwenden.
+Es handelt sich deshalb nicht bloß um das Lesen einer schon vorhandenen Antwort.
+
+Ein Fingerprint ist eine Produktvermutung, keine Messung der Schutzqualität.
+Ein vorgeschalteter CDN-/Proxy-Dienst kann denselben Banner wie eine WAF zeigen.
+Verschiedene Regeln können je Pfad, Methode oder Client unterschiedlich greifen.
+Eine nicht erkannte Schutzschicht kann trotzdem vorhanden sein.
+
+Für die Übung eignet sich dieselbe eigene Anwendung vor und hinter einer Labor-WAF.
+Beide Zustände müssen unabhängig durch die Laborkonfiguration bekannt sein.
+Die Schutzschicht bleibt dabei unverändert; keine Umgehung wird versucht.
+Für alle Anfragen dieselbe Host-/Port-Kombination und denselben Grundpfad verwenden.
+
+PLATZHALTER:
+127.0.0.1:8080: eigene Laboranwendung mit oder ohne WAF.
+lab/urls.txt: eigene erlaubte Labor-URLs, eine je Zeile.
+
+SCHNELLSTART:
+1. Lokale Fassung und unterstützte Signaturnamen auflisten.
+2. Eine bekannte Laborantwort ohne Redirects als Baseline ansehen.
+3. Das Laborziel einmal durch WAFW00F beurteilen lassen.
+4. Signaturname und tatsächlich beobachtete Antwortmerkmale notieren.
+5. Mit der eigenen Proxy-/WAF-Konfiguration vergleichen.
+6. Fehlende Erkennung als unbestimmten Zustand statt als Freigabe behandeln.
+
+BEISPIELE:
+# Unterstützte Signaturen ohne Zielanfragen auflisten.
+  $ wafw00f --list
+
+# Eigene Anwendung ohne Folgen von Weiterleitungen prüfen.
+  $ wafw00f -r http://127.0.0.1:8080
+
+# Diagnose zu derselben Laboranwendung ausführlicher anzeigen.
+  $ wafw00f -r -v http://127.0.0.1:8080
+
+# Ergebnis als JSON speichern.
+  $ wafw00f -r -o ausgabe/waf.json http://127.0.0.1:8080
+
+# Eine zuvor kontrollierte kleine Laborliste verarbeiten.
+  $ wafw00f -r -i lab/urls.txt -T 5
+
+FORTGESCHRITTEN:
+Einzelne Signatur kontrollieren:
+Mit --test lässt sich ein Produkt aus der eigenen lokalen Liste auswählen.
+Der Name muss exakt zur Ausgabe von --list passen; Namen mit Leerzeichen quotieren.
+Eine solche Auswahl dient der Vergleichbarkeit, nicht der Umgehung von Schutzregeln.
+Produktfamilien können ähnliche Merkmale aufweisen und Verwechslungen verursachen.
+
+Mehrschichtige Architektur:
+--findall beendet die Suche nicht nach dem ersten passenden Produkt.
+Damit lässt sich im eigenen Labor untersuchen, ob mehrere Signaturen anschlagen.
+Mehrere Namen beweisen nicht automatisch mehrere tatsächlich installierte Geräte.
+
+# Alle passenden Signaturvermutungen am eigenen Laborziel sammeln.
+  $ wafw00f -a -r http://127.0.0.1:8080
+
+Ausgabe gezielt aufbewahren:
+Dateiendung kann das Berichtsformat festlegen; --format setzt es ausdrücklich.
+Die Eingabedatei enthält URLs, keine bloßen Produktnamen.
+Bei CSV-/JSON-Eingabe die dokumentierte url-Spalte beziehungsweise den Schlüssel nutzen.
+
+# Ein festes Ausgabeformat für den Laborvergleich wählen.
+  $ wafw00f -r -f json -o ausgabe/waf-vergleich.json http://127.0.0.1:8080
+
+Ein sauberer Vergleich benötigt gleichen Anwendungspfad, gleiche WAF-Konfiguration
+und nachvollziehbare Baselineantworten. Ein Serverfehler während der Messung
+ist kein positiver Fingerprint. Nicht durch immer weitere Variationen ersetzen.
+Zur Bewertung einer Schutzregel gehört später ein eigener fachlicher Testfall;
+die reine Produkterkennung beantwortet diese Frage nicht.
+
+OPTIONEN:
+-l, --list     Bekannte WAF-Signaturen auflisten.
+-r             HTTP-Weiterleitungen nicht verfolgen.
+-v             Zusätzliche Diagnose anzeigen.
+-i DATEI       Ziel-URLs aus Datei lesen.
+-o DATEI       Bericht schreiben; Endung bestimmt Format.
+-T SEKUNDEN    Anfragewartezeit begrenzen.
+--no-colors    Ausgabe ohne Farbcodes erzeugen.
+
+AUSGABEN LESEN:
+Illustrative eigene Interpretation:
+  Ziel: http://127.0.0.1:8080
+  Produktvermutung: bekannte WAF-Familie
+  Grundlage: charakteristische Antwortmerkmale
+Das ist eine zu bestätigende Hypothese zur vorgelagerten Software.
+No WAF detected bedeutet nur: keine passende Signatur in diesem Lauf.
+Ein generischer Schutzverdacht ohne Produktname ist eine andere Aussage.
+HTTP-Fehler, Redirect und Netzwerkfehler neben dem Fingerprint mitlesen.
+Ein gespeicherter JSON-Bericht enthält keine Garantie korrekter Klassifikation.
+
+FEHLERDIAGNOSE:
+Redirect auf anderen Host:
+Mit -r zunächst nicht folgen und Location separat dokumentieren.
+Einen externen Authentifizierungsanbieter nicht versehentlich mitprüfen.
+
+Erkennung widerspricht der Laborkonfiguration:
+Tatsächlich angesprochenen Port und Proxyweg kontrollieren.
+Gemeinsame Fehlerseiten oder entfernte Header können die Signatur beeinflussen.
+
+Timeout:
+Serverlog und Antwortzeit des normalen Laborrequests prüfen.
+Ein Timeout ist kein Beweis einer blockierenden WAF.
+
+Input wird nicht gelesen:
+Format, url-Feld, vollständige Schemas und lesbare Datei prüfen.
+Die Liste erst mit genau einer eigenen URL testen.
+
+Bericht ist leer:
+Zwischen leerer Erkennungsliste, Schreibfehler und abgebrochenem Prozess unterscheiden.
+Ausgabeformat und Dateipfad mit dem tatsächlich gestarteten Aufruf vergleichen.
+
+ARBEITSABLAUF:
+1. Erwartete Laborarchitektur samt WAF-/Proxyposition aufzeichnen.
+2. Baseline über genau denselben Clientweg erfassen.
+3. Ein begrenztes Fingerprinting ohne Redirects durchführen.
+4. Relevante Signaturkriterien und Serverantwort vergleichen.
+5. Bei Bedarf alle Produktvermutungen in einem zweiten kontrollierten Fall sammeln.
+6. Hinweise mit der Laborkonfiguration bestätigen oder offenlassen.
+7. Bericht mit Datum, URL, Toolversion und Antwortzustand sichern.
+8. Keine Aussage zur Umgehbarkeit oder allgemeinen Schutzwirkung daraus ableiten.
+
+GRENZEN:
+Dies ist kein rein passiver Fingerprint. Fehlende Erkennung beweist weder
+fehlende Schutzwirkung noch fehlende WAF. Mehrere Proxyebenen, angepasste
+Fehlerseiten und dynamische Regeln können uneindeutige Ergebnisse liefern.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ wafw00f --help
+
+QUELLEN:
+https://www.kali.org/tools/wafw00f/
+Geprüft: 2026-10-23

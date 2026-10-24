@@ -1,0 +1,155 @@
+TOOL: nslookup – DNS interaktiv und mit wiederholbaren Einzelabfragen untersuchen
+KATEGORIE: Netzwerk
+
+ZWECK:
+DNS-Fragen an einen gezielt ausgewählten Resolver stellen.
+Der interaktive Modus hilft beim Vergleichen mehrerer Typen; Einzelaufrufe eignen
+sich für klare reproduzierbare Befunde und kurze Laborprotokolle.
+
+VORAUSSETZUNGEN:
+BIND nslookup und eigener erreichbarer DNS-Server mit vorbereiteter Zone.
+Kein sudo nötig. Dieses Blatt beschreibt BIND, nicht jede abweichende Windows-
+oder BusyBox-Variante mit einem ähnlich benannten Programm.
+
+GRUNDLAGEN:
+Einzelaufruf: nslookup [Optionen] NAME [SERVER].
+Ohne NAME wird interaktiv gearbeitet. Ein Minus als erstes Argument erlaubt,
+gleich einen bestimmten Server für die interaktive Sitzung vorzugeben.
+
+A fragt IPv4-Adressen, AAAA IPv6, MX Mailserver, NS Nameserver und SOA Zonendaten.
+Die gewählte IP-Familie des DNS-Servers ist davon unabhängig.
+
+Server und Address am Anfang beschreiben gewöhnlich den antwortenden DNS-Server.
+Ein angezeigtes Non-authoritative answer bedeutet eine Antwort ohne Autoritätsflag,
+nicht automatisch falsche Daten oder einen Sicherheitsfehler.
+
+Ein Punkt am Namensende verhindert Suchsuffixe.
+Bei nicht absoluten Namen können lokale Suchlisten die tatsächliche Frage verändern.
+
+PLATZHALTER:
+192.0.2.10 ist der eigene Lab-DNS, 1053 sein optionaler alternativer Testport.
+lab.example.test. ist die eigene Zone, www.lab.example.test. ein vorbereiteter Host.
+198.51.100.10 ist eine eigene Adresse mit PTR-Eintrag.
+lab-nslookup.txt ist eine neue lokale Befunddatei.
+
+SCHNELLSTART:
+  # Eine einzelne A-Frage mit begrenzter Frist an den Lab-DNS stellen.
+  $ nslookup -type=A -timeout=2 -retry=1 www.lab.example.test. 192.0.2.10
+  # Den Typ AAAA getrennt prüfen.
+  $ nslookup -type=AAAA www.lab.example.test. 192.0.2.10
+
+BEISPIELE:
+1. Zuständigkeit der eigenen Zone lesen.
+  # Die in der Zone genannten Nameserver abfragen.
+  $ nslookup -type=NS lab.example.test. 192.0.2.10
+  # Verwaltungsdatensatz und Zonenserial lesen.
+  $ nslookup -type=SOA lab.example.test. 192.0.2.10
+Eine Serial hilft beim Vergleichen eigener Nameserver, beweist allein aber nicht,
+welcher konkrete Datensatz auf allen Servern korrekt ist.
+
+2. Rückwärtsauflösung kontrollieren.
+  # PTR der eigenen Labadresse beim gewählten Server abfragen.
+  $ nslookup 198.51.100.10 192.0.2.10
+Ein PTR wird separat von A/AAAA gepflegt. Unterschiedliche Vorwärts-/Rückwärtsnamen
+sind nicht automatisch ein Angriffs- oder Ausfallbeleg.
+
+3. Diagnoseumfang erhöhen.
+  # DNS-Antwortdetails statt nur der kurzen Standardanzeige lesen.
+  $ nslookup -debug -type=A www.lab.example.test. 192.0.2.10
+Die Frage, Antwortabschnitte und Flags helfen, Suchsuffixe und Statuscodes zu erkennen.
+Diagnoseausgabe enthält mehr Informationen, aber keine selbstständige
+DNSSEC-Validierung.
+
+4. Eigenen abweichenden DNS-Port auswählen.
+  # Den vorbereiteten DNS-Testlistener auf Port 1053 ansprechen.
+  $ nslookup -port=1053 -type=A www.lab.example.test. 192.0.2.10
+Wenn nur dieser Port antwortet, erklärt das nicht automatisch die Systemauflösung,
+die gewöhnlich andere Resolverintegration und den Standardport verwendet.
+
+FORTGESCHRITTEN:
+Eine interaktive Sitzung mit gezieltem Server eröffnen.
+  # Interaktiven Modus ausdrücklich mit dem eigenen Lab-DNS starten.
+  $ nslookup - 192.0.2.10
+Die folgenden Zeilen sind Eingaben am nslookup-Prompt, keine Shellbefehle:
+  nslookup> set type=A
+  nslookup> www.lab.example.test.
+  nslookup> set type=AAAA
+  nslookup> www.lab.example.test.
+  nslookup> set type=MX
+  nslookup> lab.example.test.
+  nslookup> set all
+  nslookup> exit
+set all zeigt den aktuellen Sitzungszustand. Ein Typwechsel gilt für spätere
+Fragen in dieser Sitzung, nicht dauerhaft für das Betriebssystem.
+
+TCP als Vergleich einschalten.
+  # Eine A-Frage ausdrücklich über TCP senden.
+  $ nslookup -vc -type=A www.lab.example.test. 192.0.2.10
+vc steht hier für den verbindungsorientierten Transport. UDP/TCP mit identischem
+Namen und Typ vergleichen, statt gleichzeitig andere Zielnamen zu wechseln.
+
+Einen eigenen Bericht erstellen.
+  # Die vollständige Diagnose dieser einen Frage lokal sichern.
+  $ nslookup -debug -type=A www.lab.example.test. 192.0.2.10 > lab-nslookup.txt
+Freie Textausgabe ist nicht automatisch eine stabile Skriptschnittstelle.
+Für präzisere DNS-Feldanalyse kann dig geeigneter sein.
+
+OPTIONEN:
+-type=TYP: konkreten DNS-Datensatztyp wählen.
+-timeout=N: anfängliche Wartezeit in Sekunden.
+-retry=N: Wiederholungsparameter; kein hartes Zeitlimit des gesamten Rechners.
+-port=N: abweichenden eigenen DNS-Port bestimmen.
+-debug: Details der DNS-Antwort anzeigen.
+-vc: TCP benutzen; novc schaltet den Sitzungsmodus zurück.
+-nosearch: Suchlistenverhalten begrenzen; absolute Namen bleiben eindeutig.
+-version: BIND-Werkzeugversion anzeigen und beenden.
+
+AUSGABEN LESEN:
+Illustrativ, keine tatsächliche Resolverantwort:
+  Server: 192.0.2.10
+  Address: 192.0.2.10#53
+  Non-authoritative answer:
+  Name: www.lab.example.test
+  Address: 192.0.2.10
+Die erste Adresse ist der Resolver, die letzte die Antwortadresse.
+Dass beide hier gleich sind, ist nur die gewählte Laborkonfiguration.
+
+NXDOMAIN bezeichnet einen fehlenden Namen laut dieser Antwort.
+SERVFAIL und REFUSED sind andere Fehler. Ein No answer kann einen fehlenden Typ
+bei einem sonst vorhandenen Namen bedeuten; Debugantwort lesen.
+
+FEHLERDIAGNOSE:
+Timed out: Server-IP, Port, Route und UDP/TCP prüfen.
+Nicht auf Verdacht fremde öffentliche Resolver in die Systemkonfiguration schreiben.
+
+Name unerwartet erweitert: abschließenden Punkt benutzen und Sitzungsoptionen lesen.
+Interaktive Abfrage liefert anderen Typ: vorheriges set type wirkt weiterhin.
+
+Serverwechsel fehlgeschlagen: bei Servernamen entsteht zusätzliche DNS-Abhängigkeit.
+Für den eigenen Vergleich die bekannte numerische Resolveradresse verwenden.
+
+Unbekannter interaktiver help-/ls-Befehl: BIND implementiert nicht alle historischen
+nslookup-Unterbefehle. Das lokale Handbuch ist die maßgebliche Hilfe.
+
+ARBEITSABLAUF:
+1. Absoluten eigenen Namen, Typ und Resolver festlegen.
+2. Eine Einzelabfrage mit kurzer Frist durchführen und Server/Antwort unterscheiden.
+3. Bei Abweichung Debugmodus verwenden.
+4. Interaktiv jeweils einen Typ ändern und set all zum Kontext lesen.
+5. Bei Transportverdacht dieselbe Einzelabfrage mit -vc vergleichen.
+6. Sitzung mit exit verlassen und Befund mit Zeitpunkt/Optionen sichern.
+
+GRENZEN:
+DNS-Daten beweisen keine Dienstfunktion. BIND- und Windows-Syntax nicht gleichsetzen.
+Nicht jede historische interaktive Funktion ist in heutigen BIND-Paketen implementiert.
+Antworten können durch Cache, Views und lokalen Suchkontext abweichen.
+
+HILFE:
+  # BIND-Handbuch statt eines nicht implementierten interaktiven help verwenden.
+  $ man nslookup
+  # Verwendete BIND-Werkzeugversion festhalten.
+  $ nslookup -version
+
+QUELLEN:
+https://manpages.debian.org/trixie/bind9-dnsutils/nslookup.1.en.html
+Geprüft: 2026-10-23

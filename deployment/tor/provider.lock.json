@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "id": "tor-project-trixie-arm64",
+  "repository": "https://deb.torproject.org/torproject.org",
+  "suite": "trixie",
+  "component": "main",
+  "architecture": "arm64",
+  "tor_version": "0.4.9.14-1~d13.trixie+1",
+  "signing_fingerprint": "A3C4F0F979CAA22CDBA8F512EE8CBC9E886DDD89",
+  "key_file": "tor-archive-keyring.gpg",
+  "key_sha256": "f2d60f042bae9da3f4857a0a7ce36ea7c945e2cc725c283ae579eb526c844f05"
+}

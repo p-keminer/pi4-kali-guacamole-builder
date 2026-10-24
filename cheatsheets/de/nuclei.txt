@@ -1,0 +1,221 @@
+TOOL: nuclei – Geprüfte lokale Vorlagen auf ein Weblabor anwenden
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+Vorlagen formal prüfen und eine einzelne harmlose HTTP-Prüfung nachvollziehen.
+Der Umfang hängt vom Inhalt der gewählten Vorlage ab, nicht nur vom Toolnamen.
+
+VORAUSSETZUNGEN:
+Installiertes Nuclei; ausschließlich überprüfte lokale YAML-Vorlagen verwenden.
+lab/header.yaml macht nur GET / und vergleicht Antwortheader; kein Fremdcode.
+
+GRUNDLAGEN:
+Nuclei führt Vorlagen aus; die Vorlage bestimmt Anfragen und Erfolgsbedingungen.
+Eine Vorlage ist daher mehr als ein Name für eine passive Signatur.
+Sie kann HTTP, DNS, Dateianalyse oder andere Protokolle verwenden.
+Workflows können mehrere Prüfungen verbinden und den Umfang vergrößern.
+Code-/Headless- oder externe Interaktionsprüfungen sind zusätzliche Fähigkeiten.
+
+Eine HTTP-Vorlage enthält Methode, Pfad und Matcher.
+Ein Statusmatcher vergleicht HTTP-Codes, ein Wortmatcher Antwortbestandteile.
+Mehrere Matcher können mit and oder or verknüpft sein.
+Ein Treffer bedeutet nur, dass diese Bedingungen für diese Antwort erfüllt waren.
+Ein 200-Status alleine ist kein Schwachstellennachweis.
+
+ID und info beschreiben die Regel; severity ist die Einstufung des Autors.
+Syntaxvalidierung prüft die Form, nicht Ungefährlichkeit oder fachliche Wahrheit.
+-t wählt ausdrücklich die lokale Vorlage; -duc verhindert die Updateprüfung.
+Eine ungewählte große Standardsammlung ist kein Ersatz für einen klaren Prüfauftrag.
+
+PLATZHALTER:
+lab/templates/: eigene geprüfte Sammlung; lab/header.yaml: harmlose lokale Regel.
+127.0.0.1:8080: eigene Laboranwendung.
+
+SCHNELLSTART:
+1. Mit einer eigenen Vorlage beginnen, die nur GET / im Labor anfordert.
+2. Den vollständigen Inhalt lesen und alle Pfade/Matcher verstehen.
+3. -validate ausführen, dann -tl/-td zur Auswahlkontrolle verwenden.
+4. Nur die einzelne Vorlage gegen eine eigene bekannte Laborantwort laufen lassen.
+5. Einen Positiv- und einen Negativzustand der Antwort gezielt vergleichen.
+6. Erst danach weitere geprüfte Regeln ergänzen.
+
+BEISPIELE:
+# Eigene Vorlagen formal validieren, ohne Zielscan.
+  $ nuclei -validate -t lab/templates -duc
+
+# Nur die lokal ausgewählten Vorlagen auflisten.
+  $ nuclei -tl -t lab/templates -duc
+
+# Inhalt einer eigenen Vorlage vor Benutzung anzeigen.
+  $ nuclei -td -t lab/header.yaml -duc
+
+# Nur diese kontrollierte Headerprüfung im eigenen Labor ausführen.
+  $ nuclei -u http://127.0.0.1:8080 -t lab/header.yaml -rl 2 -c 1 -duc
+
+# Die installierte Fassung anzeigen.
+  $ nuclei -version
+
+FORTGESCHRITTEN:
+Eigene harmlose Übungsvorlage:
+Die Datei lab/header.yaml kann einen eigenen Laborheader erkennen.
+Der Laborserver muss X-Lab-Mode: training bewusst liefern.
+
+  id: labor-header
+  info:
+    name: Eigener Laborheader
+    author: lab
+    severity: info
+  http:
+    - method: GET
+      path:
+        - "{{BaseURL}}/"
+      matchers:
+        - type: word
+          part: header
+          case-insensitive: true
+          words:
+            - "X-Lab-Mode: training"
+
+Das ist eine Merkmalsprüfung, keine Vulnerabilitätsvorlage.
+Ein nicht gesetzter Header muss einen negativen Kontrollfall ergeben.
+Headerdarstellung und Groß-/Kleinschreibung im Matcher fachlich beachten.
+Nicht aus einem negativen Match auf den Zustand anderer Sicherheitsheader schließen.
+
+# Eigene einzelne Vorlage erst formal prüfen.
+  $ nuclei -validate -t lab/header.yaml -duc
+
+# Den bekannten Laborheader mit niedriger Parallelität vergleichen.
+  $ nuclei -u http://127.0.0.1:8080 -t lab/header.yaml -rl 2 -c 1 -duc \
+    -jsonl -o ausgabe/nuclei-labor.jsonl
+
+Sammlungen erweitern:
+Vor Aktivierung alle ausgewählten Templates mit -tl kontrollieren.
+Tags oder Severity filtern nach Metadaten, nicht nach garantierter
+Nebenwirkungsfreiheit.
+Eine als info markierte Vorlage kann trotzdem Requests senden.
+Vorlagen mit direkten externen URLs sind gesondert zu beurteilen.
+Vorhandene Version oder eigener Hash gehören zum reproduzierbaren Teststand.
+
+Korrekturprüfung:
+Nach einer Änderung denselben konkreten Matcher und dieselbe Baseline wiederholen.
+Keine neue Gesamtsammlung als angeblich identischen Nachtest ausgeben.
+
+Matcherlogik präzisieren:
+Ein Matcher prüft eine konkrete Eigenschaft einer empfangenen Antwort.
+part: header und part: body sind verschiedene Quellen.
+Mehrere Wörter in einem Word-Matcher sind ohne ausdrückliche Bedingung Alternativen.
+condition: and verlangt alle Wörter dieses einen Matchers.
+Mehrere getrennte Matcher sind wiederum normalerweise durch OR verbunden.
+matchers-condition: and auf Requestebene verbindet deren Ergebnisse mit UND.
+Diese zwei Bedingungen nicht verwechseln.
+
+Für eine zweite eigene Vorlage kann derselbe GET zusätzlich Status 200 verlangen.
+Den folgenden Abschnitt an Stelle des ursprünglichen Matchers einfügen;
+er gehört auf die gezeigte YAML-Ebene innerhalb des http-Requests:
+      matchers-condition: and
+      matchers:
+        - type: status
+          status: [200]
+        - type: word
+          part: header
+          case-insensitive: true
+          words: ["X-Lab-Mode: training"]
+
+Die vollständige zweite Datei als lab/header-200.yaml speichern und validieren.
+Eine Antwort mit Header und Status 404 soll nun gerade kein positiver Treffer sein.
+Eine Antwort mit Status 200 ohne Header ebenfalls nicht.
+Alle vier Kombinationen aus Header vorhanden/fehlend und 200/404 fachlich vergleichen.
+Eine funktionierende formale Validierung prüft nicht diese fachliche Wahrheitstabelle.
+
+# Zweite eigene Vorlage mit enger kombinierter Matcherbedingung validieren.
+  $ nuclei -validate -t lab/header-200.yaml -duc
+
+# Genau diese eigene kombinierte Prüfung gegen den Laborserver ausführen.
+  $ nuclei -u http://127.0.0.1:8080 -t lab/header-200.yaml \
+    -rl 2 -c 1 -duc -jsonl -o ausgabe/header-200.jsonl
+
+Vorlagenbestand kontrollieren:
+-t auf ein Verzeichnis kann viele Prüfungen auswählen.
+Workflow-Dateien können weitere Vorlagen abhängig von Zwischenergebnissen starten.
+Vorlagen können mehrere Requests, andere Protokolle oder externe Interaktionen
+enthalten.
+Die reine Dateiendung YAML garantiert deshalb keinen harmlosen Headercheck.
+Für den Einstieg jede tatsächlich benutzte Datei lesen und ihre Requestzahl verstehen.
+Eigene unveränderte Vorlagen mit ihrem Hash zum Vergleichsbericht sichern.
+Die Metadaten severity: info dieses Beispiels beschreiben den Merkmalsbefund.
+Sie bestimmen weder die erlaubten Ziele noch automatisch die tatsächliche Wirkung.
+
+OPTIONEN:
+-t PFAD     Ausdrückliche lokale Vorlage oder Sammlung wählen.
+-validate   Vorlagensyntax prüfen.
+-tl         Ausgewählte Vorlagen auflisten.
+-td         Vorlageninhalt anzeigen.
+-u URL      Eigenes Laborziel bestimmen.
+-rl N       Maximale Anfragerate pro Sekunde setzen.
+-c N        Parallele Vorlagenbearbeitung begrenzen.
+-duc        Automatische Updateprüfung unterbinden.
+
+AUSGABEN LESEN:
+Illustrative eigene Trefferzeile:
+  [labor-header] [http] [info] http://127.0.0.1:8080
+Sie bedeutet ausschließlich: Die ausgewählte Headerbedingung hat gepasst.
+http bezeichnet das Vorlagenprotokoll; info die vom Autor gewählte Einstufung.
+Kein Treffer kann erwarteter Negativfall oder Folge eines Requestfehlers sein.
+Den Abschluss und Fehlerkanal deshalb zusammen mit dem Trefferbericht lesen.
+Vorlagen-ID macht den Befund nur bei ebenfalls bekanntem Vorlageninhalt eindeutig.
+
+FEHLERDIAGNOSE:
+Template validation failed:
+YAML-Einrückung, info-Pflichtfelder und dokumentierte Matchersyntax prüfen.
+Die Vorlage nicht durch Abschalten strikter Prüfung blind lauffähig machen.
+
+No templates provided beziehungsweise keine Auswahl:
+-t-Pfad und tatsächliche Dateiendung prüfen.
+Mit -tl die ausgewählte Menge vor einem Zielaufruf ansehen.
+
+Keine erwartete Headererkennung:
+Den echten Response-Header und Schreibweise des Matches vergleichen.
+Eine Antwort vom Proxy kann sich von der Backendantwort unterscheiden.
+
+Unbekannte CLI-Option:
+Lokale Nuclei-Version und aktuelle Hilfe vergleichen.
+Keine älteren Aliasoptionen ungeprüft aus fremden Befehlen übernehmen.
+
+Timeout/429:
+Rate und Parallelität reduzieren; eigenen Serverzustand prüfen.
+Fehlender Treffer bei fehlender Antwort ist kein negativer Fachbefund.
+
+Unerwartete Außenverbindung:
+Vorlageninhalt und sonstige Konfiguration prüfen.
+-duc verhindert Updatechecks, keine in Vorlagen beschriebenen externen Requests.
+
+Zweiter Matcher trifft bei falschem Status:
+Einrückung und matchers-condition auf Requestebene kontrollieren.
+condition in der Wortliste allein verbindet keine getrennten Matcher.
+
+ARBEITSABLAUF:
+1. Eine konkrete erwartete Antwortbedingung definieren.
+2. Eigene minimale Vorlage schreiben.
+3. Vorlage lesen, formal prüfen und Auswahl anzeigen.
+4. Positiv- und Negativfall auf dem eigenen Laborserver vergleichen.
+5. Niedrige Rate und tatsächlich ausgeführte Requests protokollieren.
+6. Treffer als Matchergebnis interpretieren und fachlich nachprüfen.
+7. Weitere Regeln nur einzeln verstanden hinzufügen.
+8. Inhalt, Version/Hash und Ergebnis gemeinsam sichern.
+9. Vorlagenänderung und Appänderung als unterschiedliche Ursachen behandeln.
+
+GRENZEN:
+Keine ungeprüfte Gesamtsammlung starten. Vorlagen können Zustände verändern,
+externe Dienste kontaktieren oder Code verwenden. Syntaxvalidierung ist keine
+Sicherheitsfreigabe und ein Treffer kein unabhängiger Betroffenheitsnachweis.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ nuclei -h
+
+QUELLEN:
+https://www.kali.org/tools/nuclei/
+https://docs.projectdiscovery.io/templates/introduction
+https://docs.projectdiscovery.io/opensource/nuclei/running
+https://docs.projectdiscovery.io/templates/reference/matchers
+Geprüft: 2026-10-23

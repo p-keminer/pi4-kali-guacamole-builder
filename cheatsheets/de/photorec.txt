@@ -1,0 +1,158 @@
+TOOL: photorec – Dateien aus einer Kopie retten, auch ohne nutzbare Verzeichnisstruktur
+KATEGORIE: Forensik und Dateien
+
+ZWECK:
+PhotoRec rekonstruiert bekannte Dateiformate anhand von Signaturen. Trotz des
+Namens rettet es nicht nur Fotos, sondern viele Dokument-, Archiv- und Medientypen.
+Es eignet sich besonders, wenn Dateisystemmetadaten unbrauchbar sind.
+Ursprüngliche Namen und Verzeichnisbäume werden dabei meist nicht wiederhergestellt.
+
+VORAUSSETZUNGEN:
+Das Paket testdisk enthält PhotoRec. Hier wird eine eigene Imagekopie als Quelle
+verwendet. Ein separates ausreichend großes Rettungsziel bereitstellen, niemals
+auf das Dateisystem schreiben, dessen verlorene Daten gerettet werden sollen.
+FAT32 als Rettungsziel kann wegen der Dateigrößenbeschränkung ungeeignet sein.
+
+GRUNDLAGEN:
+Aufbau: photorec [OPTIONEN] [IMAGE]
+Die übliche Oberfläche läuft im Terminal. Pfeiltasten wählen Einträge, Enter
+bestätigt Menüs. Q/Zurück verlässt Menüs. Bestätigungstasten wie C/Y stehen im
+jeweiligen Bildschirm; deren dortige Beschriftung hat Vorrang vor einer Merkliste.
+
+PhotoRec liest Quelle und ausgewählten Bereich, erkennt Header und versucht,
+Dateien zusammenzusetzen. Ein kopierter Fund ist nicht automatisch vollständig.
+Die Alternative TestDisk nutzt stärker vorhandene Dateisystemstrukturen.
+
+Die Auswahl des Dateisystemtyps ist eine Methodenwahl: ext2/ext3/ext4 gesondert,
+für andere unterstützte Dateisysteme Other. Sie ist nicht bloß eine Auswahl,
+welche Dateiendungen später ausgegeben werden.
+
+PLATZHALTER:
+lab.img ist eine eigene Kopie mit bekannten Testdateien bzw. gelöschten Laborinhalten.
+lab-rettung/ ist ein separates neues Ziel. Für einen sinnvollen Lernversuch vorher
+ein eigenes Testimage vorbereiten und bekannte Dateien/Hashes darin dokumentieren.
+Es wird hier kein produktiver Datenträger formatiert oder gelöscht.
+
+SCHNELLSTART:
+  # Ziel für gerettete Laborinhalte vorab anlegen
+  $ mkdir -p lab-rettung
+  # Bekannte Imagekopie mit Protokoll in PhotoRec öffnen
+  $ photorec /log lab.img
+Im Terminal anschließend:
+1. Kontrollieren, dass Name und Größe zur Imagekopie passen.
+2. Passende Partition bzw. den vorgesehenen Datenbereich auswählen.
+3. Über File Opt die benötigten Dateifamilien ansehen.
+4. Search wählen, dann die passende Dateisystemfamilie bestimmen.
+5. Falls angeboten, zwischen freien Bereichen und vollständigem Bereich wählen.
+6. Das separate lab-rettung/ als Ziel auswählen und erst dort bestätigen.
+7. Lauf beobachten und Abschlussbericht sowie erzeugte Ordner aufbewahren.
+
+BEISPIELE:
+  # Quelle und spätere Unverändertheit dokumentieren
+  $ sha256sum lab.img > lab.img.sha256
+  # Einen vom vorherigen Lauf getrennten Zielordner ausdrücklich vorgeben
+  $ photorec /log /d lab-rettung-zweiter-lauf lab.img
+  # Nach einem Lauf alle erzeugten Dateien zunächst nur klassifizieren
+  $ find lab-rettung -type f -exec file -- {} +
+  # Gerettete JPEG-Dateien in einer Namensliste suchen
+  $ find lab-rettung -type f -iname '*.jpg'
+  # Ein tatsächliches eigenes Fundexemplar anhand seiner Bytes prüfen
+  $ xxd -g 1 -l 64 lab-rettung/recup_dir.1/f0000000.jpg
+Der Fundname ist ein Beispiel und wird durch den tatsächlich erzeugten Namen
+ersetzt. Dateien nicht allein wegen einer Endung als korrekt behandeln.
+
+FORTGESCHRITTEN:
+Free/unallocated gegenüber Whole:
+  Freie Bereiche eignen sich, wenn das Dateisystem noch zuverlässig belegte und
+  freie Blöcke unterscheidet. Bei beschädigter Struktur kann ein vollständiger
+  Suchlauf sinnvoller sein. Whole bedeutet mehr Daten, nicht automatisch bessere Beweise.
+
+File Opt:
+  Typfamilien bewusst auswählen und protokollieren. Extremes Abschalten kann
+  manche Grenzen schlecht erkennbar machen und übergroße Funde verursachen.
+
+Options:
+  Paranoid prüft Funde stärker. Keep corrupted files kann Fragmente erhalten;
+  diese müssen im Ergebnis als beschädigt behandelt werden.
+  Expert mode erlaubt Blockgrößen-/Offsetvorgaben, die aus dem Quellformat stammen
+  müssen. Nicht alle möglichen Werte durchprobieren und den besten Fund blind wählen.
+
+  # Wiederanlauf nach regulärem Abbruch im gleichen Arbeitskontext öffnen
+  $ photorec /log lab.img
+  # Inhaltliche Kopie eines Fundes als späteren Vergleichswert dokumentieren
+  $ sha256sum lab-rettung/recup_dir.1/f0000000.jpg
+  # Prüfen, dass die ursprüngliche Imagekopie unverändert ist
+  $ sha256sum -c lab.img.sha256
+Eine angebotene Fortsetzung nur verwenden, wenn Quelle, Auswahl und gespeicherte
+Sitzung wirklich zusammengehören. Ein neuer unabhängiger Versuch braucht eigenes Ziel.
+
+OPTIONEN:
+  /log: Laufprotokoll anlegen.
+  /d ORDNER: Rettungsziel vorgeben.
+  /debug: zusätzliche Diagnose, wenn für einen konkreten Fehler erforderlich.
+  IMAGE: ausdrücklich diese Imagequelle statt beliebiger Festplatten wählen.
+  File Opt: Auswahl unterstützter Dateifamilien in der Terminaloberfläche.
+  Search: Rettungsablauf für den ausgewählten Bereich beginnen.
+  Other: Nicht-ext-Dateisystemfamilie in der Methodenwahl.
+  Free/Whole: freie Bereiche bzw. vollständigen Bereich untersuchen, falls angeboten.
+  Keep corrupted files: beschädigte Fragmente zusätzlich erhalten.
+  Low memory: Speicherbedarf in dafür vorgesehenen Problemfällen reduzieren.
+Schalter mit / sind hier PhotoRec-Syntax; nicht automatisch in --log umbenennen.
+QPhotoRec ist eine optionale grafische Oberfläche, nicht Voraussetzung dieses Ablaufs.
+
+AUSGABEN LESEN:
+Ergebnisordner heißen typischerweise recup_dir.1, recup_dir.2 usw.
+Fundnamen können f für Datei, t für eingebettete JPEG-Vorschau und b für
+beschädigte erhaltene Fragmente verwenden. Die Zahl ist kein Originalzeitstempel.
+
+Illustratives Beispiel:
+  recup_dir.1/f0001234.jpg
+  recup_dir.1/t0001234.jpg
+Das zweite Exemplar könnte eine eingebettete Vorschau sein. Zwei Ergebnisse
+bedeuten deshalb nicht automatisch zwei unabhängige ursprüngliche Fotos.
+
+Zeitangaben können aus Metadaten, dem Rettungslauf oder fehlerhaften Quelluhren
+stammen. report.xml und Protokoll helfen, Quelle und Positionen einzuordnen.
+Die Abschlusszahl zählt gerettete Funde, nicht bestätigte vollständig nutzbare Originale.
+
+FEHLERDIAGNOSE:
+Quelle erscheint nicht:
+  Bei Imageeingabe Pfad und Rechte prüfen. Für echte Geräte zusätzlich Gerätezugriff
+  kontrollieren; nicht einfach die erste andere Platte auswählen.
+Wenig oder keine passende Datei:
+  Dateifamilien, Bereich und Dateisystemwahl mit einem bekannten Laborexemplar prüfen.
+Gerettete Datei lässt sich nicht öffnen:
+  Fragmentierung, fehlende Teile oder Fehlidentifikation sind mögliche Ursachen.
+  Größe/Format mit file und einem passenden Parser untersuchen, Fund erhalten.
+Sehr große Funde oder viele Duplikate:
+  Typauswahl und Strukturgrenzen prüfen; Hashes zum Gruppieren verwenden.
+Ausgabe gehört root:
+  Der Lauf wurde möglicherweise als root gestartet. Nicht pauschal fremde Verzeichnisse
+  rekursiv ändern; nur den tatsächlich eigenen Ergebnisordner gezielt behandeln.
+Lauf nach Stromverlust unklar:
+  Protokoll/Sitzungsdateien erhalten und Quelle prüfen; keine lückenlose Rettung behaupten.
+
+ARBEITSABLAUF:
+1. Rettungskopie erstellen und Original getrennt lassen.
+2. Eigene bekannte Testdateien und Sollhashes als Positivkontrolle bereithalten.
+3. Gewählte Partition, Dateisystemfamilie, Suchbereich und Typen notieren.
+4. In separates Ziel retten und Protokoll lesen.
+5. Funde klassifizieren, Duplikate erkennen und ausgewählte Formate validieren.
+6. Bekannte Testdateien gegen ihre ursprünglichen Hashes prüfen.
+7. Vollständige, teilweise und nicht wiedergefundene Dateien getrennt beschreiben.
+
+GRENZEN:
+PhotoRec ersetzt keine Dateisystemnamen und rekonstruiert keine beliebig
+überschriebenen Bytes. Unbekannte gerettete Dateien nicht automatisch ausführen;
+die Rettung macht deren Inhalt nicht vertrauenswürdig.
+
+HILFE:
+  # Lokale Aufrufhilfe lesen
+  $ photorec /?
+  # Gemeinsames Paket-/Bedienhandbuch öffnen
+  $ man photorec
+QUELLEN:
+https://www.cgsecurity.org/testdisk_doc/photorec.html
+https://www.cgsecurity.org/testdisk_doc/running.html
+https://www.kali.org/tools/testdisk/
+Geprüft: 2026-10-23

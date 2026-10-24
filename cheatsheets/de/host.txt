@@ -1,0 +1,149 @@
+TOOL: host – DNS-Typen und Rückwärtsauflösung schnell und gezielt abfragen
+KATEGORIE: Netzwerk
+
+ZWECK:
+DNS-Fragen kurz formulieren und Antworten verständlich lesen.
+Für einfache A-/AAAA-/MX-/PTR-Vergleiche ist host übersichtlicher als eine große
+Rohantwort; bei tiefer Protokolldiagnose bleibt dig ergänzend sinnvoll.
+
+VORAUSSETZUNGEN:
+BIND host aus dem Paket bind9-host. Eigener DNS-Server mit vorbereiteten Labdaten.
+Kein sudo nötig. Die zweite Positionsangabe ist der Server, nicht ein zweiter Name.
+
+GRUNDLAGEN:
+Syntax: host [Optionen] NAME [SERVER].
+Ein Name löst Vorwärtsfragen aus, eine numerische Adresse normalerweise eine PTR-Frage.
+Ohne -t kann die Fassung mehrere Typen prüfen; für eindeutige Vergleiche -t setzen.
+
+A und AAAA sind Adressen, MX verweist auf Mailserver, NS auf Nameserver.
+SOA enthält Verwaltungsdaten der Zone. Kein Typ beweist die Funktionsfähigkeit
+des hinter einer Adresse erwarteten Dienstes.
+
+Der DNS-Transport und der Datensatztyp sind unabhängig.
+-4 kann einen AAAA-Datensatz über IPv4 abfragen. -6 wählt IPv6 zum DNS-Server,
+nicht automatisch den Typ AAAA.
+
+Ein abschließender Punkt macht einen Namen absolut. Suchsuffixe in der lokalen
+Resolverkonfiguration können andernfalls besonders kurze Namen verändern.
+
+PLATZHALTER:
+192.0.2.10 ist der eigene Lab-DNS.
+lab.example.test. ist die eigene Zone; www.lab.example.test. ein vorbereiteter Host.
+198.51.100.10 besitzt einen eigenen PTR-Testeintrag.
+lab-host.txt ist eine neue lokale Berichtsdatei.
+
+SCHNELLSTART:
+  # Nur A mit kurzer Wartezeit beim ausdrücklich gewählten Server abfragen.
+  $ host -W 2 -R 1 -t A www.lab.example.test. 192.0.2.10
+  # IPv6-Datensatz getrennt prüfen.
+  $ host -t AAAA www.lab.example.test. 192.0.2.10
+
+BEISPIELE:
+1. Vorwärtsdaten der eigenen Zone unterscheiden.
+  # Mailserver samt Präferenz lesen.
+  $ host -t MX lab.example.test. 192.0.2.10
+  # Zuständige Nameserver lesen.
+  $ host -t NS lab.example.test. 192.0.2.10
+Ein kleinerer MX-Präferenzwert wird gewöhnlich bevorzugt.
+Ein gelieferter NS-Name benötigt noch eine passende Adressauflösung.
+
+2. Rückwärtsfrage nicht mit Vorwärtsfrage verwechseln.
+  # Den PTR der eigenen Labadresse lesen.
+  $ host 198.51.100.10 192.0.2.10
+  # Danach den erhaltenen eigenen Hostnamen vorwärts kontrollieren.
+  $ host -t A www.lab.example.test. 192.0.2.10
+Die beiden Richtungen werden separat verwaltet. Verschiedene Namen sind nicht
+automatisch ein Spoofing-Nachweis oder ein gestörter Resolver.
+
+3. Antwortdetails für einen Fehler sichtbar machen.
+  # Vollere DNS-Antwort mit Status und Abschnitten anzeigen.
+  $ host -v -t SOA lab.example.test. 192.0.2.10
+Die knappe Standardanzeige kann wichtige Flags verbergen.
+Für ein maschinenlesbares Produktionsskript nicht auf freie Meldungstexte vertrauen.
+
+4. TCP als Transportvergleich verwenden.
+  # Gleiche A-Frage ausdrücklich über TCP ausführen.
+  $ host -T -W 2 -R 1 -t A www.lab.example.test. 192.0.2.10
+TCP-Erfolg beweist keinen UDP-Erfolg. Automatische Fallbacks bei großen Antworten
+können zusätzliche Verbindungen erzeugen.
+
+FORTGESCHRITTEN:
+Rekursionswunsch und Autorität auseinanderhalten.
+  # Den eigenen autoritativen Server ohne Rekursionswunsch fragen.
+  $ host -r -v -t SOA lab.example.test. 192.0.2.10
+-r nimmt den RD-Wunsch zurück. Ob der Server für diese Zone autoritativ ist,
+ergibt sich aus Rolle und Antwort, nicht aus der Clientoption allein.
+
+Zonenstände der eigenen autoritativen Nameserver vergleichen.
+  # SOA-Konsistenz über die in der eigenen Zone genannten NS prüfen.
+  $ host -C lab.example.test. 192.0.2.10
+Dieser Modus kann die gelisteten Nameserver zusätzlich kontaktieren.
+Nur verwenden, wenn alle betreffenden NS zum ausdrücklich eigenen Labor gehören.
+
+Zonentransfer bewusst von einer gewöhnlichen Frage trennen.
+  # AXFR nur am eigenen dafür freigegebenen Labserver versuchen.
+  $ host -l lab.example.test. 192.0.2.10
+-l ist ein Zonentransfer über TCP. Es ist keine harmlose Abkürzung für alle
+normal sichtbaren Datensätze. REFUSED kann hier die beabsichtigte Zugriffspolitik sein.
+
+Einen begrenzten eigenen Befund ablegen.
+  # Vollantwort einer A-Frage für spätere Sichtung sichern.
+  $ host -v -W 2 -R 1 -t A www.lab.example.test. 192.0.2.10 > lab-host.txt
+
+OPTIONEN:
+-t TYP: genau einen Datensatztyp wählen.
+-W SEK: Antwortwartezeit; -w wäre unbegrenztes Warten und ist hier unnötig.
+-R N: UDP-Wiederholungsparameter; null/negative Werte werden nicht als null Versuche
+benutzt.
+-T: TCP benutzen; -U: UDP anfordern, wobei erforderliche Fallbacks zu beachten sind.
+-v: ausführliche Antwortdetails.
+-r: Rekursionswunsch deaktivieren, keine Autorität erzwingen.
+-4 / -6: Transportfamilie zum Resolver, nicht Typ A/AAAA.
+-C: SOA-Konsistenz mehrerer NS; -l: ausdrücklich freigegebener Zonentransfer.
+
+AUSGABEN LESEN:
+Illustrativ, keine aktuelle DNS-Messung:
+  www.lab.example.test has address 192.0.2.10
+  lab.example.test mail is handled by 10 mail.lab.example.test.
+Die Zahl 10 gehört zur MX-Präferenz, nicht zu einem Port.
+
+Illustrative Fehlermeldung:
+  Host missing.lab.example.test not found: 3(NXDOMAIN)
+Der Name fehlt laut dieser Antwort. Fehlender AAAA-Typ bei existierendem Namen
+ist etwas anderes. Für genaue Antwortabschnitte -v beziehungsweise dig nutzen.
+
+FEHLERDIAGNOSE:
+Server kann nicht erreicht werden: numerische Server-IP, Route und Port prüfen.
+Ein Servername als SERVER fügt eine vorgelagerte Namensauflösung hinzu.
+
+Nur ein Typ fehlt: Existenz dieses Typs beim autoritativen eigenen Server prüfen.
+Keine allgemeine Namens- oder Anwendungsstörung aus fehlendem MX ableiten.
+
+Unerwartete Suffixe: absolute Namen mit abschließendem Punkt verwenden.
+Wartezeit ungewöhnlich lang: -W/-R bewusst begrenzen und lokale Defaults beachten.
+
+TCP funktioniert, normale Abfrage nicht: UDP-Listener und Filter prüfen.
+AXFR verweigert: normale A-/SOA-Antwort separat testen; Zonentransfer hat eigene Rechte.
+
+ARBEITSABLAUF:
+1. Absoluten Namen und erwarteten Typ aus eigener Zonenplanung bestimmen.
+2. Eine knappe Frage mit explizitem Server und kurzer Frist stellen.
+3. Bei Abweichung -v ergänzen und Status lesen.
+4. Gegebenenfalls denselben Typ über TCP vergleichen.
+5. Autoritativen Stand und Cacheantwort getrennt betrachten.
+6. Befund mit Server, Typ und Zeitpunkt sichern; Dienstfunktion separat prüfen.
+
+GRENZEN:
+Ohne SERVER benutzt host lokale Resolvervorgaben.
+ANY und Zonentransfer sind kein vollständiger allgemeiner DNS-Inventarnachweis.
+Ausgabe und automatische Standardtypen variieren zwischen BIND-Fassungen.
+
+HILFE:
+  # Ohne Argumente nur die Aufrufübersicht anzeigen.
+  $ host
+  # Typen, Fristen und Konsistenzmodus im Handbuch lesen.
+  $ man host
+
+QUELLEN:
+https://manpages.debian.org/trixie/bind9-host/host.1.en.html
+Geprüft: 2026-10-23

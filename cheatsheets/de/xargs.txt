@@ -1,0 +1,190 @@
+TOOL: xargs – Eingaben sicher als Befehlsargumente weitergeben
+KATEGORIE: Linux und Text
+
+ZWECK:
+Einen Datenstrom in Argumente für andere Programme umsetzen und diese
+in passenden Gruppen aufrufen. xargs startet Prozesse; es ist daher
+wichtiger, Argumentgrenzen zu verstehen als nur kurze Pipelines zu bauen.
+
+VORAUSSETZUNGEN:
+GNU findutils. Nur eigene Laborpfade verwenden.
+# Laborverzeichnis anlegen
+  $ mkdir -p ~/lab/xargs
+# Datei mit Leerzeichen im Namen erzeugen
+  $ printf 'eins\n' > ~/lab/xargs/'datei eins.txt'
+# Zweite eigene Datei erzeugen
+  $ printf 'zwei\n' > ~/lab/xargs/zwei.txt
+
+GRUNDLAGEN:
+Grundform: DATENERZEUGER | xargs OPTIONEN PROGRAMM FESTE_ARGUMENTE
+xargs ergänzt die gelesenen Argumente hinter den festen Argumenten.
+Ohne PROGRAMM verwendet es standardmäßig echo.
+
+Die Standardzerlegung versteht Leerraum, Anführungszeichen und Backslash.
+Das ist nicht dasselbe wie unveränderte Dateinamen weiterzugeben.
+Dateinamen können Leerzeichen, Anführungszeichen und Zeilenumbrüche enthalten.
+
+Für Pfade ist find -print0 | xargs -0 der passende Vertrag:
+find trennt mit NUL, xargs liest genau diese NUL-Grenzen.
+NUL kann in Unix-Dateinamen nicht vorkommen.
+
+-r startet bei leerer Eingabe gar keinen Prozess.
+Ohne -r kann GNU xargs den Befehl einmal ohne zusätzliche Argumente starten.
+-n N begrenzt Argumente je Aufruf, -P N gleichzeitige Prozesse.
+Diese Begrenzungen verändern die Anzahl und Reihenfolge der gestarteten Aufrufe.
+
+PLATZHALTER:
+PROGRAMM: vertrauenswürdiges lokal installiertes Programm.
+PFAD: eigene Datei, durch NUL vom nächsten Pfad getrennt.
+N: positive Anzahl von Argumenten oder parallelen Prozessen.
+{}: Platzhalter nur, wenn -I '{}' ausdrücklich gewählt ist.
+--: beendet Optionen des aufgerufenen Programms, sofern es das unterstützt.
+
+SCHNELLSTART:
+# Eigene Pfade sicher als einzelne Argumente anzeigen
+  $ find ~/lab/xargs -type f -print0 | xargs -0 -r printf '<%s>\n'
+# Größen der eigenen Dateien lesen
+  $ find ~/lab/xargs -type f -print0 | xargs -0 -r wc -c --
+# Je Prozess höchstens einen Dateipfad verwenden
+  $ find ~/lab/xargs -type f -print0 | xargs -0 -r -n1 wc -c --
+# Geplante Aufrufe zusätzlich auf stderr anzeigen
+  $ find ~/lab/xargs -type f -print0 | xargs -0 -r -t wc -c --
+
+BEISPIELE:
+1. Argumentgruppen für ein Programm mit mehreren Eingaben.
+wc kann mehrere Dateinamen annehmen, xargs bündelt sie automatisch.
+# Zeilen der eigenen Dateien zählen
+  $ find ~/lab/xargs -type f -name '*.txt' -print0 | xargs -0 -r wc -l --
+
+2. Platzhalter in einer festen Befehlsposition.
+-I arbeitet typischerweise zeilenweise und impliziert eigene Gruppierungsregeln.
+Mit -0 bleiben auch hier ungewöhnliche Pfade ein Argument.
+# Jeden Pfad in eine beschriftete Ausgabe einsetzen
+  $ find ~/lab/xargs -type f -print0 | xargs -0 -r -I '{}' printf 'Datei: %s\n' '{}'
+
+3. Kleine unabhängige Leseaufgaben parallelisieren.
+Die Ausgabe kann verschachtelt sein; -P2 garantiert keine Eingabereihenfolge.
+# Höchstens zwei unabhängige Prüfsummenprozesse starten
+  $ find ~/lab/xargs -type f -print0 | xargs -0 -r -n1 -P2 sha256sum --
+
+4. Neue eigene Dateien in einen vorhandenen Zielordner kopieren.
+cp -t positioniert das Ziel vor den von xargs ergänzten Quellen.
+# Eigenes Kopierziel anlegen
+  $ mkdir -p ~/lab/xargs-kopie
+# Nur Labor-TXT-Dateien kopieren und vorhandene Ziele nicht überschreiben
+  $ find ~/lab/xargs -maxdepth 1 -type f -name '*.txt' -print0 | xargs -0 -r cp -n -t ~/lab/xargs-kopie --
+
+5. Leere Auswahl zuverlässig behandeln.
+# Für eine absichtlich leere Auswahl keinen wc-Prozess starten
+  $ find ~/lab/xargs -name '*.nichtvorhanden' -print0 | xargs -0 -r wc -c --
+
+FORTGESCHRITTEN:
+xargs braucht keine Shell für einen einfachen Programmaufruf.
+Eine Shell wird erst durch sh -c ausdrücklich hinzugezogen.
+Niemals fremde Dateinamen direkt in einen Shell-Programmtext einsetzen.
+Sie gehören in Positionsargumente und müssen dort zitiert werden.
+
+# Zwei feste Beschriftungen mit Pfaden über Positionsargumente verbinden
+  $ find ~/lab/xargs -type f -print0 | xargs -0 -r -n1 sh -c 'printf "Pfad: %s\n" "$1"' sh
+
+Das erste Argument nach dem Shelltext wird $0, das nächste $1.
+Das zweite sh ist daher eine bewusste Bezeichnung für $0.
+Auch mit -0 schützt xargs nicht vor unsicherem Shelltext oder einem
+Programm, das Pfade als eigene Optionen interpretiert; dafür dient dessen --.
+
+-I, -L und -n steuern unterschiedliche Zerlegung und sind im Allgemeinen
+gegenseitig ausschließend. Nicht blind kombinieren; GNU xargs warnt und
+die zuletzt passende Gruppierungsoption kann frühere Regeln ersetzen.
+
+find -exec PROGRAMM {} + ist oft einfacher, wenn nur find als Quelle dient.
+Es erhält Dateinamen direkt, ohne Serialisierung und erneutes Einlesen.
+# Gleichwertige direkte Mehrdatei-Ausführung durch find
+  $ find ~/lab/xargs -type f -exec wc -c -- {} +
+
+Zwischen Dateisuche und Verarbeitung können Dateien geändert oder ersetzt
+werden. NUL löst Argumentzerlegung, nicht solche Zeitfensterrennen.
+Für privilegierte Änderungen an fremd beschreibbaren Bäumen ist das wichtig.
+
+OPTIONEN:
+-0 / --null       Eingabe anhand NUL trennen; Zitate werden nicht interpretiert.
+-r                Bei leerer Eingabe nicht starten.
+-n N              Höchstens N gelesene Argumente je Aufruf.
+-P N              Höchstens N Aufrufe parallel; 0 bedeutet unbegrenzt.
+-I TEXT           TEXT durch das gelesene Argument ersetzen.
+-t                Ausgeführten Aufruf vorab nach stderr schreiben.
+-p                Jeden Aufruf interaktiv bestätigen lassen.
+-s BYTES          Maximale Größe einer Befehlszeile begrenzen.
+--show-limits     Lokale Argument-/Umgebungsgrenzen anzeigen.
+-d ZEICHEN        GNU-Einzeichentrenner; kein Ersatz für NUL-Dateinamen.
+
+-n zählt Argumente, nicht Dateien oder Bytes im allgemeinen Sinn.
+-P ohne geeignete kleine Gruppen führt oft trotzdem nur einen Prozess aus.
+-t ist Transparenz, keine Trockenprobe: der Aufruf wird wirklich gestartet.
+-p ist ungeeignet für unbeaufsichtigte Pipelines ohne Terminal.
+Bei Parallelität muss das Zielprogramm gemeinsame Schreibziele koordinieren.
+
+AUSGABEN LESEN:
+printf aus dem Schnellstart zeigt beispielsweise:
+</home/NAME/lab/xargs/datei eins.txt>
+</home/NAME/lab/xargs/zwei.txt>
+
+Der erste Pfad ist trotz Leerzeichen genau ein Argument.
+wc -c kann nach mehreren Dateien eine Gesamtsumme ausgeben.
+Bei -n1 fehlt diese gemeinsame Gesamtsumme, weil jeder Aufruf nur eine Datei sieht.
+
+GNU-xargs-Status:
+0: alle Aufrufe erfolgreich.
+123: mindestens ein Aufruf beendete sich mit Status 1 bis 125.
+124: ein Aufruf lieferte 255; Verarbeitung wird abgebrochen.
+125: ein Aufruf wurde durch Signal beendet.
+126/127: Programm nicht ausführbar / nicht gefunden.
+1: anderer xargs-Fehler.
+
+FEHLERDIAGNOSE:
+Dateinamen mit Leerzeichen werden zerlegt:
+Beide Pipelineenden auf NUL umstellen, nicht nur xargs -0 ergänzen.
+
+Eine leere Auswahl startet trotzdem einen Befehl:
+-r fehlt. Besonders schaltende Programme können ohne Argumente etwas anderes tun.
+
+Die Ausgabe ist durcheinander:
+-P führt mehrere Prozesse gleichzeitig aus. Zum Nachvollziehen zunächst -P1.
+
+Ein Argument wird als Option behandelt:
+Beim Zielprogramm dessen -- einsetzen. Die xargs-Option -- beendet nur
+die Optionen von xargs, nicht automatisch die des gestarteten Programms.
+
+"argument line too long":
+Ein einzelnes Argument kann bereits zu groß sein. Mehr Prozesse helfen dann
+nicht. Datenschnittstelle des Zielprogramms prüfen.
+# Grenzen ohne Nutzprogramm anzeigen
+  $ xargs --show-limits < /dev/null
+
+ARBEITSABLAUF:
+1. Quelle und Datensatzgrenzen festlegen.
+2. Zunächst mit printf die tatsächlichen Argumente sichtbar machen.
+3. Leerfall mit -r absichern.
+4. Einfachen seriellen Leseaufruf verwenden.
+5. Nur bei unabhängigen Aufgaben -n und kleines -P ergänzen.
+6. Status aller Stufen beachten; Shell-pipefail ist eine eigene Einstellung.
+
+# Auswahl sichtbar prüfen
+  $ find ~/lab/xargs -type f -print0 | xargs -0 -r printf '%s\n'
+# Anschließend dokumentierte Leseaufgabe ausführen
+  $ find ~/lab/xargs -type f -print0 | xargs -0 -r -n1 sha256sum --
+
+GRENZEN:
+xargs ist kein Jobverwaltungssystem und kein sicherer Sandboxstarter.
+NUL schützt Namen, nicht vor Änderungen der Dateien oder unsicherem Shellcode.
+Die Beispiele wurden nicht ausgeführt.
+
+HILFE:
+# Lokale GNU-xargs-Hilfe lesen
+  $ xargs --help
+# Sicherheits- und Gruppierungsdetails nachlesen
+  $ info find 'xargs options'
+
+QUELLEN:
+https://www.gnu.org/software/findutils/manual/html_node/find_html/xargs-options.html
+https://www.gnu.org/software/findutils/manual/html_node/find_html/Safe-File-Name-Handling.html
+Geprüft: 2026-10-23

@@ -1,0 +1,152 @@
+TOOL: dirsearch – Dateipfade im eigenen Weblabor abgleichen
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+Eine kleine eigene Wortliste als HTTP-Pfade prüfen und Ergebnisse filtern.
+Die folgenden Beispiele aktivieren keine rekursive Suche.
+
+VORAUSSETZUNGEN:
+Installiertes dirsearch und eigener Laborserver; ausgabe/ besteht.
+lab/pfade.txt enthält wenige harmlose selbst erstellte Pfadnamen.
+
+GRUNDLAGEN:
+dirsearch setzt Wortlisten in Pfade um und kann Varianten, Filter und Rekursion
+miteinander kombinieren. Es sendet aktive HTTP-Anfragen.
+Eine kleine Wortliste ist die Eingabe; die Ausgabe besteht aus beobachteten Antworten.
+Dateiendungen werden standardmäßig über die Markierung %EXT% im Eintrag ersetzt.
+-e html allein hängt nicht an jeden beliebigen Listeneintrag .html an.
+-f erzwingt solche Erweiterungen und verändert dadurch den Umfang.
+
+-t begrenzt gleichzeitige Worker; --max-rate die Rate der gesamten Suche.
+-r aktiviert Rekursion; ohne bewusst gewählte Rekursion bleibt die Übung einfacher.
+--crawl übernimmt weitere Links aus Antworten und ist ein zusätzlicher Ansatz.
+Ein lokaler config.ini-Bestand kann Vorgaben beeinflussen; tatsächliche Startanzeige
+lesen.
+
+Für die Übung zwei eigene Dateien, einen eigenen Ordner und eine stabile 404-Seite
+verwenden. Ein Name mit %EXT% demonstriert den Unterschied zwischen vollständigem
+Pfad und Platzhalter. Große geladene Listen zunächst durch eigene Beispiele ersetzen.
+
+PLATZHALTER:
+127.0.0.1:8080: eigene Anwendung.
+lab/dateien.txt: eigene Liste, bei Endungsersetzung mit %EXT%-Markierungen.
+
+SCHNELLSTART:
+1. Installierte Version und lokale Konfiguration feststellen.
+2. Liste mit zwei vorhandenen und einem fehlenden Laborpfad erstellen.
+3. Ohne Rekursion mit einem Worker und niedriger Rate starten.
+4. Zunächst auch die negative Antwortklasse beurteilen.
+5. Danach eine eigene %EXT%-Liste mit genau einer Endung testen.
+6. Erfolgreiche und verworfene Treffer mit dem tatsächlichen Dateibaum abgleichen.
+
+BEISPIELE:
+# Mit einem Worker und niedriger Anfragerate beginnen.
+  $ dirsearch -u http://127.0.0.1:8080 -w lab/pfade.txt -t 1 --max-rate 2
+
+# Nur die erfolgreiche Antwortklasse in der Anzeige behalten.
+  $ dirsearch -u http://127.0.0.1:8080 -w lab/pfade.txt -t 1 -i 200
+
+# Eine eigene Liste mit %EXT% ausschließlich als HTML-Dateien prüfen.
+  $ dirsearch -u http://127.0.0.1:8080 -w lab/dateien.txt -e html -t 1
+
+# Bericht der kleinen Laborsuche sichern.
+  $ dirsearch -u http://127.0.0.1:8080 -w lab/pfade.txt -t 1 -o ausgabe/dir.txt
+
+# Lokale Version anzeigen.
+  $ dirsearch --version
+
+FORTGESCHRITTEN:
+Übungslisten unterscheiden:
+Eine vollständige Liste enthält etwa hilfe.html und kontakt.txt.
+Eine Variantenliste enthält etwa hinweis.%EXT%.
+Bei der zweiten Liste ersetzt -e die Markierung; bei der ersten nicht nötig.
+
+# Eigene Variantenliste mit einer Endungsmarkierung erstellen.
+  $ printf '%s\n' hilfe.%EXT% fehlt.%EXT% > lab/dateien.txt
+
+# Nur HTML-Varianten dieser Liste an das eigene Labor senden.
+  $ dirsearch -u http://127.0.0.1:8080 -w lab/dateien.txt -e html \
+    -t 1 --max-rate 2
+
+Kontrollierte Rekursion:
+-r und -R arbeiten zusammen: Rekursion aktivieren und Tiefe begrenzen.
+Vorher entscheiden, ob gefundene Verzeichnisse tatsächlich weiter geprüft werden.
+--subdirs kann ausdrücklich benannte Unterbereiche als Startpunkte setzen.
+Eine rekursive Suche ohne klare Tiefe kann viel mehr Requests als Listenzeilen erzeugen.
+
+# Einen eigenen Dokumentationsbereich mit begrenzter Rekursion prüfen.
+  $ dirsearch -u http://127.0.0.1:8080/docs/ -w lab/pfade.txt \
+    -r -R 1 -t 1 --max-rate 2
+
+Strukturierte Berichte:
+--format und -o bestimmen Darstellung und Ausgabepfad.
+JSON eignet sich zur späteren Auswertung; Terminalfarben sind kein Datenformat.
+Filter nach Code, Größe oder Text nur anhand einer bekannten Baseline setzen.
+
+# Den kleinen kontrollierten Fall ausdrücklich als JSON speichern.
+  $ dirsearch -u http://127.0.0.1:8080 -w lab/pfade.txt \
+    -t 1 --max-rate 2 --format json -o ausgabe/dirsearch.json
+
+OPTIONEN:
+-u URL        Laborziel setzen.
+-w DATEI      Eigene Wortliste auswählen.
+-e LISTE      Dateiendungen für %EXT% festlegen.
+-t N          Anzahl paralleler Worker setzen.
+--max-rate N  Maximale Anfragen pro Sekunde begrenzen.
+-i CODE       Nur angegebene HTTP-Codes anzeigen.
+-o DATEI      Bericht speichern.
+
+AUSGABEN LESEN:
+Illustrative eigene Zeile:
+  200 - 128B - /hilfe.html
+  301 -  42B - /docs -> /docs/
+Zeitspalte, Status, Größe und Pfad gehören zu derselben beobachteten Antwort.
+Ein Redirect kann normale Slash-Ergänzung sein.
+Eine 403-Zeile beweist keine lesbare Datei.
+JSON enthält strukturierte Daten statt der formatierten Terminalzeile.
+Ein Filter kann einen bekannten echten Pfad aus der Anzeige entfernen.
+
+FEHLERDIAGNOSE:
+-e erzeugt keine erwarteten Varianten:
+Nach %EXT% in der Liste suchen.
+-f würde alle Einträge erweitern und ist ein anderer Testfall.
+
+Keine Ergebnisse:
+URL, Matcher und Ausschlussfilter getrennt kontrollieren.
+Eine stabile Login-/Fehlerseite kann alle Kandidaten gleich erscheinen lassen.
+
+Unerwartete Rekursion:
+Aktive config.ini, -r, Tiefengrenze und Crawloptionen kontrollieren.
+Nicht allein aus dem sichtbaren Kurzaufruf auf alle Laufzeiteinstellungen schließen.
+
+Sitzung nicht fortsetzbar:
+Gespeicherte Sitzung muss zum aktuellen Ziel und Programmstand passen.
+Neue Wordlistenversionen als neuen Versuch behandeln.
+
+Ausgabefehler:
+Verzeichnis, Formatname und Dateirechte prüfen.
+Berichtsdatei erst nach regulärem Abschluss als vollständig kennzeichnen.
+
+ARBEITSABLAUF:
+1. Zielgrundpfad, Konfiguration und kleine Liste dokumentieren.
+2. Nichtrekursiven Baselinefall durchführen.
+3. Vorhandene und fehlende Ressourcen anhand des Inhalts unterscheiden.
+4. Endungsersetzung als eigene Übung hinzufügen.
+5. Rekursion erst bei begründetem Bedarf mit definierter Tiefe aktivieren.
+6. Filterwirkung an bekannten Positiv- und Negativfällen prüfen.
+7. Strukturierten Bericht und menschliche Bewertung getrennt sichern.
+8. Unvollständigen Lauf und fehlende Bereiche ausdrücklich kennzeichnen.
+
+GRENZEN:
+-e hängt ohne passende Listenmarkierung nicht automatisch jede Endung an.
+Die Option -f würde den Umfang erweitern. Antwortfilter begrenzen die
+Ergebnisanzeige, nicht die Zahl erzeugter Anfragen. Redirects und Soft-404
+mit einem bekannten gültigen und einem unbekannten Laborpfad vergleichen.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ dirsearch --help
+
+QUELLEN:
+https://www.kali.org/tools/dirsearch/
+Geprüft: 2026-10-23

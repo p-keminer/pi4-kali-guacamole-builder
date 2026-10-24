@@ -1,0 +1,267 @@
+TOOL: gdb – Eigene Programme inspizieren und schrittweise debuggen
+KATEGORIE: Reverse Engineering
+
+ZWECK:
+Ein eigenes Programm kontrolliert ausführen, an Haltepunkten anhalten,
+Variablen und Aufrufstapel lesen und Fehler auf Quell-/Instruktionsebene
+eingrenzen. Statisches Lesen, Programmstart und Attach sind verschiedene Modi.
+
+VORAUSSETZUNGEN:
+GDB, C-Compiler und ein eigenes Lehrprogramm.
+run/start/continue führen Zielcode wirklich aus. Unbekannte Samples
+nicht als Lernobjekt starten; GDB ist keine Sandbox.
+# Eigenes Labor anlegen
+  $ mkdir -p ~/lab/gdb
+# Labor öffnen
+  $ cd ~/lab/gdb
+# Eigenes deterministisches C-Programm mit Schleife schreiben
+  $ printf '#include <stdio.h>\nint summe(int grenze){\n  int gesamt=0;\n  for(int i=1;i<=grenze;i++){\n    gesamt+=i;\n  }\n  return gesamt;\n}\nint main(void){\n  int ergebnis=summe(4);\n  printf("Summe: %%d\\n",ergebnis);\n  return 0;\n}\n' > demo.c
+# Eigenen Debugbuild ohne Optimierung erzeugen
+  $ cc -g -O0 -o demo demo.c
+# Tatsächliche Quellzeilen samt Nummern lesen
+  $ nl -ba demo.c
+
+GRUNDLAGEN:
+Debugger steuert einen inferior, das Zielprogramm.
+Breakpoint: Halt vor einer Codeposition.
+Watchpoint: Halt bei Änderung eines Datenwerts.
+Stackframe: Kontext eines aktiven Funktionsaufrufs.
+(gdb) bezeichnet unten interne Eingaben, $ nur die Betriebssystemshell.
+
+run startet einen neuen Lauf; continue setzt einen Halt fort.
+next führt bis zur nächsten Quellzeile auf derselben Aufrufebene aus.
+Aufgerufene Funktionen laufen dabei trotzdem.
+step geht nach Möglichkeit in eine aufgerufene Funktion hinein.
+finish läuft bis nach Rückkehr der aktuellen Funktion.
+stepi/nexti zählen Maschineninstruktionen statt Quellzeilen.
+
+-g liefert Debugzuordnung; -O0 erleichtert das Lernen.
+Optimierung kann Variablen entfernen, Zeilen umordnen und Funktionen einbetten.
+Ein angezeigter Quelltext muss exakt zum untersuchten Build passen.
+
+-nx unterbindet Initialisierungsdateien.
+Zusätzlich früh -iex 'set auto-load off' verwenden, wenn auch dateibezogene
+automatische Skripte nicht geladen werden sollen.
+-nx allein schaltet diese Auto-load-Klasse nicht vollständig aus.
+Beide Optionen begrenzen Konfigurationsausführung, nicht den Zielcode selbst.
+
+PLATZHALTER:
+demo/demo.c: eigener exakt zusammengehöriger Build und Quelltext.
+NUMMER: Breakpointnummer aus info breakpoints.
+ADRESSE: aktuelle konkrete Adresse derselben Datei/des laufenden Prozesses.
+$pc/$sp: GDB-interne Registerausdrücke, keine Shellvariablen.
+Frame 0: innerster aktueller Aufruf; höhere Nummern sind seine Aufrufer.
+
+SCHNELLSTART:
+# Eigene Datei ohne Init-/Auto-load-Skripte öffnen
+  $ gdb -nx -iex 'set auto-load off' --args ./demo
+Im Prompt:
+(gdb) break main
+  Vor main einen Halt setzen.
+(gdb) run
+  Eigenes Programm starten.
+(gdb) list
+  Quelltext an der aktuellen Position lesen.
+(gdb) next
+  Die nächste Quellzeile tatsächlich ausführen.
+(gdb) print ergebnis
+  Erst nach ausgeführter Zuweisung sinnvoll auswerten.
+(gdb) continue
+  Bis zum nächsten Halt oder normalen Ende laufen.
+(gdb) quit
+  Debugger verlassen.
+
+BEISPIELE:
+1. Die eigene Funktion untersuchen.
+(gdb) break summe
+(gdb) run
+(gdb) info args
+(gdb) info locals
+(gdb) next
+(gdb) print gesamt
+Vor der Initialisierung ist ein lokaler Wert nicht verlässlich.
+Die angezeigte Quellzeile ist gewöhnlich die als Nächstes auszuführende.
+
+2. Aufrufkontext wechseln.
+(gdb) backtrace
+(gdb) frame 0
+(gdb) info args
+(gdb) up
+(gdb) list
+(gdb) down
+print bewertet lokale Namen im ausgewählten Frame.
+
+3. An einer interessanten Schleifeniteration halten.
+Im eigenen Quelltext liegt der Schleifenrumpf auf Zeile 5.
+(gdb) break demo.c:5 if i==3
+(gdb) info breakpoints
+(gdb) continue
+(gdb) print i
+(gdb) print gesamt
+Bei einem Halt vor gesamt+=3 ist gesamt rechnerisch 3.
+Compiler-/Zeilenzuordnung prüfen, nicht blind den Zahlenwert erwarten.
+
+4. Datenänderung beobachten.
+Nach Initialisierung von gesamt im summe-Frame:
+(gdb) watch gesamt
+(gdb) continue
+(gdb) print gesamt
+Hardwarewatchpoints haben Größen-/Anzahlgrenzen.
+Außerhalb des lokalen Scopes ist der Ausdruck nicht beliebig gültig.
+
+5. Eigene Funktion bis zur Rückkehr verfolgen.
+(gdb) finish
+(gdb) next
+(gdb) print ergebnis
+finish führt Code aus, es ist keine statische Vorschau.
+
+6. Einen rein statischen Batchbericht erzeugen.
+# Nur Symbole und Instruktionen ohne run/Attach lesen
+  $ gdb -nx -iex 'set auto-load off' -batch -ex 'info functions summe' -ex 'disassemble summe' ./demo
+
+FORTGESCHRITTEN:
+Instruktionen und Register verbinden:
+(gdb) disassemble /m summe
+(gdb) info registers
+(gdb) x/8i $pc
+(gdb) stepi
+x/8i liest acht Instruktionen ab Programmzähler.
+x/16xb ADRESSE liest 16 Bytes hexadezimal.
+Eine virtuelle Adresse ist nicht einfach ein Dateioffset.
+PIE/ASLR können die Laufzeitbasis verschieben.
+
+Ausdrücke können Nebenwirkungen haben: print kann bei passenden Ausdrücken
+Funktionen im inferior aufrufen. call ist ausdrücklich Programmausführung.
+Nicht jeden print-Ausdruck als reine Leseoperation betrachten.
+
+Eigene Zustandsänderung als Laborversuch:
+(gdb) set variable grenze=2
+(gdb) continue
+Das ändert diesen Lauf, nicht die C-Datei.
+Ein neuer run startet einen frischen eigenen Prozess.
+Nur an bewusst kontrollierten eigenen Lehrprogrammen so experimentieren.
+
+Haltepunkte verwalten:
+(gdb) info breakpoints
+(gdb) disable NUMMER
+(gdb) enable NUMMER
+(gdb) delete NUMMER
+tbreak setzt einen einmaligen Haltepunkt.
+delete ohne Nummer kann alle Haltepunkte betreffen; Rückfrage lesen.
+
+Eigenen angehaltenen Lauf beenden:
+(gdb) kill
+Danach run für einen neuen Lauf oder quit.
+detach gibt dagegen einen attachierten Prozess frei und lässt ihn laufen.
+Attach kann einen zeitkritischen Prozess anhalten und ist nicht bloß
+eine Informationsabfrage. Dieses Blatt benötigt Attach nicht.
+
+Mehrere Threads:
+(gdb) info threads
+(gdb) thread NUMMER
+(gdb) backtrace
+Hier bezeichnet NUMMER eine GDB-Threadnummer, nicht automatisch OS-TID.
+All-stop/non-stop und scheduler-locking verändern Ausführungsverhalten;
+für den Einstieg ist das Lehrprogramm absichtlich singlethreaded.
+
+Eigene Coredatei nachträglich lesen:
+# Exakt passenden eigenen Build und eigenen Dump öffnen
+  $ gdb -nx -iex 'set auto-load off' ./demo ./core.demo
+backtrace, frame, info locals und info registers helfen dann.
+Ein Core kann sensible Daten enthalten; ohne passenden Build können
+Stack/Symbole irreführen. Kein run ist für das Lesen nötig.
+
+Textoberfläche:
+# Eigenes Programm in der TUI öffnen
+  $ gdb -nx -iex 'set auto-load off' -tui ./demo
+layout src oder layout asm wählt Ansicht, Strg-L zeichnet neu.
+Browser-/Terminalsoftware kann Tasten abfangen.
+
+OPTIONEN:
+-nx                    Initialisierungsdateien auslassen.
+-iex 'BEFEHL'          Frühen Befehl vor Zielinformationsladen ausführen.
+-q                     Begrüßung verkürzen.
+--args DATEI ARG...    Programm und seine Argumente festlegen.
+-batch                 Befehle ausführen und beenden.
+-ex 'BEFEHL'           Einzelnen GDB-Befehl beim Start ausführen.
+-x DATEI               GDB-Skript ausführen, nur eigene geprüfte Quelle.
+-tui                   Textoberfläche.
+-c COREDATEI           Passenden eigenen Dump öffnen.
+--configuration        Fähigkeiten/Buildinformationen anzeigen.
+
+Intern:
+break/tbreak/watch: Haltepunkte.
+run/continue/next/step/finish: tatsächliche Ausführung.
+print/x/info: Daten-/Zustandsansicht; Ausdrucksnebenwirkungen beachten.
+backtrace/frame/up/down: Stackkontext.
+disable/enable/delete: Haltepunkte steuern.
+kill/quit/detach: verschiedene Wege, Ziel oder Sitzung zu verlassen.
+
+AUSGABEN LESEN:
+"Breakpoint 1, summe (grenze=4)" nennt Treffer und Argumente.
+#0 ist der innerste Frame, #1 sein Aufrufer.
+Old value / New value zeigen eine Watchpointänderung.
+"exited normally" heißt normales Prozessende, nicht fachliche Richtigkeit.
+
+print-Ausgaben erhalten häufig interne Wertnummern.
+Das sind GDB-Historieneinträge, keine Quellvariablennamen.
+"<optimized out>" bedeutet fehlenden rekonstruierbaren Wert.
+"Cannot access memory" bezeichnet ungültige/nicht lesbare Adresse oder Kontext.
+
+Für die unveränderte eigene summe(4) ist die Handrechnung 1+2+3+4=10.
+Nach set variable ist ein absichtlich anderer Lauf möglich.
+Register und Argumentübergabe hängen von CPU und ABI ab.
+
+FEHLERDIAGNOSE:
+Keine Debugsymbole:
+Eigenen passenden Build mit -g -O0 verwenden.
+"No symbol in current context":
+Frame, Scope und bereits ausgeführte Initialisierung prüfen.
+
+Breakpoint wird nicht getroffen:
+Funktion nicht erreicht, Name anders, Optimierung oder falscher Build.
+info functions und tatsächlichen Quell-/Binärstand lesen.
+
+Quellzeilen passen nicht:
+Datei wurde nach Build verändert. Hash und Quellstand zusammen sichern.
+
+ptrace verweigert:
+Container-/Kernelrichtlinie oder Rechte verhindern Debugstart/Attach.
+Keine globalen Schutzregeln als Schnelllösung abschalten.
+
+Sitzung scheint blockiert:
+GDB-Prompt, Breakpoint und Programmeingabe unterscheiden.
+Eigener Lauf kann auf stdin warten.
+
+Lauf bleibt offen:
+Eigenen inferior mit kill beenden oder bis zum Ende fortsetzen.
+quit-Rückfrage bei aktivem Lauf bewusst lesen.
+
+ARBEITSABLAUF:
+1. Eigenen Quelltext und Debugbuild erzeugen.
+2. Init-/Auto-load-Verhalten begrenzen.
+3. In main/summe halten, Argumente und Stack prüfen.
+4. Initialisierung und Schleife mit next/step verfolgen.
+5. Bedingten Halt und Watchpoint auf eigener Variable verwenden.
+6. Wert gegen Handrechnung prüfen.
+7. Zustandsänderung durch neuen run zurücksetzen.
+8. Eigenen Lauf beenden; quit.
+9. Quelle, Buildhash, GDB-Version und konkrete Beobachtung dokumentieren.
+
+GRENZEN:
+Debugger verändern Timing und besitzen weitreichende Prozesskontrolle.
+Optimierung und Threadrennen können Beobachtungen erschweren.
+Kein Beispiel wurde hier kompiliert, gestartet oder attachiert.
+
+HILFE:
+# Lokale Startoptionen lesen
+  $ gdb --help
+Im Prompt: help, help breakpoints, help running, help data.
+apropos SUCHWORT findet interne Hilfethemen.
+
+QUELLEN:
+https://sourceware.org/gdb/current/onlinedocs/gdb.html/Mode-Options.html
+https://sourceware.org/gdb/current/onlinedocs/gdb.html/Auto_002dloading.html
+https://sourceware.org/gdb/current/onlinedocs/gdb.html/Continuing-and-Stepping.html
+https://sourceware.org/gdb/current/onlinedocs/gdb.html/Set-Breaks.html
+Geprüft: 2026-10-23

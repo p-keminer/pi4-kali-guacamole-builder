@@ -1,0 +1,204 @@
+TOOL: rsync – Dateiabgleiche zuerst ohne Schreibzugriff planen
+KATEGORIE: Linux und Text
+
+ZWECK:
+Dateibäume zwischen eigenen Verzeichnissen oder über einen autorisierten
+SSH-Zugang abgleichen. Eine Trockenprobe zeigt geplante Änderungen,
+bevor tatsächliche Schreibaktionen stattfinden.
+
+VORAUSSETZUNGEN:
+rsync auf beiden Seiten bei SSH-Übertragung; für lokale Übung nur lokal.
+Genügend Platz und getrennte eigene Quell-/Zielverzeichnisse.
+# Eigene Laborbäume anlegen
+  $ mkdir -p ~/lab/rsync/quelle/texte ~/lab/rsync/ziel
+# Eigene Quelldatei erzeugen
+  $ printf 'Stand eins\n' > ~/lab/rsync/quelle/texte/notiz.txt
+# Labor öffnen
+  $ cd ~/lab/rsync
+Bei einem Fremdziel zunächst Berechtigung und Zweck klären.
+Die hier beschriebenen schreibenden Beispiele betreffen nur eigene Labordaten.
+
+GRUNDLAGEN:
+Grundform: rsync OPTIONEN QUELLE ZIEL
+rsync entscheidet typischerweise anhand von Größe und Änderungszeit,
+welche Datei übertragen werden muss. Es ist kein automatischer Inhaltsbeweis.
+-c verwendet Prüfsummen zur Auswahl und kostet zusätzlich Lese-I/O.
+
+Der abschließende Slash an der Quelle ist entscheidend:
+quelle/ bedeutet den Inhalt von quelle in das Ziel kopieren.
+quelle bedeutet den Ordner selbst unter dem Ziel anlegen.
+Das Ziel und die bereits vorhandene Verzeichnisstruktur beeinflussen das Ergebnis.
+
+-a ist Archivmodus: rekursiv und mehrere Metadaten erhalten.
+Es umfasst nicht automatisch Hardlinks, ACLs und erweiterte Attribute.
+-a ist auch keine Garantie, dass Eigentümerrechte auf jedem Ziel darstellbar sind.
+
+-n ist Dry-run: geplante Änderungen anzeigen, nicht übertragen.
+-i macht die Änderungsart sichtbar.
+Ein Dry-run bleibt eine Momentaufnahme: die Quelle kann danach verändert werden.
+Ohne --delete entfernt rsync normalerweise keine zusätzlichen Zieldateien.
+
+PLATZHALTER:
+QUELLE: eigener Quellbaum; Slash bewusst setzen.
+ZIEL: eigener Zielbaum, kein Originaldatenbestand.
+HOST: autorisierter SSH-Server mit geprüftem Hostschlüssel.
+BENUTZER: eigenes Konto auf HOST.
+MUSTER: rsync-Filtermuster, durch Shellquotes vor Expansion schützen.
+
+SCHNELLSTART:
+# Geplante Änderungen ohne Schreiben sehen
+  $ rsync -ani quelle/ ziel/
+# Erst nach Sichtprüfung denselben lokalen Abgleich ausführen
+  $ rsync -ai quelle/ ziel/
+# Ein zweiter Dry-run sollte ohne weitere Änderungen ruhig sein
+  $ rsync -ani quelle/ ziel/
+# Quelle und Ziel unabhängig vergleichen
+  $ diff -r quelle ziel
+
+BEISPIELE:
+1. Inhalt statt führendem Ordner übertragen.
+# Geplante Ordnerstruktur für eine Quelle ohne Slash ansehen
+  $ rsync -ani quelle ziel/
+# Geplanten Inhaltsabgleich mit Slash ansehen
+  $ rsync -ani quelle/ ziel/
+
+2. Bestimmte Hilfsdateien ausschließen.
+# Eigene temporäre Dateien nicht übertragen
+  $ rsync -ani --exclude='*.tmp' quelle/ ziel/
+
+3. Inhaltsprüfsummen zur Änderungsentscheidung heranziehen.
+-c liest auch scheinbar unveränderte Dateien.
+# Den eigenen Bestand inhaltsbasiert vergleichen
+  $ rsync -anic quelle/ ziel/
+
+4. Änderungen mit Sicherung der alten Zielversion durchführen.
+Backupziel muss getrennt und bewusst gewählt sein.
+# Laborbackupverzeichnis anlegen
+  $ mkdir -p sicherung
+# Alte Zielversionen in ein eigenes Backupverzeichnis verschieben
+  $ rsync -ai --backup --backup-dir="$(pwd)/sicherung" quelle/ ziel/
+
+5. Gelöschte Quellen im Ziel spiegeln.
+--delete ist eine echte Löschanweisung; zuerst nur Dry-run.
+# Geplante Löschungen ausschließlich im eigenen Laborziel ansehen
+  $ rsync -ani --delete quelle/ ziel/
+# Erst nach Prüfung den eigenen Laborspiegel vollständig angleichen
+  $ rsync -ai --delete quelle/ ziel/
+
+6. Autorisierte Übertragung über SSH zunächst nur planen.
+# Eigenen Baum zu einem ausdrücklich eigenen Laborkonto planen
+  $ rsync -ani -e ssh quelle/ labuser@labhost.example:lab-ziel/
+
+FORTGESCHRITTEN:
+--delete wirkt auf empfangende Verzeichnisse innerhalb des Transfers.
+Ausgeschlossene Dateien sind normalerweise vor Löschung geschützt;
+--delete-excluded ändert das und ist hier nicht erforderlich.
+Ein falsch gesetzter Quellslash kann den gewünschten Bereich verschieben.
+
+--partial erhält angefangene Übertragungen. Ein separates --partial-dir
+vermeidet, dass Teilstände wie endgültige Dateien aussehen.
+--delay-updates verschiebt fertige Dateien später an ihren Platz,
+macht aber keinen atomaren Snapshot des gesamten Baums.
+# Eigene Übertragung mit getrennten Teilständen planen
+  $ rsync -ani --partial-dir=.rsync-partial --delay-updates quelle/ ziel/
+
+-H erhält Hardlinkbeziehungen, -A ACLs und -X erweiterte Attribute,
+soweit Quelle, Ziel, Rechte und rsync das unterstützen.
+Dateisystemgrenzen und benötigte Metadaten zuerst festlegen.
+# Erweiterte Metadatenerhaltung nur als eigene Trockenprobe ansehen
+  $ rsync -aHAXni quelle/ ziel/
+
+--files-from übernimmt eine Liste; deren Pfade beziehen sich auf die Quellbasis.
+--from0 benötigt NUL-getrennte Namen.
+Die Option verändert Details des impliziten -a-Verhaltens; -r bewusst angeben.
+# Sichere eigene Dateiliste für ausgewählte Dateien erzeugen
+  $ find quelle -type f -printf '%P\0' > auswahl.nul
+# NUL-Liste relativ zur Quelle als Dry-run verwenden
+  $ rsync -arni --from0 --files-from=auswahl.nul quelle/ ziel/
+
+Für konsistente Datenbanken reichen Dateikopien während des Betriebs oft nicht.
+Anwendungssnapshot oder eigener Export muss vor rsync geplant werden.
+Eine gespiegelte Löschung kann sich sofort auf die "Sicherung" auswirken;
+versionierte Backups sind etwas anderes als ein Spiegel.
+
+OPTIONEN:
+-a                      Archivmodus mit Rekursion und üblichen Metadaten.
+-n / --dry-run          Nur geplante Änderungen anzeigen.
+-i / --itemize-changes  Änderungsart pro Eintrag anzeigen.
+-v                      Mehr Informationen.
+-c                      Prüfsummen statt nur Größe/Zeit zur Auswahl.
+--delete                Zusätzliche Einträge im empfangenden Baum löschen.
+--exclude=MUSTER        Einträge ausschließen.
+--backup                Ersetzte/gelöschte Zielversionen sichern.
+--backup-dir=PFAD       Getrennter Ort für diese Sicherungen.
+-H / -A / -X            Hardlinks / ACLs / erweiterte Attribute.
+-e BEFEHL               Transport, häufig ssh.
+--stats                 Transferstatistik.
+--bwlimit=RATE          Übertragungsrate begrenzen.
+
+-z kann bei komprimierten Daten wenig helfen und CPU kosten.
+--inplace überschreibt Zieldateien direkt und verändert Rückfallmöglichkeiten;
+für normale Übung nicht nötig.
+-a und --delete sind keine synonyme "Backupoption".
+
+AUSGABEN LESEN:
+Itemize-Ausgabe enthält einen Änderungsvektor.
+>f... bedeutet typischerweise Dateiübertragung zum Empfänger.
+cd... kann eine neu anzulegende Verzeichnisstruktur kennzeichnen.
+*deleting zeigt geplante oder echte Löschungen.
+Die konkrete Zeichensemantik hängt vom Dateityp ab; lokale Manpage verwenden.
+
+Ein Dry-run kann dieselben Pfade anzeigen wie eine Übertragung, schreibt aber nicht.
+Die Statistik "speedup" ist keine Integritätsprüfung.
+Exit 0 bedeutet erfolgreicher Lauf, 23 teilweiser Transfer wegen Fehlern,
+24 verschwundene Quelldateien während des Laufs.
+Andere Status wie 12 (Protokollstrom) oder 30 (Timeout) erfordern stderr-Kontext.
+
+FEHLERDIAGNOSE:
+Ziel enthält einen unerwarteten zusätzlichen Ordner:
+Quellslash und bestehendes Ziel prüfen, keine nachträgliche pauschale Löschung.
+
+Unveränderte Dateien werden immer wieder angeboten:
+Zeitauflösung, Zielrechte, Dateisystem und nicht darstellbare Metadaten prüfen.
+-c kann Inhalt vergleichen, behebt aber keine Metadaten-Inkompatibilität.
+
+Permission denied:
+Datei-/Verzeichnisrechte oder SSH-Anmeldung unterscheiden.
+Nicht automatisch sudo oder --chmod über den ganzen Bestand setzen.
+
+Dateien verschwinden:
+--delete, Filter und tatsächlichen Zielpfad aus dem ausgeführten Aufruf lesen.
+Backup-/Snapshotstand vor weiteren Schritten sichern.
+
+"protocol version mismatch":
+Remote-Shell kann unerwartete Texte ausgeben. SSH-Anmeldung separat
+mit einem einfachen eigenen Lesebefehl prüfen, nicht Schutzoptionen entfernen.
+
+ARBEITSABLAUF:
+1. Quellbasis, Ziel und Slashsemantik festlegen.
+2. Eigenes Rückfall-/Backupziel planen.
+3. -ani mit allen späteren Filtern ausführen.
+4. Liste einschließlich *deleting fachlich prüfen.
+5. Erst dann denselben eigenen Laborabgleich ohne -n starten.
+6. Dry-run wiederholen und unabhängigen Inhaltsvergleich durchführen.
+7. Bericht und Rückfallstand bis zur Prüfung aufheben.
+
+# Abschließenden eigenen Dry-run mit Statistik lesen
+  $ rsync -anic --stats quelle/ ziel/
+# Wiederherstellbare Inhalte mit der Quelle vergleichen
+  $ diff -r quelle ziel
+
+GRENZEN:
+rsync ist keine vollständige Snapshotverwaltung und keine Verschlüsselung
+ohne geeigneten Transport. Quelländerungen und fehlende Rechte begrenzen
+Konsistenz. Die Beispiele wurden nicht ausgeführt.
+
+HILFE:
+# Lokale Version und Fähigkeiten lesen
+  $ rsync --version
+# Optionendetails einschließlich Itemize-Vektor nachschlagen
+  $ man rsync
+
+QUELLEN:
+https://download.samba.org/pub/rsync/rsync.1
+Geprüft: 2026-10-23

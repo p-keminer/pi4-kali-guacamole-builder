@@ -1,0 +1,224 @@
+TOOL: neo4j / cypher-shell – Lokalen Labstatus und lesende Graphabfragen prüfen
+KATEGORIE: Datenbanken
+
+ZWECK:
+Eine vorhandene eigene Neo4j-Laborinstanz erreichen, Graphdaten mit Cypher
+lesen und Transaktionen verstehen. Produktive Datenbanken werden in diesem
+Lehrablauf weder verändert noch neu gestartet.
+
+VORAUSSETZUNGEN:
+Neo4j-/cypher-shell-Client und eine bereits laufende eigene Laborinstanz.
+Version, Edition, Authentifizierung und Datenbankname klären.
+Die Beispiele setzen localhost:7687 und die eigene Datenbank neo4j voraus.
+Kennwörter interaktiv eingeben, nicht mit -p in die Befehlszeile schreiben.
+# Lokale Verwaltungswerkzeugversion lesen
+  $ neo4j --version
+# Vorhandenen Instanzstatus lesen
+  $ neo4j status
+# Cypher-Shell-Fähigkeiten lesen
+  $ cypher-shell --help
+Kein start/stop oder Datenbankimport ist für die reine Verbindungsprüfung nötig.
+
+GRUNDLAGEN:
+Ein Graph besteht aus Knoten und Beziehungen.
+Knoten: beispielsweise eine eigene Laborperson.
+Label: Klassifikation eines Knotens, etwa LabPerson.
+Property: Schlüssel/Wert, etwa name: 'Ada'.
+Beziehung: gerichtete typisierte Kante, etwa KENNT.
+Pfad: Folge verbundener Knoten/Beziehungen.
+
+Cypher ist die Abfragesprache.
+(n:LabPerson) beschreibt einen Knoten mit Variable n und Label.
+(a)-[:KENNT]->(b) beschreibt eine gerichtete Beziehung.
+MATCH sucht Muster, WHERE schränkt ein, RETURN gibt Werte aus.
+LIMIT begrenzt Ergebniszeilen, garantiert aber ohne ORDER BY keine feste Auswahl.
+
+Shellkommandos tragen $, Cypher-Eingaben nicht.
+Jede vollständige Cypheranweisung endet üblicherweise mit Semikolon.
+cypher-shell fragt das Passwort verdeckt ab.
+
+--access-mode read signalisiert lesende Arbeit, ersetzt aber keine Rechtekontrolle.
+Eine echte Read-only-Rolle auf dem Server ist eine eigene Schutzebene.
+Bolt ist das Datenbankprotokoll, der Browserzugang verwendet andere Ports/Protokolle.
+
+PLATZHALTER:
+bolt://127.0.0.1:7687: eigene lokale Laborinstanz.
+neo4j: ausdrücklich freigegebener Datenbankname und Beispielkonto.
+LabPerson: ausschließlich für eigene Übung verwendetes Label.
+lauf: eindeutige Kennung, hier cheatsheet-eigener-lauf.
+Passwort: interaktive Eingabe, niemals in Bericht/Argumente.
+
+SCHNELLSTART:
+# Reine Rückgabefrage über eine eigene Lesesitzung stellen
+  $ cypher-shell -a bolt://127.0.0.1:7687 -u neo4j -d neo4j --access-mode read 'RETURN 1 AS verbindung;'
+# Lesende interaktive Sitzung öffnen
+  $ cypher-shell -a bolt://127.0.0.1:7687 -u neo4j -d neo4j --access-mode read
+In der Cypher-Shell:
+RETURN 1 AS verbindung;
+MATCH (n) RETURN count(n) AS knoten;
+:exit
+count(n) auf großen Beständen kann Arbeit erzeugen. Nur eigene kleine
+Labordaten als Lernbestand verwenden.
+
+BEISPIELE:
+1. Kleine Ergebnisauswahl lesen.
+# Labels sichtbarer eigener Knoten begrenzt anzeigen
+  $ cypher-shell -a bolt://127.0.0.1:7687 -u neo4j -d neo4j --access-mode read 'MATCH (n) RETURN labels(n) AS labels LIMIT 10;'
+
+2. Bestimmtes Labellabel lesen.
+# Nur ausdrücklich eigene Übungsknoten abfragen
+  $ cypher-shell -a bolt://127.0.0.1:7687 -u neo4j -d neo4j --access-mode read 'MATCH (n:LabPerson) RETURN n.name AS name ORDER BY name LIMIT 20;'
+
+3. Gerichtete Beziehungen verstehen.
+Cypher in der Lesesitzung:
+MATCH (a:LabPerson)-[r:KENNT]->(b:LabPerson)
+RETURN a.name, type(r), b.name LIMIT 20;
+Ohne Pfeil würde MATCH auch die andere Richtung berücksichtigen.
+Das Ergebnis ist Datenmodell, kein automatisch bestätigter realer Sozialkontakt.
+
+4. Fehlende Properties bewusst behandeln.
+MATCH (n:LabPerson)
+RETURN n.name, coalesce(n.rolle, 'unbekannt') AS rolle LIMIT 20;
+null bedeutet fehlender/unbekannter Wert, nicht leerer String.
+
+5. Gruppierung anhand zurückgegebener Werte.
+MATCH (n:LabPerson)
+RETURN n.rolle AS rolle, count(*) AS anzahl
+ORDER BY anzahl DESC;
+Aggregierte und nicht aggregierte Ausdrücke bestimmen die Gruppierung.
+
+6. Ausgabe als schlichter eigener Bericht.
+# Kleine eigene Laborauswahl ohne grafische Tabelle ausgeben
+  $ cypher-shell -a bolt://127.0.0.1:7687 -u neo4j -d neo4j --access-mode read --format plain 'MATCH (n:LabPerson) RETURN n.name AS name LIMIT 20;' > ~/neo4j-labbericht.txt
+
+FORTGESCHRITTEN:
+Eigene Änderungen nur in einer isolierten leeren Laborinstanz:
+Eine Transaktion kann mehrere Änderungen zusammenhalten und vor Commit
+zurückgerollt werden. Das ist kein Backup für bereits committete Änderungen.
+
+# Nur für die ausdrücklich eigene isolierte Laborinstanz eine Schreibsitzung öffnen
+  $ cypher-shell -a bolt://127.0.0.1:7687 -u neo4j -d neo4j --access-mode write
+Interaktive Cypher-Shell, ohne $:
+:begin
+CREATE (a:LabPerson {name:'Ada',lauf:'cheatsheet-eigener-lauf'}),
+       (b:LabPerson {name:'Ben',lauf:'cheatsheet-eigener-lauf'}),
+       (a)-[:KENNT {lauf:'cheatsheet-eigener-lauf'}]->(b);
+MATCH (a:LabPerson {lauf:'cheatsheet-eigener-lauf'})-[r]->(b)
+RETURN a.name, type(r), b.name;
+:rollback
+MATCH (n:LabPerson {lauf:'cheatsheet-eigener-lauf'})
+RETURN count(n) AS verbleibend;
+:exit
+Nach erfolgreichem Rollback sollten genau diese neu angelegten Knoten
+nicht dauerhaft vorhanden sein.
+Nicht :commit verwenden, wenn der Lernzweck die Rücknahme ist.
+Die Laufkennung vor Übung auf Nichtvorhandensein prüfen.
+
+CREATE legt neu an. MERGE sucht ein Muster und erstellt es bei Bedarf,
+ist aber ohne passende Constraints keine allgemeine Duplikatgarantie.
+SET ändert Properties, DELETE entfernt, DETACH DELETE entfernt zusätzlich
+Beziehungen. Keine pauschale MATCH(n) DETACH DELETE n-Übung verwenden.
+
+Parameter statt zusammengebauter Querystrings einsetzen.
+In der interaktiven Cypher-Shell kann die lokale :param-Hilfe Syntax zeigen.
+Parameter sind Datenwerte; dynamische Labels/Beziehungstypen haben
+versionsabhängige Besonderheiten.
+
+EXPLAIN zeigt einen Plan ohne die normale Abfrage auszuführen.
+PROFILE führt die Abfrage aus und misst Operatoren.
+Bei schreibenden Abfragen würde PROFILE auch schreiben.
+Cypherbeispiel für den eigenen lesenden Fall:
+EXPLAIN MATCH (n:LabPerson) RETURN n.name LIMIT 10;
+
+Variable Pfadlängen begrenzen, etwa [:KENNT*1..3].
+Unbegrenzte Pfade können sehr große Suchräume erzeugen.
+LIMIT allein verhindert nicht zwingend teure Vorarbeit.
+Indizes und Constraints sind eigene Schemaänderungen, keine harmlose Anzeige.
+SHOW INDEXES/SHOW CONSTRAINTS sind lesende Alternativen, Berechtigungen vorausgesetzt.
+
+OPTIONEN:
+cypher-shell:
+-a URI                Verbindungsadresse und Protokoll.
+-u USER               Benutzername.
+-d DATENBANK          Datenbank ausdrücklich auswählen.
+--access-mode read    Lesende Sessionabsicht, keine serverseitige Vollsperre.
+--access-mode write   Nur für eigene genehmigte Schreibübung.
+--format plain        Schlichte Ausgabe.
+-f DATEI              Cypherdatei ausführen; Inhalt vorher vollständig lesen.
+--fail-fast           Dateiverarbeitung bei Fehler abbrechen, lokale Hilfe prüfen.
+
+neo4j:
+status                Instanzzustand lesen.
+--version             Werkzeugversion.
+--help                Verwaltungsbefehle lesen.
+
+Cypher:
+MATCH/WHERE/RETURN    Muster, Bedingung, Ergebnis.
+ORDER BY/LIMIT        Reihenfolge und Ergebnisbegrenzung.
+CREATE/SET/DELETE     Schaltende Datenoperationen.
+EXPLAIN/PROFILE       Plan / tatsächliche profilierte Ausführung.
+:begin/:rollback      Interaktive Transaktion starten/zurücknehmen.
+
+AUSGABEN LESEN:
+RETURN 1 AS verbindung ergibt eine Zeile mit Wert 1.
+Das belegt Verbindung, Anmeldung und Abfrage, nicht die komplette Anwendung.
+"No records" kann eine leere passende Menge sein.
+count(*) kann trotzdem eine Zeile mit 0 liefern.
+null ist ein fehlender/unerreichbarer Wert.
+
+"Added nodes" ist eine Änderungsstatistik, kein Lesebefund.
+Nach :rollback muss die eigene Änderung zurückgenommen sein.
+Ein Syntaxfehler und ein Berechtigungsfehler sind verschiedene Statusklassen.
+Serverlog/Queryfehler lesen, nicht alle Fehler als falsches Passwort behandeln.
+
+FEHLERDIAGNOSE:
+Connection refused:
+Status, Adresse/Port und lokale Bindung prüfen; keinen fremden Dienst starten.
+
+Authentication failed:
+Konto und Zielinstanz prüfen, Passwort nur interaktiv erneut eingeben.
+
+Database not found:
+-d muss eine tatsächlich vorhandene Datenbank bezeichnen.
+Editionen unterscheiden sich in Mehrdatenbankfunktionen.
+
+TLS-/Zertifikatsfehler:
+URI-Schema, Serverzertifikat und Vertrauen klären.
+Nicht pauschal unsichere Verbindung erzwingen.
+
+Keine Knoten:
+Falsche Datenbank, Labelschreibung oder leerer eigener Bestand.
+Cypherlabel sind nicht beliebig fallunabhängig.
+
+Abfrage läuft lange:
+Pfadlänge und Muster begrenzen, EXPLAIN auf eigenem Lesefall verwenden.
+Ein wachsendes Ergebnis nicht automatisch als Sicherheitsbefund interpretieren.
+
+ARBEITSABLAUF:
+1. Version, eigene Instanz und Datenbank festlegen.
+2. RETURN 1 in einer Lesesitzung ausführen.
+3. Kleine eigene Labels/Beziehungen lesen.
+4. Muster, Richtung und null-Fälle verstehen.
+5. Optional ausschließlich isolierte Schreibübung mit :begin durchführen.
+6. Mit :rollback zurücknehmen und Laufkennung erneut abfragen.
+7. :exit; keine Instanzneustarts oder Produktivdatenänderungen.
+8. Bericht mit Datenbank, Zeit und konkreten Queries aufheben.
+
+GRENZEN:
+Graphdaten bilden erfasste Modelle ab, keine automatische Wahrheit.
+Rollen, Editionen, Cypherversionen und Plugins verändern verfügbare Funktionen.
+Die Beispiele sind dokumentiert und wurden nicht ausgeführt.
+
+HILFE:
+# Lokale Verwaltungshilfe lesen
+  $ neo4j --help
+# Lokale Clientoptionen lesen
+  $ cypher-shell --help
+In cypher-shell :help für die unterstützten interaktiven Befehle.
+
+QUELLEN:
+https://neo4j.com/docs/operations-manual/current/neo4j-admin-neo4j-tools/
+https://neo4j.com/docs/operations-manual/current/cypher-shell/
+https://neo4j.com/docs/operations-manual/current/cypher-shell/
+https://neo4j.com/docs/cypher-manual/current/clauses/match/
+Geprüft: 2026-10-23

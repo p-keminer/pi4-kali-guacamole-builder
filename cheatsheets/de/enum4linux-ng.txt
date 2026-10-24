@@ -1,0 +1,181 @@
+TOOL: enum4linux-ng – Eigene SMB-/RPC-/LDAP-Inventare gezielt erfassen
+KATEGORIE: Netzwerk
+ZWECK:
+  Vereinbarte Metadaten eines eigenen Windows-/Samba-Servers systematisch
+  abfragen und nachvollziehbar als Text, JSON oder YAML dokumentieren.
+
+VORAUSSETZUNGEN:
+  enum4linux-ng mit seinen Samba-/Python-Abhängigkeiten und ein eigener Server.
+  Kein sudo nötig. Ein berechtigtes Testkonto oder vorhandenes Kerberos-Ticket.
+  Die folgenden Anmeldebeispiele verwenden einen schon vorhandenen Ticketcache.
+
+GRUNDLAGEN:
+  Das Werkzeug bündelt Abfragen, die sonst mehrere Samba-Clients erfordern.
+  Es ist keine einzelne passive Datenbankabfrage: SMB, RPC, NetBIOS und auf
+  Domänencontrollern LDAP/LDAPS können tatsächlich angesprochen werden.
+  Zunächst prüft es erreichbare Dienste und den Aufbau einer SMB-Sitzung.
+  Scheitert diese Sitzung, ist ein abgebrochener Lauf kein leeres Inventar.
+  Ohne gezielte Auswahl ist -A für mehrere einfache Abfragegruppen aktiv.
+  Für den Einstieg deshalb ausdrücklich -O oder -S wählen und später erweitern.
+  -U betrifft Benutzer, -G Gruppen und -Gm zusätzlich Gruppenmitgliedschaften.
+  -P liest Kennwortrichtlinien; es probiert keine Kennwörter aus.
+  Eine sichtbare Kennwortrichtlinie sagt nichts über die Stärke eines Passworts.
+  -R und -s können zusätzliche systematische Namens-/RID-Abfragen auslösen.
+  Sie sind für die hier gezeigte Prüfung bekannter eigener Objekte nicht nötig.
+  Eine JSON-Datei strukturiert Ergebnisse, beweist aber keinen vollständigen Lauf.
+
+PLATZHALTER:
+  lab.example.test ist der eigene, per Lab-DNS auflösbare SMB-/AD-Server.
+  LAB und labuser sind dessen vereinbarter Domänen- und Benutzerkontext.
+  lab.ccache ist ein bereits vorhandener gültiger Kerberos-Ticketcache.
+  lab-os, lab-shares und lab-inventory sind neue lokale Berichtpräfixe.
+  Der Cache ist ein Zugangsmittel und gehört niemals in die Berichtweitergabe.
+
+SCHNELLSTART:
+  # Nur Betriebssystem-/Serverinformationen mit vorhandenem Ticket abfragen.
+  $ enum4linux-ng -O -w LAB -u labuser -K lab.ccache lab.example.test
+  # Danach ausschließlich die Freigaben des eigenen Servers erfassen.
+  $ enum4linux-ng -S -w LAB -u labuser -K lab.ccache \
+      -oJ lab-shares lab.example.test
+  Die JSON-Endung wird automatisch ergänzt. Vorhandene gleichnamige Berichte
+  sichern oder einen neuen Präfix verwenden.
+
+BEISPIELE:
+  1. Zwei fachlich zusammengehörige Abfragen kombinieren
+  # Betriebssystem und Freigaben ohne pauschale Vollauswahl abfragen.
+  $ enum4linux-ng -O -S -w LAB -u labuser -K lab.ccache \
+      lab.example.test
+  So bleibt der Zusammenhang zur konkreten Fragestellung sichtbar.
+
+  2. Gruppen im eigenen kleinen Labor erfassen
+  # Nur die freigegebene Gruppenübersicht abfragen.
+  $ enum4linux-ng -G -w LAB -u labuser -K lab.ccache \
+      -oY lab-groups lab.example.test
+  # Mitgliedschaften erst in einem gesondert vereinbarten Schritt ergänzen.
+  $ enum4linux-ng -Gm -w LAB -u labuser -K lab.ccache \
+      -oJ lab-group-members lab.example.test
+  Mitgliedschaften sind mehr Daten und zusätzliche Anfragen. Für die Frage,
+  ob eine bekannte Gruppe existiert, kann die bloße Übersicht bereits reichen.
+
+  3. Richtlinie statt Anmeldeversuche
+  # Die erlaubte Kennwortrichtlinie des eigenen Servers lesen.
+  $ enum4linux-ng -P -w LAB -u labuser -K lab.ccache \
+      -oJ lab-policy lab.example.test
+  Sperrschwelle, Mindestlänge und Alter sind Richtlinienwerte. Keine Aussage
+  daraus ableiten, ob einzelne Konten die Richtlinie tatsächlich erfüllen.
+
+  4. Benutzerübersicht nur im vereinbarten Umfang
+  # Die kleine eigene Lab-Benutzerliste erfassen.
+  $ enum4linux-ng -U -w LAB -u labuser -K lab.ccache \
+      -oJ lab-users lab.example.test
+  # Detaillierte Benutzerinformationen nur bei entsprechendem Prüfauftrag lesen.
+  $ enum4linux-ng -U -d -w LAB -u labuser -K lab.ccache \
+      -oJ lab-users-detail lab.example.test
+  -d erweitert den Inhalt, nicht die Authentisierungsrechte.
+
+  5. JSON und YAML desselben Laufs aufbewahren
+  # Zwei Darstellungen des gleichen begrenzten Inventars schreiben.
+  $ enum4linux-ng -O -S -P -w LAB -u labuser -K lab.ccache \
+      -t 5 -oA lab-inventory lab.example.test
+  -oA ist ein Präfix für beide Formate. Die Abfrage läuft einmal; die zwei
+  Dateien sind keine unabhängigen Gegenprüfungen.
+
+FORTGESCHRITTEN:
+  Domäneninformationen gezielt ergänzen
+  # Auf dem eigenen Domänencontroller zusätzliche LDAP-Informationen erfassen.
+  $ enum4linux-ng -L -w LAB -u labuser -K lab.ccache \
+      -oJ lab-ldap lab.example.test
+  -L ist für Domänencontroller vorgesehen, nicht jeder SMB-Dateiserver bietet
+  dafür LDAP. Ein übersprungener Abschnitt muss im Bericht als solcher bleiben.
+
+  Unterliegende Aufrufe nachvollziehen
+  # Genau die Betriebssystemabfrage mit ausführlicher Befehlsdarstellung prüfen.
+  $ enum4linux-ng -O -v -w LAB -u labuser -K lab.ccache \
+      -oJ lab-os-debug lab.example.test
+  -v zeigt die gestarteten Samba-Werkzeuge und hilft, einen Fehler einer
+  konkreten Schicht zuzuordnen. Debugausgaben können interne Namen und Pfade
+  enthalten; auch ein Ticketpfad kann schutzbedürftig sein.
+  --keep behält die temporär erzeugte Samba-Konfiguration für gezielte Analyse.
+  Nicht für jeden Standardlauf nötig; Dateien nach ihrer Auswertung schützen.
+
+  Bewusst vollständigeres eigenes Inventar
+  # Nur für den ausdrücklich vereinbarten kleinen Lab-Server mehrere Gruppen lesen.
+  $ enum4linux-ng -As -w LAB -u labuser -K lab.ccache \
+      -oA lab-short-inventory lab.example.test
+  -As umfasst mehrere einfache Gruppen und lässt NetBIOS-Namensabfragen aus.
+  "short" bedeutet nicht, dass nur eine kurze einzelne Netzwerkabfrage entsteht.
+  -A ergänzt gegenüber -As die NetBIOS-Namensabfrage.
+
+OPTIONEN:
+  -O          Server-/Betriebssysteminformationen über RPC.
+  -S          Freigabeinformationen.
+  -U          Benutzerübersicht; -d ergänzt Details.
+  -G / -Gm    Gruppen bzw. Gruppen mit Mitgliedschaften.
+  -P          Kennwortrichtlinie, keine Passwortprüfung.
+  -L          Zusätzliche LDAP-/LDAPS-Domäneninformationen.
+  -C          Dienste über RPC; nicht mit -I verwechseln.
+  -I          Druckerinformationen über RPC.
+  -w DOMAIN   Domäne/Arbeitsgruppe gezielt vorgeben.
+  -u USER     Genau ein berechtigtes Konto.
+  -K DATEI    Vorhandenes Kerberos-Ticket; DNS muss passend eingerichtet sein.
+  -t SEK      Verbindungsfrist; keine harte Gesamtlaufzeit.
+  -oJ / -oY   JSON bzw. YAML, Endung wird ergänzt.
+  -oA PRÄFIX  Beide Ausgabeformate.
+  -v          Unterliegende Samba-Aufrufe anzeigen.
+  -p PW ist ein Passwortparameter, keine verdeckte Eingabe. Die Beispiele
+  vermeiden ihn wegen Shellverlauf und Prozessliste. Kein Dummy-Passwort
+  einsetzen: Das wäre ein tatsächlicher fehlgeschlagener Anmeldeversuch.
+
+AUSGABEN LESEN:
+  Illustrative Struktur, keine tatsächliche Servermessung:
+    Target: lab.example.test
+    ... SMB session ... successful ...
+    ... Shares ... lab ...
+    ... ACCESS_DENIED ...
+  Erfolgreiche Sitzung und erlaubte einzelne Funktion sind verschiedene Ebenen.
+  Ein ACCESS_DENIED in einem Unterabschnitt ist kein negativer Existenznachweis.
+  JSON-/YAML-Schlüssel sind versionsabhängig. Vor Automatisierung ein Ergebnis
+  derselben Version lesen, statt feste Schlüssel aus einem Beispiel zu erfinden.
+  Ein mit Ctrl-C abgebrochener Lauf kann den bisherigen Stand exportieren.
+  Diese Datei ist ein Teilbefund; Abbruch und fehlende Gruppen dokumentieren.
+
+FEHLERDIAGNOSE:
+  Lauf stoppt beim Sitzungsaufbau:
+    Konto, Domäne, Ticketgültigkeit, DNS und SMB-Erreichbarkeit prüfen.
+    Nicht mit mehreren geratenen Zugangsdaten wiederholen.
+  Kerberos funktioniert per IP nicht:
+    Den registrierten Servernamen und dessen Auflösung verwenden. Zeit und
+    Dienstprinzipal müssen ebenfalls passen.
+  Ein Abschnitt wird übersprungen:
+    Prüfen, ob der zugehörige Dienst überhaupt angeboten und die Funktion
+    ausdrücklich gewählt wurde. Ein SMB-Dateiserver muss kein LDAP haben.
+  Unterliegendes Samba-Programm fehlt:
+    Die lokale Abhängigkeit aus der Fehlermeldung feststellen. Das Dokument
+    installiert nichts automatisch; nicht mit Scanoptionen kompensieren.
+  Bericht vorhanden, aber nicht alle Daten:
+    Konsole auf Abbruch/Zugriffsfehler prüfen und die gewählten Flags notieren.
+    Teilinventar nicht als vollständige Domänenabnahme weiterreichen.
+
+ARBEITSABLAUF:
+  1. Eigenen Server, Domäne, lesbare Gruppen und Berichtpräfix festlegen.
+  2. Vorhandenen Ticketcache schützen; zuerst -O allein ausführen.
+  3. -S separat ergänzen und die erwartete Testfreigabe wiederfinden.
+  4. Nur benötigte Gruppen/Richtlinien mit -G oder -P ergänzen.
+  5. Bei einem konkreten Fehler genau diese Gruppe mit -v wiederholen.
+  6. JSON/YAML samt Clientversion, Umfang, Zeit und Abbruchstatus aufbewahren.
+  7. Kontonamen und Ticketpfade vor öffentlicher Weitergabe bereinigen.
+  Keine RID-Bereiche, Freigabenamenlisten oder Passwortlisten sind dafür nötig.
+
+GRENZEN:
+  Ein Inventar ist die Sicht eines Kontos zu einem Zeitpunkt. Nicht erreichbare
+  oder verweigerte Funktionen bleiben unbekannt und werden nicht als leer gewertet.
+  Ein Serverbanner ist keine zuverlässige Sicherheits- oder Patchstandbestimmung.
+  Die lokal installierte Version kann andere Ausgabeformate/Optionen haben.
+
+HILFE:
+  # Lokale Auswahl-, Anmelde- und Exportoptionen prüfen.
+  $ enum4linux-ng -h
+
+QUELLEN:
+  https://www.kali.org/tools/enum4linux-ng/
+Geprüft: 2026-10-23

@@ -1,0 +1,203 @@
+TOOL: ps – Prozesse und ausgewählte Laufzeitdaten anzeigen
+KATEGORIE: Linux und Text
+
+ZWECK:
+Einen Momentzustand laufender Prozesse lesen: Kennungen, Besitzer,
+Laufzeit, CPU-/Speichernutzung und Elternbeziehungen.
+ps ist eine Momentaufnahme, kein kontinuierlicher Lastmonitor.
+
+VORAUSSETZUNGEN:
+procps-ng ps und ein lesbares /proc. In Containern oder mit hidepid ist
+nur ein Teil des Systems sichtbar. Eigene Prozesse erfordern normalerweise
+keine zusätzlichen Rechte.
+# Eigene Identität lesen
+  $ id
+# Version des Prozesswerkzeugs anzeigen
+  $ ps --version
+Die Beispiele starten oder beenden keinen Zielprozess.
+
+GRUNDLAGEN:
+PID ist die Prozesskennung, PPID die des Elternprozesses.
+Ein Prozess kann mehrere Threads besitzen; TID/LWP benennt einen Thread.
+UID/USER beschreibt den Besitzer, nicht automatisch die Fachrolle.
+
+Ohne Optionen zeigt ps nur eine begrenzte Auswahl der eigenen Sitzung.
+-e wählt alle sichtbaren Prozesse.
+-p LISTE wählt konkrete PIDs.
+-u NAME wählt nach effektiver Benutzerkennung.
+-o legt die Spalten fest und macht die Ausgabe nachvollziehbar.
+
+ps kennt mehrere historisch unterschiedliche Optionsstile.
+ps aux ist BSD-Stil ohne Bindestrich.
+ps -ef ist ein anderer üblicher Stil.
+ps -aux kann anders interpretiert werden; Stile nicht versehentlich vermischen.
+
+%CPU ist bei ps normalerweise das Verhältnis verbrauchter CPU-Zeit zur
+bisherigen Prozesslaufzeit, keine exakt aktuelle Sekundenauslastung.
+RSS ist residente Speichermenge; VSZ ist virtueller Adressraum.
+Gemeinsam genutzte Seiten machen RSS-Summen nicht zu exaktem RAMverbrauch.
+
+PLATZHALTER:
+PID: konkrete vorher gelesene Prozesskennung.
+NAME: eigener Benutzer oder ein exakter Kommandoname.
+SPALTEN: durch Komma getrennte -o-Felder wie pid,ppid,stat,etime,args.
+Kommandoname: comm, anders als volle Argumentliste args.
+Sitzung: Terminal-/Sitzungsbezug, nicht eine Netzwerkverbindung.
+
+SCHNELLSTART:
+# Alle sichtbaren Prozesse mit nachvollziehbaren Spalten lesen
+  $ ps -eo pid,ppid,user,stat,etime,comm
+# Nur Prozesse des eigenen Benutzers lesen
+  $ ps -u "$(id -u)" -o pid,ppid,stat,etime,args
+# Eigenen Shellprozess anhand seiner PID lesen
+  $ ps -p "$$" -o pid,ppid,stat,lstart,args
+# Klassische vollständige Systemansicht lesen
+  $ ps -ef
+# BSD-Ansicht mit CPU- und Speicherwerten lesen
+  $ ps aux
+
+BEISPIELE:
+1. Elternbeziehung eines bekannten Prozesses untersuchen.
+# PID und Elternkennung der aktuellen Shell lesen
+  $ ps -p "$$" -o pid=,ppid=,comm=
+
+2. Nach CPU-Wert ordnen.
+--sort=-pcpu bedeutet absteigende Reihenfolge.
+# Höchste angezeigte CPU-Verhältnisse zuerst lesen
+  $ ps -eo pid,user,pcpu,pmem,etime,comm --sort=-pcpu
+
+3. Größte residente Speicherwerte zuerst lesen.
+# RSS in KiB zusammen mit VSZ vergleichen
+  $ ps -eo pid,user,rss,vsz,comm --sort=-rss
+
+4. Einen Prozessbaum darstellen.
+# Eltern-Kind-Struktur mit Argumenten lesen
+  $ ps -eo pid,ppid,stat,args --forest
+
+5. Threads getrennt anzeigen.
+# Threads der eigenen Shell lesen
+  $ ps -L -p "$$" -o pid,lwp,nlwp,stat,comm
+
+6. Einem exakten Kommandonamen nachgehen.
+-C vergleicht comm und ist keine frei formulierte Volltextsuche.
+# Sichtbare bash-Prozesse auswählen
+  $ ps -C bash -o pid,ppid,user,stat,etime,args
+
+FORTGESCHRITTEN:
+Eine Auswahl mit mehreren Kriterien kann eine Vereinigung sein,
+nicht zwingend das erwartete UND. Nicht blind -p und -u kombinieren
+und anschließend eine Zugriffskontrolle daraus ableiten.
+
+Für maschinenlesbare Auswertung Spalten bewusst wählen.
+Spalten mit = können den Header unterdrücken.
+args kann Leerzeichen und vertrauliche Werte enthalten und ist deshalb kein
+sicheres durch Leerzeichen getrenntes Datenaustauschformat.
+# Nur numerische Kennungen der eigenen Shell ohne Header lesen
+  $ ps -p "$$" -o pid=,ppid=,uid=
+
+ww verhindert übliche Breitenkürzung bei Argumenten.
+Das macht potenziell sensible Kommandoargumente vollständig sichtbar.
+# Ungekürzte Argumente ausschließlich des eigenen Shellprozesses lesen
+  $ ps -ww -p "$$" -o pid,args
+
+etimes ist verstrichene Zeit in Sekunden; time kumulierte CPU-Zeit.
+Ein lange wartender Prozess kann große etimes und kleine CPU-Zeit haben.
+# Lauf- und CPU-Zeit der eigenen Shell gemeinsam ansehen
+  $ ps -p "$$" -o pid,etimes,time,pcpu,stat
+
+Ein Zombie ist bereits beendet, sein Elternprozess hat den Status noch
+nicht abgeholt. Das Z in STAT ist keine weiterlaufende Rechenarbeit.
+Die Elternbeziehung ist für die Diagnose wichtiger als blindes Beenden.
+D bezeichnet ununterbrechbaren Schlaf, häufig im Zusammenhang mit I/O.
+Das ist nicht automatisch ein defekter Datenträger.
+
+Namespaces können PIDs anders abbilden. Ein Containerblick ist nicht der
+Beweis, dass auf dem Host kein weiterer Prozess existiert.
+
+OPTIONEN:
+-e / -A            Alle sichtbaren Prozesse auswählen.
+-f                 Vollformat mit zusätzlichen Feldern.
+-p PIDLISTE        Bestimmte Prozesskennungen auswählen.
+-u BENUTZER        Effektiven Benutzer auswählen.
+-C NAME            Exakten Kommandonamen auswählen.
+-o FELDER          Ausgabeformat definieren.
+--sort=FELD        Sortieren; führendes - kehrt Richtung um.
+--forest           ASCII-Prozessbaum.
+-L                 Threads mit LWP darstellen.
+ww                 Weite Ausgabe im BSD-Stil.
+
+Nützliche Felder:
+pid / ppid: Kennungen.
+stat: Zustand plus Zusatzmarker.
+etime / etimes: Dauer seit Start, formatiert / Sekunden.
+lstart: Startzeit.
+pcpu / pmem: CPU-/Speicheranteilsangaben.
+rss / vsz: residenter / virtueller Speicher.
+comm / args: Programmname / Argumentliste.
+
+AUSGABEN LESEN:
+Beispielhafte Zustandsbuchstaben:
+R: läuft oder ist bereit.
+S: unterbrechbarer Schlaf, oft völlig normal.
+D: ununterbrechbarer Schlaf, häufig Warten auf I/O.
+T: gestoppt oder verfolgt.
+Z: Zombie.
+Zusätze wie + (Vordergrund-Prozessgruppe), s (Sitzungsführer)
+oder l (mehrere Threads) ergänzen den Hauptzustand.
+
+PID 4100, PPID 4000 bedeutet: Prozess 4000 ist aktuell Elternprozess.
+CPU 0.0 schließt einen früheren kurzen Lastpeak nicht aus.
+Hoher VSZ bedeutet nicht gleich hohen physischen RAMverbrauch.
+Eine verschwundene PID kann normal beendet worden sein.
+PIDs werden wiederverwendet: PID allein ist keine dauerhafte Identität.
+
+FEHLERDIAGNOSE:
+Erwarteter Prozess fehlt:
+Eigene Auswahl, Namensschreibweise und Namespace prüfen.
+# Auswahl zunächst auf alle sichtbaren Prozesse erweitern
+  $ ps -eo pid,ppid,user,comm
+
+Argumente fehlen am rechten Rand:
+ww verwenden oder -o-Felder begrenzen; Terminalbreite spielt mit.
+
+Sehr hohe CPU-Anzeige ist nicht reproduzierbar:
+ps liefert keine lückenlose Zeitreihe. Für aktuelle Intervalle ein dafür
+geeignetes Werkzeug wie top/pidstat mit bewusstem Intervall verwenden.
+
+RSS-Werte scheinen sich zu überschneiden:
+Gemeinsam genutzte Bibliotheken/Seiten beachten; nicht einfach addieren.
+
+"Process ID list syntax error":
+-p erwartet numerische Kennungen in gültiger Liste, keine Prozessnamen.
+-C ist die Namensauswahl.
+
+Z bleibt bestehen:
+Elternprozess und dessen Verhalten untersuchen. Den Zombie selbst kann man
+nicht wie einen normal laufenden Prozess weiter stoppen.
+
+ARBEITSABLAUF:
+1. Sichtkontext bestimmen: Host, Container, Benutzer.
+2. Prozess zunächst über Namen und Besitzer lokalisieren.
+3. PID, Startzeit und Elternbeziehung notieren.
+4. Zustand, Zeit und Ressourcen gemeinsam bewerten.
+5. Bei Bedarf Threads lesen.
+6. Mit Journal oder lsof den fachlichen Zusammenhang prüfen.
+7. Vor jeder späteren schaltenden Aktion Identität erneut bestätigen.
+
+# Eigenen Diagnoseausschnitt mit festen Spalten speichern
+  $ ps -u "$(id -u)" -o pid,ppid,lstart,stat,etime,comm > ~/ps-eigene-prozesse.txt
+
+GRENZEN:
+Momentaufnahme, gerundete Werte und eingeschränkte Sicht sind normal.
+Argumentlisten können Geheimnisse enthalten; nicht ungeprüft veröffentlichen.
+Die Beispiele wurden nicht ausgeführt.
+
+HILFE:
+# Vollständige lokale Optionen lesen
+  $ ps --help all
+# Feldnamen und Zustände nachschlagen
+  $ man ps
+
+QUELLEN:
+https://gitlab.com/procps-ng/procps/-/blob/master/man/ps.1
+Geprüft: 2026-10-23

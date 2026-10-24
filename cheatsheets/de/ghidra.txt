@@ -1,0 +1,258 @@
+TOOL: ghidra / analyzeHeadless – Eigene Programme grafisch oder im Batch analysieren
+KATEGORIE: Reverse Engineering
+
+ZWECK:
+Programme graphisch importieren, disassemblieren, dekompilieren und
+mit Namen, Typen, Kommentaren und Querverweisen erschließen.
+Ein vollständiger eigener GUI-Fall verbindet Listing, Decompiler und Graph.
+
+VORAUSSETZUNGEN:
+Ghidra, passende Java-Laufzeit und ein funktionierender Desktop.
+Kali kann den Wrapper ghidra anbieten; Upstream besitzt eigene Startskripte.
+Installationspfad nicht raten.
+# Eigenes Labor und Projektverzeichnis anlegen
+  $ mkdir -p ~/lab/ghidra/projekte
+# Labor öffnen
+  $ cd ~/lab/ghidra
+# Eigenen harmlosen Quelltext erzeugen
+  $ printf '#include <stdio.h>\nint preis(int n){return n*3;}\nint main(void){printf("Preis: %%d\\n",preis(5));return 0;}\n' > demo.c
+# Eigenen Debugbuild erzeugen
+  $ cc -g -O0 -o demo demo.c
+# Originalbezug sichern
+  $ sha256sum demo > demo.sha256
+Statischer Import startet main nicht. Debuggerfunktionen sind eine andere Arbeitsweise.
+
+GRUNDLAGEN:
+Project Manager verwaltet Projekte und importierte Programme.
+CodeBrowser ist das Analysewerkzeug.
+Listing zeigt Adressen, Bytes, Instruktionen und Datendefinitionen.
+Decompiler zeigt rekonstruierten C-ähnlichen Text, nicht Originalquelltext.
+Symbol Tree/Table strukturieren Namen.
+Function Graph zeigt Kontrollfluss innerhalb einer Funktion.
+Function Call Tree zeigt Aufrufbeziehungen zwischen Funktionen.
+
+Ghidra speichert Analyse in einer eigenen Programmdatenbank.
+Ein Rename/Kommentar ändert zunächst diese Datenbank.
+Originaldatei, Datenbank und exportierter Bericht sind verschiedene Artefakte.
+
+Language und Compiler Spec bestimmen CPU, Bitbreite, Endianness und ABI.
+Automatisch erkannte Werte mit dem eigenen Build abgleichen.
+Falsche Einstellungen können plausible, aber falsche Instruktionen erzeugen.
+Dateioffset, virtuelle ELF-Adresse und Laufzeitadresse unterscheiden.
+
+Automatische Analyse ist eine Hypothese über Strukturen.
+Typen beeinflussen Decompilertext stark. Ein schönerer Typ macht
+eine Interpretation lesbarer, aber nicht automatisch wahr.
+
+PLATZHALTER:
+demo: eigenes Lehrprogramm.
+LabPreis: neuer eigener Non-Shared-Projektname.
+Projektwurzel: ~/lab/ghidra/projekte.
+GHIDRA_HOME: konkret ermittelter Installationspfad.
+GUI-Schritte: im Fenster ausführen, keine Shellbefehle.
+ADRESSE: tatsächliche Position aus dem eigenen Listing.
+
+SCHNELLSTART:
+# Kali-GUI über vorhandenen Wrapper starten
+  $ ghidra
+ghidra -h ist kein verlässlicher Hilfeaufruf.
+
+Im Project Manager:
+1. File > New Project öffnen.
+2. Non-Shared Project wählen.
+3. Eigenen Ordner und neuen Namen LabPreis setzen.
+4. File > Import File wählen und eigene demo-Datei auswählen.
+5. Format, Language und Compiler Spec prüfen.
+6. Import bestätigen und Summary lesen.
+7. demo doppelklicken, damit CodeBrowser öffnet.
+8. Analysefrage bestätigen und zunächst Standardanalyse verwenden.
+9. Fortschritt und Warnungen abwarten; Importerfolg und Analyse unterscheiden.
+
+BEISPIELE:
+1. Eigene Funktion finden.
+Symbol Tree > Functions öffnen und main doppelklicken.
+Listing und Decompiler sollten derselben Position folgen.
+Fehlt main, Einstieg und tatsächlich erkannte Symbole lesen.
+Nicht eine Fremdadresse übernehmen.
+
+2. Quellidee und Maschinencode verbinden.
+Im Decompiler den Aufruf preis(5) auswählen.
+Entsprechenden call-/branch-with-link-Bezug im Listing lesen.
+Zur Zielroutine navigieren und Multiplikation nachvollziehen.
+Mit der Rücknavigation zum Aufrufer zurückkehren.
+ARM64-Register und x86-Register sind nicht austauschbar.
+
+3. Von einer Zeichenkette zur Verwendung gelangen.
+Search > for Strings öffnen.
+Eigene Zeichenkette Preis wählen und zu ihrer Adresse gehen.
+Show References To bzw. die Referenzanzeige des gewählten Elements öffnen.
+Den referenzierenden Code und dessen Funktion lesen.
+Ein String allein beweist keinen erreichten Ausgabepfad.
+
+4. Analystennamen und Kommentar vergeben.
+Auf der Funktion Rename Function wählen, labor_preis setzen.
+Den Namen als eigene Analyse kennzeichnen.
+Einen Kommentar an der bestätigten Multiplikation schreiben.
+Call Tree und Aufrufer sollten den neuen Namen übernehmen.
+
+5. Signatur und Typen verbessern.
+Edit Function Signature für die eigene Routine öffnen.
+Rückgabetyp int und Parameter int n gegen eigenen Quelltext prüfen.
+Lokale Variable erst nach bestätigter Bedeutung umbenennen.
+Decompiler nach Typänderung erneut lesen.
+Ein falscher Zeigertyp kann falsche Arrays/Offsets suggerieren.
+
+6. Graphen richtig unterscheiden.
+Function Graph für main öffnen.
+Basisblöcke und Kontrollflusskanten verfolgen.
+Function Call Tree öffnen und Aufruf von labor_preis betrachten.
+Graph ist innerhalb der Funktion, Call Tree zwischen Funktionen.
+Indirekte Ziele können in beiden Ansichten unvollständig sein.
+
+7. Arbeitsstand sichern.
+Bookmark an der bestätigten Ausgabestelle anlegen.
+Kommentar mit Fundstelle und Unsicherheit speichern.
+Save Program wählen, Programm/Projekt sauber schließen.
+Eigenes Projekt erneut öffnen und Name/Bookmark wiederfinden.
+
+FORTGESCHRITTEN:
+Code und Daten korrigieren:
+Einen zweifelhaften Bereich zuerst mit Originalbytes und Referenzen vergleichen.
+Nur in eigener Projektdatenbank eine begrenzte Auswahl neu definieren.
+Clear Code Bytes entfernt Analysedefinitionen; Kontext/Hilfe vor Aktion lesen.
+Nicht blind große unbekannte Bereiche als Code markieren.
+Undo kann eigene Analyseeingriffe zurücknehmen; vor größeren Arbeiten speichern.
+
+Data Type Manager:
+Eigene Strukturen und Enums können Feldzugriffe verständlicher machen.
+Größe, Padding und Pointerbreite müssen zur ABI passen.
+Eine Strukturannahme durch mehrere unabhängige Zugriffe absichern.
+Hypothesen als solche kommentieren.
+
+Suchwerkzeuge:
+Memory Search sucht Byte-/Textmuster.
+Scalar Search findet Konstanten.
+Program Text durchsucht Analysebeschriftungen und Kommentare.
+Suchbereich, Kodierung und vorherige Analyse bestimmen Treffer.
+Kein Treffer ist kein Beweis, dass Verhalten nicht existiert.
+
+Analyseeinstellungen:
+Nicht viele aggressive Analyzer gleichzeitig aktivieren.
+Gesicherten Stand haben, einzelne Option ändern, neu erzeugte Referenzen prüfen.
+Decompilerwarnungen und unaufgelöste Sprünge dokumentieren.
+
+Export:
+File > Export Program bietet Berichte und verschiedene Programmformate.
+Ein C-Export ist rekonstruierter Text und nicht automatisch kompilierbar.
+Projektarchiv bewahrt andere Informationen als ein Textbericht.
+Originalhash, Version und wichtige Importannahmen separat festhalten.
+
+Headless:
+Projekt zuvor im GUI schließen, um Datenbanksperren zu vermeiden.
+# Tatsächlichen Headlesspfad des Kali-Pakets lesen
+  $ dpkg -L ghidra | grep '/support/analyzeHeadless'
+# Konkreten eigenen Installationspfad als Platzhalter setzen
+  $ GHIDRA_HOME=/pfad/zur/eigenen/ghidra-installation
+# Eigenes neues Headlessprojekt ohne Autoanalyse importieren
+  $ "$GHIDRA_HOME/support/analyzeHeadless" ~/lab/ghidra/projekte LabHeadless -import ~/lab/ghidra/demo -noanalysis -log ~/lab/ghidra/import.log
+Platzhalter vor Verwendung ersetzen; -noanalysis importiert nur.
+# Eigenes bereits importiertes Programm begrenzt analysieren
+  $ "$GHIDRA_HOME/support/analyzeHeadless" ~/lab/ghidra/projekte LabHeadless -process demo -analysisTimeoutPerFile 120 -max-cpu 2 -log ~/lab/ghidra/analyse.log
+
+-readOnly verhindert dauerhaftes Zurückschreiben.
+Ein neuer importierter Projektstand kann dabei verworfen werden.
+-preScript/-postScript führen eigenen Code aus; nur geprüfte Quellen verwenden.
+Parser/Erweiterungen bleiben ausführbarer Toolcode, keine Sandbox.
+
+OPTIONEN:
+GUI:
+Non-Shared Project: eigener lokaler Bestand.
+Language/Compiler Spec: Architektur-/ABIannahmen.
+Auto Analyze: automatische Strukturrekonstruktion.
+Rename/Comment/Bookmark: eigene Analysemetadaten.
+Edit Function Signature: Rückgabe-/Parametertypen.
+Save Program: Datenbankänderungen sichern.
+
+Headless:
+-import DATEI              Neue Datei importieren.
+-process NAME              Bereits importiertes Programm bearbeiten.
+-noanalysis                Standardautoanalyse überspringen.
+-readOnly                  Analyseänderungen nicht dauerhaft speichern.
+-analysisTimeoutPerFile N  Analysezeit pro Datei begrenzen.
+-max-cpu N                 Parallelität begrenzen.
+-log DATEI                 Protokollpfad.
+-preScript/-postScript     Eigene geprüfte Skripte ausführen.
+
+-import und -process sind unterschiedliche Modi.
+Keine universelle ghidra --help-CLI für GUI-Menüs erfinden.
+
+AUSGABEN LESEN:
+FUN_... und DAT_... sind automatisch erzeugte Namen.
+param_1 ist oft ein rekonstruierter Parametername.
+undefined8 bezeichnet unspezifizierte acht Byte, keine fertige Fachbedeutung.
+PTR_... kann einen erkannten Zeigerbereich benennen.
+Analysten-Renames verändern Lesbarkeit, nicht die Originalherkunft.
+
+XREF zählt erkannte Referenzen, nicht tatsächliche Laufaufrufe.
+Decompilerwarnung bedeutet eine konkrete Rekonstruktionsgrenze.
+Ein erfolgreicher Import ist nicht gleich vollständiger Funktionsanalyse.
+
+Im eigenen Fall preis(5) ist die Fachrechnung 5*3=15.
+Quelltext, Multiplikation und Aufrufargument gemeinsam überprüfen.
+Eine echte Laufzeitbeobachtung wäre ein zusätzlicher Nachweis.
+
+FEHLERDIAGNOSE:
+GUI startet nicht:
+Java-/Desktopvoraussetzungen und Startwrapper prüfen.
+ghidra -h nicht als gültigen GUI-Hilfestart voraussetzen.
+
+Nur Raw Binary erkannt:
+Format, Hash und Vollständigkeit prüfen, bevor Sprache manuell gesetzt wird.
+
+Decompiler zeigt Unsinn:
+Architektur, Funktionsgrenzen, Typen und Optimierung kontrollieren.
+Renames allein korrigieren keine falschen Instruktionen.
+
+main fehlt:
+Strip-/Startsymbol-/ABIunterschiede beachten; vom Einstieg aus analysieren.
+
+Projekt gesperrt:
+Anderer GUI-/Headlessprozess kann zugreifen.
+Zuständigkeit klären, keine Lockdateien pauschal löschen.
+
+Änderungen nach Neustart weg:
+Save Program vergessen oder anderes Projekt geöffnet.
+Eigene Datei-/Projektnamen eindeutig halten.
+
+Headless-Timeout:
+Log pro Datei lesen. Teilanalyse ist kein uneingeschränkter Erfolg.
+
+ARBEITSABLAUF:
+1. Eigenen Debugbuild und Hash erzeugen.
+2. Non-Shared-Projekt anlegen und Importannahmen lesen.
+3. Analysefortschritt abwarten.
+4. main, Ausgabestring und preis-Aufruf miteinander verbinden.
+5. Listing, Decompiler und Referenzen gegeneinander prüfen.
+6. Namen/Signatur begründet bearbeiten.
+7. Kommentare und Bookmarks mit Unsicherheiten speichern.
+8. Projekt/Bericht bewusst exportieren und schließen.
+9. Originalhash gegenprüfen.
+# Eingabedatei nach Projektarbeit lesend prüfen
+  $ sha256sum -c demo.sha256
+
+GRENZEN:
+Decompilertext ist keine ursprüngliche Quelle und keine Laufzeitgarantie.
+Optimierung, Obfuskation und fehlende Typen begrenzen Rekonstruktion.
+Keine GUI-, Compiler- oder Headlessübung wurde hier tatsächlich ausgeführt.
+
+HILFE:
+Help > Contents und kontextabhängige F1-Hilfe im GUI lesen.
+Headlessoptionen stehen in support/analyzeHeadlessREADME.md.
+# Lokale Paketpfade dieser Dokumentation lesen
+  $ dpkg -L ghidra | grep 'analyzeHeadless'
+
+QUELLEN:
+https://www.kali.org/tools/ghidra/
+https://github.com/NationalSecurityAgency/ghidra/blob/master/Ghidra/RuntimeScripts/support/analyzeHeadlessREADME.md
+https://ghidra.re/ghidra_docs/GhidraClass/Beginner/Introduction_to_Ghidra_Student_Guide.html
+Geprüft: 2026-10-23

@@ -1,0 +1,148 @@
+TOOL: checksec – Binärschutzmerkmale erklären und eigene Builds vergleichen
+KATEGORIE: Reverse Engineering
+
+ZWECK:
+Checksec liest Hinweise auf Schutzmechanismen einer Binärdatei bzw. des Systems.
+Es eignet sich zur Buildkontrolle und als Einstieg in Reverse Engineering.
+Die Merkmale sind verschiedene Schutzschichten und kein gemeinsames Urteil
+"sicher" oder "unsicher" für die gesamte Anwendung.
+
+VORAUSSETZUNGEN:
+Hier wird die moderne Go-CLI von Checksec 3.x beschrieben. Ältere Bash-2.x-
+Fassungen nutzen z.B. --file=DATEI statt des Unterbefehls file.
+Nur Syntax der tatsächlich installierten Fassung übernehmen.
+Für die eigene Buildübung zusätzlich C-Compiler/Linker; das Analysewerkzeug
+selbst muss das untersuchte Programm nicht starten.
+
+GRUNDLAGEN:
+Aufbau 3.x: checksec file DATEI [OPTIONEN]
+Eine ELF-Datei enthält Header, Segmente, Sektionen und Symbole. Daraus liest
+Checksec Merkmale des Builds. Die Laufzeitumgebung kann zusätzliche Bedingungen
+setzen, die nicht vollständig aus einer einzelnen Datei hervorgehen.
+
+NX: nicht ausführbare Datenspeicherbereiche erschweren bestimmte Codeausführungen.
+PIE: positionsunabhängige ausführbare Datei, eine Voraussetzung für entsprechende
+Adressrandomisierung; PIE allein schaltet nicht jede Laufzeit-ASLR-Funktion ein.
+Canary: Stackschutz gegen bestimmte Überschreibungen; nicht jede Funktion muss
+allein aufgrund eines gefundenen Symbols tatsächlich geschützt sein.
+RELRO: schützt bestimmte Relocationbereiche; Full RELRO umfasst zusätzlich
+entsprechende frühe Bindung, Partial RELRO ist eine andere Ausprägung.
+FORTIFY: zusätzliche Prüfvarianten bestimmter Bibliotheksaufrufe unter passenden
+Buildbedingungen; keine allgemeine Prüfung aller Speicheroperationen.
+
+PLATZHALTER:
+lab.elf ist ein eigenes vorhandenes Programm. lab-build.c ist selbst angelegter
+harmloser Quelltext. lab-basis und lab-gehartet sind neue Buildprodukte.
+Die Beispielcompileroptionen sind für einen üblichen GNU/Linux-GCC-Toolchainpfad.
+
+SCHNELLSTART:
+  # Zuerst lokale CLI-Generation und Unterbefehle prüfen
+  $ checksec --help
+  # Ein eigenes vorhandenes ELF-Programm analysieren
+  $ checksec file lab.elf
+  # Architektur und Objektklasse unabhängig bestätigen
+  $ file -- lab.elf
+Nicht die Anleitung durch wildes Tauschen von --file und file reparieren.
+Zuerst klären, ob tatsächlich Go-3.x, Bash-2.x oder ein anderer Wrapper läuft.
+
+BEISPIELE:
+  # Ergebnis strukturiert für einen Buildbericht ausgeben
+  $ checksec file lab.elf --output json > lab-checksec.json
+  # Die Struktur des konkreten JSON-Berichts vor eigener Automatisierung ansehen
+  $ jq '.' lab-checksec.json
+  # Alternative menschenlesbare strukturierte Ausgabe erzeugen
+  $ checksec file lab.elf --output yaml
+  # ELF-Header und PIE-bezogene Typinformation zusätzlich prüfen
+  $ readelf -h lab.elf
+  # Dynamische NOW-/BIND_NOW-Hinweise unabhängig betrachten
+  $ readelf -d lab.elf
+Die erste JSON-Ausgabe dieser Toolgeneration ist nicht zwingend identisch mit
+dem Schema älterer Skripte. Konkrete Feldnamen lesen, bevor CI darauf aufbaut.
+
+FORTGESCHRITTEN:
+Eine reproduzierbare eigene Buildgegenprobe:
+  # Minimalen harmlosen C-Quelltext erzeugen
+  $ printf '%s\n' 'int main(void) { return 0; }' > lab-build.c
+  # Bewusst einfaches Vergleichsexemplar ohne diese gewählten Schutzoptionen bauen
+  $ gcc -O0 -fno-pie -no-pie -fno-stack-protector -Wl,-z,norelro lab-build.c -o lab-basis
+  # Zweites Exemplar mit ausdrücklichem PIE-, Canary- und RELRO-Aufbau bauen
+  $ gcc -O2 -fPIE -pie -fstack-protector-all -Wl,-z,relro,-z,now lab-build.c -o lab-gehartet
+  # Beide selbst erzeugten Dateien getrennt untersuchen
+  $ checksec file lab-basis
+  # Schutzmerkmale des zweiten Builds mit der gewählten Toolchain vergleichen
+  $ checksec file lab-gehartet
+Die Programme müssen für diesen Vergleich nicht gestartet werden. NX und weitere
+Defaults stammen auch aus der Toolchain. Ein minimales Programm enthält ggf.
+keine fortifizierbaren Bibliotheksaufrufe; kein FORTIFY-Treffer ist dann erwartbar.
+
+  # Kernelmerkmale des Analysehosts als getrennte Frage ansehen
+  $ checksec kernel
+Kernelprüfung beschreibt den aktuellen Host, nicht automatisch den Kernel,
+unter dem die untersuchte fremde Datei ursprünglich lief.
+
+OPTIONEN:
+  file DATEI: konkrete Binärdatei auswerten.
+  --output json: maschinenlesbaren Bericht der modernen CLI erzeugen.
+  --output yaml: YAML-Bericht; nicht mit Python-yq-Syntax verwechseln.
+  --output xml: XML-Ausgabe, soweit im aktuellen Build vorhanden.
+  kernel: aktuellen Hostkernel separat untersuchen.
+  --help: tatsächlich vorhandene Unterbefehle und Flags.
+  Bash-2.x --file=DATEI / --format=json: andere Generation, kein austauschbarer Aufruf.
+
+Zum Einordnen der Compilergegenprobe:
+  -fPIE und -pie: Compiler- bzw. Linkerseite des PIE-Builds.
+  -fstack-protector-all: Stackschutz über alle Funktionen anfordern.
+  -Wl,-z,relro: RELRO-Linkeroption.
+  -Wl,-z,now: frühe Symbolbindung; zusammen mit RELRO relevant für Full RELRO.
+Diese sind GCC-/Linkeroptionen, keine Checksec-Flags.
+
+AUSGABEN LESEN:
+Illustratives Schema:
+  RELRO        Canary        NX          PIE
+  Full RELRO   Canary Found  NX enabled  PIE Enabled
+Die Spalten beantworten getrennte Fragen. Ein RPATH-/RUNPATH-Hinweis benennt
+Suchpfade für Bibliotheken und braucht Prüfung des konkreten Pfadinhalts.
+"No Symbols" kann schlicht einen gestrippten Build bedeuten.
+
+Eine erkannte Canary oder NX schließt Logikfehler, Zugriffsfehler, Injection und
+viele andere Schwachstellen nicht aus. Umgekehrt ist ein einzelnes fehlendes
+Merkmal noch kein Nachweis einer praktisch ausnutzbaren Sicherheitslücke.
+
+FEHLERDIAGNOSE:
+Unbekannter Unterbefehl file:
+  Eventuell Bash-2.x installiert; lokale Hilfe statt fremder Generation nutzen.
+Datei wird nicht als unterstützt erkannt:
+  file/readelf prüfen, ob ELF-Klasse, Architektur oder Dateizustand passen.
+Canary trotz Compilerflag nicht erwartungsgemäß:
+  Tatsächlichen Compiler-/Linkeraufruf, Optimierung und resultierende Symbole ansehen.
+FORTIFY-Zahl null:
+  Gibt es überhaupt geeignete Bibliotheksaufrufe und passende Optimierungsbedingungen?
+Kernelmerkmale unvollständig:
+  Lesbare Kernelkonfiguration und Berechtigungen prüfen; fehlende Einsicht ist kein Negativbeweis.
+CI bricht nach Toolupdate:
+  Fassung und Ausgabeschema festhalten, nicht nur nach optisch ähnlichen Farben/Spalten parsen.
+
+ARBEITSABLAUF:
+1. Checksec-Generation, Zielarchitektur und Hash der konkreten Datei festhalten.
+2. Erst normalen Bericht lesen und jede Schutzspalte inhaltlich einordnen.
+3. Relevante Merkmale mit readelf oder Buildflags gegenprüfen.
+4. Eigene Compilergegenprobe nur an harmlosen Testdateien durchführen.
+5. Für CI strukturiertes Schema ausdrücklich prüfen und versionieren.
+6. Ergebnis als Schutzmerkmalsbericht, nicht als vollständiges Sicherheitsurteil formulieren.
+
+GRENZEN:
+Statische Schutzmerkmale ersetzen keine Quellcode-, Laufzeit- oder Konfigurationsanalyse.
+Buildoptionen, Toolchain und Runtime müssen zusammen betrachtet werden.
+Die Übung macht keine Aussage über die Sicherheit realer Fremdprogramme.
+
+HILFE:
+  # Dateiprüfung der installierten modernen CLI nachlesen
+  $ checksec file --help
+  # ELF-Details als unabhängige Referenz öffnen
+  $ man readelf
+QUELLEN:
+https://github.com/slimm609/checksec
+https://raw.githubusercontent.com/slimm609/checksec/main/README.md
+https://gcc.gnu.org/onlinedocs/gcc/Instrumentation-Options.html
+https://sourceware.org/binutils/docs/ld/Options.html
+Geprüft: 2026-10-23

@@ -1,0 +1,61 @@
+KALI-WERKZEUGE: Deutsche Lern- und Nachschlagesammlung
+VERSION: 2026-10-23 | 140 Werkzeuge | 145 Textdateien
+
+START:
+Die Sammlung liegt auf dem Desktop unter help/cheatsheets. Jedes Werkzeugblatt
+führt von Grundbegriffen und einem ersten eigenen Versuch über weitere Beispiele
+zu fortgeschrittenen Funktionen. Danach folgen Optionen, Ausgabeinterpretation,
+Fehlersuche und ein zusammenhängender Ablauf. Offizielle Quellen stehen am Ende.
+Das Inhaltsverzeichnis heißt 01-index.txt. Die Texte sind eigene deutsche
+Erklärungen; sie sind keine vollständige Übersetzung sämtlicher Fremdhandbücher.
+Ohne Toolnamen starten: 03-begriffe.txt erklärt Begriffe und Abkürzungen;
+04-probleme.txt führt von einer Frage oder Fehlermeldung zum passenden Blatt.
+
+LESEN UND SUCHEN:
+  # In den tatsächlichen Desktopordner wechseln, auch bei deutscher Ordnerbenennung
+  $ cd "$(xdg-user-dir DESKTOP)/help/cheatsheets"
+  # Ein Werkzeugblatt öffnen; Leertaste vor, b zurück, q beendet less
+  $ less nmap.txt
+  # Direkt zu den Beispielen springen
+  $ less -p 'BEISPIELE:' tcpdump.txt
+  # Bei einem neuen Werkzeug mit den Grundlagen beginnen
+  $ less -p 'GRUNDLAGEN:' nmap.txt
+  # Gezielt die Erklärung der Ergebnisanzeige öffnen
+  $ less -p 'AUSGABEN LESEN:' openssl.txt
+  # Fehlermeldungen und Prüfwege für ein Werkzeug nachlesen
+  $ less -p 'FEHLERDIAGNOSE:' nmcli.txt
+  # Alternativ seitenweise mit more lesen
+  $ more 01-index.txt
+  # Alle DNS-Fundstellen mit Datei und Zeilennummer finden
+  $ grep -nHi -- 'DNS' *.txt
+  # Nur die Namen passender Blätter ausgeben
+  $ grep -l -- 'KATEGORIE: Netzwerk' *.txt
+  # Mehrere deutsch-/englischsprachige Suchwörter in einem Lauf verwenden
+  $ grep -nHiE -- 'Namensauflösung|DNS|Resolver' *.txt
+  # Auch den erklärenden Kontext vor und nach einem Treffer anzeigen
+  $ grep -nHi -C 3 -- 'NXDOMAIN' *.txt
+  # Auch ein Suchmuster mit führendem Minus sicher übergeben
+  $ grep -nH -- '-sV' *.txt
+  # Den Anfang eines Blatts oder sein Ende anzeigen
+  $ head -n 20 tcpdump.txt
+  $ tail -n 12 tcpdump.txt
+
+LESS-TASTEN:
+Leertaste/Bild-ab = vor; b/Bild-auf = zurück; g = Anfang; G = Ende.
+/BEISPIELE: sucht vorwärts; n = nächster Treffer; N = vorheriger; q = schließen.
+Die Dateien enthalten keine Farben, ANSI-Sequenzen oder Markdown-Tabellen.
+
+AUFBAU JEDES TOOLBLATTS:
+TOOL / KATEGORIE: Name und Einordnung.
+ZWECK / VORAUSSETZUNGEN: Aufgabe und notwendige Umgebung.
+GRUNDLAGEN: Begriffe, Funktionsweise und Aufbau eines Aufrufs.
+PLATZHALTER: Welche eigenen Dateien, Konten oder Ziele einzusetzen sind.
+SCHNELLSTART: Ein verständlicher erster Schritt samt erwarteter Bedeutung.
+BEISPIELE: Unterschiedliche Aufgaben; ein Kommentar erklärt jeden Shellaufruf.
+FORTGESCHRITTEN: Vertiefung, zusammengesetzte Fälle und wichtige Wechselwirkungen.
+OPTIONEN: Relevante Schalter, ihre Argumente und Unterschiede.
+AUSGABEN LESEN: Felder, Ergebnisarten, illustrative Anzeigen und ihre Aussage.
+FEHLERDIAGNOSE: Typische Fehler und jeweils ein konkreter nächster Prüfschritt.
+ARBEITSABLAUF: Die einzelnen Funktionen zu einer nachvollziehbaren Aufgabe verbinden.
+GRENZEN / HILFE / QUELLEN: Varianten, Fehlinterpretationen und Originaldokumente.
+

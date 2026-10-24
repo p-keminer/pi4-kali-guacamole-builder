@@ -1,0 +1,159 @@
+TOOL: netdiscover – ARP passiv beobachten und eigene Netzbereiche aktiv erfassen
+KATEGORIE: Netzwerk
+
+ZWECK:
+Lokale IPv4-/MAC-Zuordnungen aus ARP-Verkehr sammeln.
+Passives Beobachten und aktives Anfragen unterscheiden und ein eigenes Segment
+mit bewusst festgelegtem Umfang nachvollziehbar inventarisieren.
+
+VORAUSSETZUNGEN:
+netdiscover, libpcap-/Raw-Paketrechte und eigenes Layer-2-Labsegment.
+Meist ist sudo erforderlich. Für Zeitgrenzen zusätzlich timeout.
+Das Werkzeug ist nicht automatisch auf das beabsichtigte eigene Netz begrenzt.
+
+GRUNDLAGEN:
+-p bedeutet passiv: Pakete beobachten, ohne aktive ARP-Anfragen zu senden.
+-r wählt einen aktiven Netzbereich, -l liest Bereichslisten.
+Fehlen -p, -r und -l, kann die automatische Suche übliche LAN-Bereiche abfragen.
+
+ARP ist lokal und IPv4-bezogen. Router leiten diese Broadcasts nicht wie IP-Pakete
+weiter. Fehlende passive Sichtung kann bloß bedeuten, dass im Beobachtungsfenster
+kein passender ARP-Verkehr auftrat.
+
+MAC-Herstellertexte sind Hinweise aus einer Präfixdatenbank.
+Sie beweisen weder tatsächlichen Hersteller noch Eigentümer, besonders bei
+randomisierten oder lokal administrierten Adressen.
+
+Ein Capturefilter verändert, welche Antworten beziehungsweise Beobachtungen
+sichtbar werden. Er ist nicht dasselbe wie eine aktive Zielbereichsauswahl.
+
+PLATZHALTER:
+eth_lab ist das eigene isolierte Segment 192.0.2.0/24.
+192.0.2.10 ist ein eigener beobachteter Host.
+lab-ranges.txt enthält nur ausdrücklich eigene freigegebene Netzbereiche.
+lab-netdiscover.txt ist eine neue lokale Ergebnisdatei.
+
+SCHNELLSTART:
+  # Eigene ARP-Pakete maximal 15 Sekunden ohne aktive Anfrage beobachten.
+  $ sudo timeout 15s netdiscover -i eth_lab -p \
+    -F 'arp and host 192.0.2.10'
+  # Den vorhandenen Interfacezustand unabhängig davon prüfen.
+  $ ip -br address show dev eth_lab
+
+BEISPIELE:
+1. Passiven Sichtbereich bewusst eingrenzen.
+  # Nur ARP mit dem eigenen Host als Absender beobachten.
+  $ sudo timeout 15s netdiscover -i eth_lab -p \
+    -F 'arp and src host 192.0.2.10'
+  # In einem getrennten Fenster nur ARP mit diesem Ziel beobachten.
+  $ sudo timeout 15s netdiscover -i eth_lab -p \
+    -F 'arp and dst host 192.0.2.10'
+Frage und Antwort können unterschiedliche Felder haben.
+Nicht aus einer zu engen Auswahl die Abwesenheit der Gegenrichtung folgern.
+
+2. Ein vollständig eigenes Segment aktiv untersuchen.
+  # Bereich ausdrücklich wählen, einen Versuch je Ziel und normalen Abstand verwenden.
+  $ sudo netdiscover -i eth_lab -r 192.0.2.0/24 -c 1 -s 100 -P
+-P druckt Ergebnisse und beendet nach dem aktiven Durchlauf.
+Ein /24 umfasst viele Ziele; nur einen vollständig eigenen Bereich einsetzen.
+
+3. Eigene freigegebene Bereichsliste verwenden.
+  # Vor dem aktiven Lauf die tatsächlichen Netzbereiche lesen.
+  $ cat lab-ranges.txt
+  # Nur die kontrollierten Bereiche mit begrenzten Wiederholungen abarbeiten.
+  $ sudo netdiscover -i eth_lab -l lab-ranges.txt -c 1 -s 100 -P
+Die Liste enthält Bereiche, nicht zwangsläufig nur Einzelhosts.
+Eine Zeile mit /16 ist ein wesentlich größerer Auftrag als eine mit /24.
+
+4. Eigenes aktives Ergebnis für spätere Verarbeitung speichern.
+  # Ohne Kopfzeilen einen eigenen abgeschlossenen Laborlauf protokollieren.
+  $ sudo netdiscover -i eth_lab -r 192.0.2.0/24 -c 1 -s 100 \
+    -P -N > lab-netdiscover.txt
+-N ist nur mit -P oder -L sinnvoll und entfernt keine sensiblen Adressdaten.
+Textspalten der lokalen Fassung vor einer automatischen Auswertung ansehen.
+
+FORTGESCHRITTEN:
+Nach einem aktiven Durchlauf bewusst weiter zuhören.
+  # Aktiv eigenen Bereich prüfen und anschließend weiter passiv beobachten.
+  $ sudo timeout 30s netdiscover -i eth_lab -r 192.0.2.0/24 \
+    -c 1 -s 100 -L
+-L endet nicht wie -P direkt nach dem aktiven Durchlauf.
+Der äußere timeout begrenzt das gesamte eigene Fenster und kann Exit 124 liefern.
+
+Konfigurationseinfluss beim Vergleich kontrollieren.
+  # Heimkonfiguration für Autoscan/Fastmode ignorieren, Bereich trotzdem explizit
+  # wählen.
+  $ sudo netdiscover -d -i eth_lab -r 192.0.2.0/24 -c 1 -s 100 -P
+-d ersetzt nicht die Scopeauswahl. Es macht einen ungeprüften Standardstart
+nicht automatisch zu einer rein passiven Aufnahme.
+
+Sichtungen mit eigener Nachbartabelle abgleichen.
+  # Bereits bekannte Kernel-Nachbarn desselben Adapters lesen.
+  $ ip neigh show dev eth_lab
+Ein Cache und eine aktuelle ARP-Beobachtung haben verschiedene Zeitbezüge.
+Abweichungen mit eigener IP-Vergabe, Proxy ARP und Gerätezustand erklären.
+
+Gezielte eigene Aktion zur passiven Gegenprobe nutzen.
+Eine normale Verbindung des eigenen Clients zum eigenen Server kann eine
+ARP-Auflösung auslösen. Ein bereits gefüllter Cache kann dies aber vermeiden.
+Keine Pakete zu sehen ist daher kein Beweis fehlender Datenkommunikation.
+
+OPTIONEN:
+-i NAME: ausdrücklich eigene Capture-/Sendeschnittstelle wählen.
+-p: passiv, keine aktiven ARP-Anfragen senden.
+-r CIDR / -l DATEI: aktiven eigenen Bereich beziehungsweise Bereichsliste festlegen.
+-F FILTER: libpcap-Sichtfilter, standardmäßig ARP.
+-s MS: Pause zwischen aktiven ARP-Anfragen.
+-c N: Zahl Sendeversuche je Anfrage/Ziel im eigenen aktiven Lauf.
+-P: druckbare Ausgabe und Ende nach aktivem Scan.
+-L: ähnliche Ausgabe, danach weiter zuhören.
+-N: Kopfzeile bei -P/-L weglassen; -d: bestimmte Heimkonfiguration ignorieren.
+
+AUSGABEN LESEN:
+Illustrative Ergebnisfelder, keine aktuelle Netzaufnahme:
+  192.0.2.10 02:00:00:00:00:10 3 180 Unknown
+IP und MAC beschreiben die beobachtete Zuordnung.
+Zähler und Byteumfang sind Beobachtungswerte, keine Last-/Bandbreitenmessung.
+Unknown ist kein Urteil über die Vertrauenswürdigkeit eines Geräts.
+
+Viele ARP-Pakete derselben IP können normales Wiederlernen oder ein Problem sein.
+Für eine Ursache genaue Pakete und eigenen Gerätezustand untersuchen.
+
+FEHLERDIAGNOSE:
+Unerwartet aktive Pakete: -p/-r/-l prüfen.
+Ohne diese Auswahl kann Autoscan eingesetzt worden sein; eigenen Lauf beenden.
+
+Passiv keine Treffer: Interface, VLAN, Filter und Beobachtungszeit prüfen.
+Ein stiller oder bereits gecachter eigener Host muss nicht neu ARP senden.
+
+Aktiv keine Treffer: lokales Segment, Link und gültigen Zielbereich kontrollieren.
+ARP erreicht keine entfernten gerouteten Ziele.
+
+Erwartetes Programmende fehlt: -P gegenüber -L und passivem Modus unterscheiden.
+Ein Zeitwächter kann einen unbegrenzten Beobachtungsmodus bewusst abschließen.
+
+Herstellertext unerwartet: MAC-Präfix und lokale Datenbank können unvollständig sein.
+Keine physische Identität aus einer Textzuordnung ableiten.
+
+ARBEITSABLAUF:
+1. Eigene Schnittstelle und vollständig freigegebenes Segment bestimmen.
+2. Zunächst begrenztes passives Fenster mit klarem Filter beobachten.
+3. Falls nötig aktiven Bereich ausdrücklich mit Wiederholungs-/Abstandsgrenze wählen.
+4. Für abgeschlossene Belege -P verwenden; weiterlaufendes -L bewusst benennen.
+5. Sichtungen mit eigener Inventur und Zeitbezug abgleichen.
+6. Ergebnisse als lokale ARP-Sicht dokumentieren, nicht als vollständige Geräteliste.
+
+GRENZEN:
+Nur IPv4-Layer-2-Sicht. Nicht alle Geräte müssen im Fenster antworten.
+Keine IP-/MAC-Fälschung, Fast-/Hardcoremodus oder fremde automatische Netzsuche
+ist für diese eigene Inventarisierung erforderlich.
+
+HILFE:
+  # Betriebsarten und genaue lokale Ausgabeschalter lesen.
+  $ netdiscover --help
+  # Installiertes Handbuch für Ablaufdetails lesen.
+  $ man netdiscover
+
+QUELLEN:
+https://www.kali.org/tools/netdiscover/
+Geprüft: 2026-10-23

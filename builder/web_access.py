@@ -1,9 +1,25 @@
 """Standard nginx TLS endpoint and public certificate download for Guacamole."""
 
 
-NGINX_CONFIG = """map $http_upgrade $pi4_connection_upgrade {
+NGINX_CONFIG = """# Fit the entry-document map keys on ARM builds with a 32-byte default.
+map_hash_bucket_size 64;
+
+map $http_upgrade $pi4_connection_upgrade {
     default upgrade;
     '' close;
+}
+
+# Always read the entry document so it exposes the current UI asset revision.
+# Other resources retain normal conditional requests and native caching.
+map $uri $pi4_index_modified_since {
+    default $http_if_modified_since;
+    /remote/ '';
+    /remote/index.html '';
+}
+map $uri $pi4_index_none_match {
+    default $http_if_none_match;
+    /remote/ '';
+    /remote/index.html '';
 }
 
 server {
@@ -48,6 +64,8 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $pi4_connection_upgrade;
+        proxy_set_header If-Modified-Since $pi4_index_modified_since;
+        proxy_set_header If-None-Match $pi4_index_none_match;
         proxy_buffering off;
         proxy_request_buffering off;
         proxy_read_timeout 3600s;

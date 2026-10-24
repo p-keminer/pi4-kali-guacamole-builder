@@ -1,4 +1,4 @@
-/* Mobile layout adapted from network-sensor; see NOTICE.txt. */
+/* Pi4 mobile layout. Copyright (c) 2026 p-keminer; MIT, see LICENSE.txt and NOTICE.txt. */
 @font-face { font-family: Plex; src: url('app/ext/pi4/fonts/IBMPlexSans-Medium.woff2') format('woff2'); font-weight: 400 500; font-display: swap; }
 @font-face { font-family: Plex; src: url('app/ext/pi4/fonts/IBMPlexSans-SemiBold.woff2') format('woff2'); font-weight: 600 700; font-display: swap; }
 :root {
@@ -12,6 +12,7 @@
   --pi4-heading: radial-gradient(ellipse at 50% 100%, #1d2e43 0%, #192635 58%, #151f2c 100%);
 }
 html, body { background: var(--pi4-bg); color: var(--pi4-text); font: 500 16px/1.45 Plex, 'Segoe UI', sans-serif; }
+body.client { background: var(--pi4-bg); }
 body, button, input, select, textarea, .button, .notification { font-family: Plex, 'Segoe UI', sans-serif; }
 h1, h2, h3, th, strong { font-weight: 600; color: inherit; }
 a, a:visited { color: var(--pi4-focus); }
@@ -110,6 +111,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 
 /* Preserve Guacamole's authentication, connection list and user-menu actions. */
+/* Session previews and their stop action live in our home view. Keep the native
+   panel mounted for its client/thumbnail lifecycle, but hide its duplicate UI. */
+#other-connections { display: none; }
 div.login-ui { background: var(--pi4-bg); color: var(--pi4-text); }
 .login-ui .login-dialog, .login-ui.continuation .login-dialog {
   box-sizing: border-box; width: calc(100% - 32px); max-width: 440px; padding: 22px;
@@ -137,6 +141,19 @@ div.login-ui { background: var(--pi4-bg); color: var(--pi4-text); }
 .login-ui .login-dialog .buttons input[type=submit] { width: 100%; margin: 0; min-height: 44px; background: #20344b; border-color: #567aa0; }
 .login-ui.error p.login-error { background: #392b2c; color: var(--pi4-text); border-color: #cb9292; border-radius: 8px; }
 .login-ui.error .login-dialog { animation: none; }
+/* Move the phone login on password focus, before any text or keyboard resize.
+   Keep the eye button in the same focused group and retain desktop centering. */
+@media (pointer: coarse) {
+  .login-ui:has(.password-field:focus-within) {
+    display: flex; flex-direction: column; box-sizing: border-box;
+  }
+  .login-ui:has(.password-field:focus-within) .login-dialog-middle {
+    display: block; vertical-align: top; padding-top: 16px;
+  }
+  .login-ui.error:has(.password-field:focus-within) p.login-error {
+    position: static;
+  }
+}
 .home-view .connection-list-ui { box-sizing: border-box; max-width: 1000px; margin: 24px auto; padding: 0 16px; }
 .home-view .connection-list-ui > .header {
   display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px;
@@ -145,7 +162,6 @@ div.login-ui { background: var(--pi4-bg); color: var(--pi4-text); }
 .home-view .connection-list-ui > .header h2 { margin: 0; font-size: 18px; letter-spacing: normal; text-transform: none; flex: 1 1 auto; }
 .home-view .connection-list-ui > .header .pi4-home-account { display: flex; align-items: center; flex: 0 0 auto; gap: 12px; margin-left: auto; }
 .home-view .connection-list-ui > .header .pi4-home-account .user-menu { flex: 0 0 auto; margin: 0; }
-.home-view .connection-list-ui > .header:not(.ng-hide) ~ .header .pi4-home-account { display: none; }
 .home-view .all-connections .home-connection {
   box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%;
   min-height: 52px; padding: 14px; margin: 12px 0; color: var(--pi4-text);
@@ -185,14 +201,47 @@ div.login-ui { background: var(--pi4-bg); color: var(--pi4-text); }
 .pi4-menu-close { display: flex; align-items: center; justify-content: center; width: 44px; padding: 9px; }
 .pi4-menu-close span { width: 22px; height: 22px; background: currentColor; -webkit-mask: url('app/ext/pi4/icons/x.svg') center / contain no-repeat; mask: url('app/ext/pi4/icons/x.svg') center / contain no-repeat; }
 .pi4-open-clipboard { display: block; width: 100%; }
+.pi4-clipboard-actions .buttons { display: flex; gap: 6px; margin-top: 6px; }
+.pi4-clipboard-actions .buttons > button { flex: 1 1 0; min-width: 0; margin: 0; }
 
 /* Native guac-key buttons preserve modifier state, keyup and input focus. */
 .text-input-container .text-input {
-  flex-direction: column; align-items: stretch; background: var(--pi4-surface); color: var(--pi4-text);
+  position: relative; flex-direction: column; align-items: stretch; background: var(--pi4-surface); color: var(--pi4-text);
   border-top: 1px solid var(--pi4-border); padding: 6px 6px max(6px, env(safe-area-inset-bottom)); box-sizing: border-box;
 }
-.text-input-container .text-input-field { flex: none; min-height: 44px; margin-bottom: 6px; border: 1px solid var(--pi4-border); border-radius: 8px; background: var(--pi4-input); }
-.text-input-container .text-input textarea.target { border: 0; border-radius: 8px; background: transparent; font: 500 16px/1.45 Plex, sans-serif; min-height: 42px; padding: 8px; }
+.text-input .pi4-text-input-row { display: flex; align-items: stretch; height: 44px; }
+.text-input .pi4-home-link, .pi4-home-fallback .pi4-home-link { display: flex; align-items: center; justify-content: center; flex: 0 0 44px; width: 44px; min-width: 44px; height: 44px; margin: 0; padding: 9px; border-radius: 8px 0 0 8px; border-right: 0; touch-action: manipulation; }
+.text-input .pi4-home-link:hover, .pi4-home-fallback .pi4-home-link:hover { border-color: var(--pi4-focus); background: var(--pi4-input); }
+.text-input .pi4-home-link:focus-visible, .pi4-home-fallback .pi4-home-link:focus-visible { outline-offset: -4px; }
+.text-input .pi4-home-link span, .pi4-home-fallback .pi4-home-link span { width: 22px; height: 22px; background: currentColor; -webkit-mask: url('app/ext/pi4/icons/arrow-left.svg') center / contain no-repeat; mask: url('app/ext/pi4/icons/arrow-left.svg') center / contain no-repeat; }
+.pi4-home-fallback { box-sizing: border-box; padding: 6px 6px max(6px, env(safe-area-inset-bottom)); border-top: 1px solid var(--pi4-border); background: var(--pi4-surface); }
+.pi4-home-fallback .pi4-home-link { border-right: 1px solid var(--pi4-border); border-radius: 8px; }
+.text-input-container .text-input-field { box-sizing: border-box; flex: 1 1 0; min-width: 0; height: 44px; max-height: 44px; overflow: hidden; border: 1px solid var(--pi4-border); border-right: 0; border-radius: 8px 0 0 8px; background: var(--pi4-input); }
+.text-input .pi4-text-input-row > .text-input-field { border-radius: 0; }
+.text-input-container .text-input textarea.target { box-sizing: border-box; border: 0; border-radius: 8px; background: transparent; font: 500 16px/1.45 Plex, sans-serif; height: 42px; min-height: 42px; max-height: 42px; padding: 8px; }
+/* Native sent-history contains pasted newlines for one second. Keep only its
+   presentation on one line; the native input handler sends every newline. */
+.text-input .sent-history .sent-text { white-space: nowrap; }
+.text-input .pi4-input-actions, .text-input .pi4-copy-action { display: flex; flex: none; }
+.text-input .pi4-input-actions > button, .text-input .pi4-copy-action > button {
+  display: flex; align-items: center; justify-content: center; flex: 0 0 44px;
+  width: 44px; min-width: 44px; min-height: 44px; margin: 0; padding: 9px;
+  border-radius: 0 8px 8px 0; background: var(--pi4-input); touch-action: manipulation;
+}
+.text-input .pi4-input-actions button:is(:hover, [aria-expanded=true]) { border-color: var(--pi4-focus); background: var(--pi4-input); }
+.text-input .pi4-input-actions button:focus-visible { outline-offset: -4px; }
+.text-input .pi4-input-actions > .pi4-keys-toggle { border-radius: 0; border-right: 0; }
+.text-input .pi4-keys-toggle span { width: 22px; height: 22px; background: currentColor; -webkit-mask: url('app/ext/pi4/icons/chevron-down.svg') center / contain no-repeat; mask: url('app/ext/pi4/icons/chevron-down.svg') center / contain no-repeat; }
+.text-input .pi4-keys-toggle[aria-expanded=true] span { transform: rotate(180deg); }
+.text-input .pi4-copy-action svg { display: block; width: 24px; height: 24px; }
+.text-input .text-input-buttons { margin-top: 6px; }
+/* Feedback floats above the complete toolbar without resizing the desktop. */
+.text-input .pi4-copy-action p[role=status] {
+  position: absolute; bottom: calc(100% + 6px); left: 6px; right: 6px; z-index: 1;
+  box-sizing: border-box; margin: 0; padding: 8px 10px; max-height: 30vh; overflow-y: auto;
+  font-size: 13px; line-height: 1.45; color: var(--pi4-text); background: var(--pi4-surface);
+  border: 1px solid var(--pi4-border); border-radius: 8px; overflow-wrap: anywhere;
+}
 .text-input .text-input-buttons { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .text-input .pi4-navigation-keys { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .text-input .text-input-buttons button {
@@ -213,6 +262,13 @@ div.login-ui { background: var(--pi4-bg); color: var(--pi4-text); }
   .login-ui .login-dialog { padding: 16px; }
   .login-ui .login-dialog .version { gap: 8px; }
   .login-ui .login-dialog .version .app-name { font-size: 18px; }
+  .home-view .connection-list-ui > .header { flex-wrap: nowrap; gap: 8px; padding: 8px; }
+  .home-view .connection-list-ui > .header h2 { min-width: 0; font-size: 16px; white-space: nowrap; }
+  .home-view .connection-list-ui > .header .pi4-home-account { gap: 8px; }
+  .pi4-home-account .pi4-language button { width: 44px; padding: 8px 0; }
+  .pi4-home-account .user-menu .menu-dropdown { min-width: 56px; min-height: 44px; font-size: 16px; }
+  .pi4-home-account .user-menu .menu-title { box-sizing: border-box; width: auto; padding: 8px 24px 8px 8px; }
+  .pi4-home-account .user-menu .menu-indicator { width: 24px; }
   .home-view .all-connections .home-connection { flex-wrap: wrap; }
   .home-view .all-connections .home-connection .activeUserCount { width: 100%; }
 }

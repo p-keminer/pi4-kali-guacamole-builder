@@ -1,0 +1,201 @@
+TOOL: find – Dateien anhand von Eigenschaften suchen
+KATEGORIE: Linux und Text
+
+ZWECK:
+Dateien nach Namen, Typ, Größe, Zeit oder Eigenschaften auswählen und die Treffer
+weiterverarbeiten. find durchsucht Verzeichnisse; grep durchsucht Dateiinhalte.
+Dieses Blatt beginnt mit einem kleinen eigenen Baum und führt bis zu sicheren
+Pipelines, ausgeschlossenen Teilbäumen und kontrollierten Dateiaktionen.
+
+VORAUSSETZUNGEN:
+GNU findutils auf Linux. Die Beispiele verwenden Bash und einen eigenen Ordner.
+Leserechte auf Dateien reichen nicht zum Durchlaufen eines Verzeichnisses:
+dafür ist dessen Ausführungsrecht nötig.
+~/lab/find muss für den Schnellstart neu sein oder ausschließlich Übungsdaten
+enthalten. Schreibende Beispiele betreffen nur diesen Übungsbaum.
+Eine nicht gemountete oder nicht lesbare Quelle ist kein leeres Suchergebnis.
+
+GRUNDLAGEN:
+Grundform:
+  find STARTPUNKT AUSDRUCK
+
+Der Startpunkt ist eine Datei oder ein Verzeichnis. Ein Verzeichnis hat Tiefe 0.
+find besucht die Einträge rekursiv; ohne Filter werden auch Verzeichnisse gezeigt.
+-name prüft nur den letzten Namensbestandteil, -path den gesamten gefundenen Pfad.
+Sterne und Fragezeichen gehören beim Muster zu find, nicht zur äußeren Shell.
+Deshalb '*.txt' quotieren. Unquotiertes *.txt kann schon vorher expandieren.
+
+Ausdrücke bestehen aus Tests, Aktionen und logischen Verknüpfungen:
+  -type f -name '*.txt'       reguläre Datei UND passender Name
+  -name '*.txt' -o -name '*.md'  eine von zwei Alternativen
+Eine ausdrückliche Klammergruppe schützt die beabsichtigte UND/ODER-Reihenfolge.
+Die Klammern müssen vor der Shell maskiert oder quotiert werden.
+Ohne eigene Aktion fügt find in üblichen Ausdrücken eine Ausgabeaktion hinzu.
+Bei komplexen Ausdrücken -print ausdrücklich an die gewünschte Stelle setzen.
+
+PLATZHALTER:
+~/lab/find: eigener Übungsbaum.
+alpha, beta: zwei Übungsunterordner.
+*.txt, *.tmp: Namensmuster, keine Shell-Dateiliste.
+M und k hinter -size bedeuten MiB beziehungsweise KiB, nicht MB und kB.
+{} in -exec ist der Platzhalter für gefundene Pfade.
+
+SCHNELLSTART:
+# Eigenen Übungsbaum mit einem Leerzeichen im Namen anlegen
+  $ mkdir -p "$HOME/lab/find/alpha" "$HOME/lab/find/mit leerzeichen"
+
+# Zwei Textdateien und einen Wegwerfmarker anlegen
+  $ touch "$HOME/lab/find/alpha/bericht.txt" "$HOME/lab/find/mit leerzeichen/notiz.txt" "$HOME/lab/find/alpha/test.tmp"
+
+# Zuerst den ganzen Baum ohne weitere Aktion ansehen
+  $ find "$HOME/lab/find" -print
+
+Die sichtbaren Pfade sind die tatsächlich besuchten Einträge. Nicht voraussetzen,
+dass Dateinamen sortiert ausgegeben werden.
+
+BEISPIELE:
+# Nur reguläre TXT-Dateien auswählen
+  $ find "$HOME/lab/find" -type f -name '*.txt' -print
+
+# Groß-/Kleinschreibung des Namens ignorieren
+  $ find "$HOME/lab/find" -type f -iname '*bericht*' -print
+
+# Nur direkte Kinder, ohne den Startordner selbst anzeigen
+  $ find "$HOME/lab/find" -mindepth 1 -maxdepth 1 -print
+
+# Nur Verzeichnisse auswählen
+  $ find "$HOME/lab/find" -type d -print
+
+# Dateien mit mehr als 1 MiB Nutzgröße suchen; Rundung beachten
+  $ find "$HOME/lab/find" -type f -size +1M -print
+
+# In weniger als einem vollen 24-Stunden-Intervall geänderte Dateien
+  $ find "$HOME/lab/find" -type f -mtime -1 -print
+
+# Änderungen innerhalb der letzten zehn Minuten auswählen
+  $ find "$HOME/lab/find" -type f -mmin -10 -print
+
+# Zwei Endungen in einer geklammerten Alternativgruppe verbinden
+  $ find "$HOME/lab/find" -type f \( -name '*.txt' -o -name '*.md' \) -print
+
+# Textdateien ohne Zerlegen ihrer Namen an wc übergeben
+  $ find "$HOME/lab/find" -type f -name '*.txt' -exec wc -l -- {} +
+
+# Maschinell sichere Dateiliste für nachfolgendes xargs erzeugen
+  $ find "$HOME/lab/find" -type f -print0 | xargs -0 -r file --
+
+FORTGESCHRITTEN:
+Teilbäume früh ausschließen:
+-prune verhindert das Hinabsteigen. Eine reine -not -path-Auswahl würde den
+Teilbaum dagegen unter Umständen trotzdem besuchen. -prune liefert wahr;
+das nachfolgende ODER führt die eigentliche Auswahl nur für andere Pfade aus.
+
+# Den Unterordner alpha vollständig von der Suche ausnehmen
+  $ find "$HOME/lab/find" -path "$HOME/lab/find/alpha" -prune -o -type f -print
+
+# Innerhalb des Dateisystems des Startpunkts bleiben
+  $ find "$HOME/lab/find" -xdev -type f -print
+
+# Metadaten mit ausdrücklich definiertem Ausgabeformat lesen
+  $ find "$HOME/lab/find" -type f -printf '%s\t%p\n'
+
+Dateiaktionen erst mit identischer Auswahl vorprüfen. Zwischen Anzeige und Aktion
+kann sich ein Baum ändern; das ist keine Transaktion. Keine Aktionen in fremden
+oder gleichzeitig von anderen beschreibbaren Bäumen durchführen.
+
+# Genau die Wegwerfmarker anzeigen, die anschließend entfernt würden
+  $ find "$HOME/lab/find" -type f -name '*.tmp' -print
+
+# Nur nach Sichtprüfung dieselbe Marker-Auswahl im eigenen Baum entfernen
+  $ find "$HOME/lab/find" -type f -name '*.tmp' -delete
+
+-delete schaltet Tiefensuche ein. Nicht mit -prune als Ausschlussmechanismus
+kombinieren; für solche Aktionen einen eindeutig getrennten Baum wählen.
+-exec BEFEHL {} + bündelt viele Namen; -exec BEFEHL {} \; startet pro Treffer.
+Keine Namen in einen zusammengesetzten sh -c-Text hineininterpolieren.
+
+OPTIONEN:
+Suchumfang:
+  -maxdepth N begrenzt die besuchten Ebenen; -mindepth N blendet frühe Ebenen aus.
+  -xdev steigt nicht in ein anderes Dateisystem hinab.
+  -P ist der normale Umgang mit Symlinks: deren Ziele nicht rekursiv verfolgen.
+  -L verfolgt Links und kann Suchumfang sowie Fehlerbild stark verändern.
+
+Tests:
+  -type f/d/l wählt Datei, Verzeichnis oder symbolischen Link.
+  -name und -iname prüfen den Basisnamen; -path und -ipath den ganzen Pfad.
+  -size +N bedeutet größer, -N kleiner als der gerundete Größenwert.
+  -mtime zählt abgerundete 24-Stunden-Intervalle; -mmin entsprechend Minuten.
+  -newer REFERENZ vergleicht den Änderungszeitpunkt mit einer Referenzdatei.
+
+Ausgabe und Aktionen:
+  -print ist für Menschen, -print0 für sichere Dateinamenschnittstellen.
+  -printf ist GNU-spezifisch und eignet sich für gezielte Metadaten.
+  -exec ... {} + übergibt Pfade direkt als Argumente, ohne Shell-Wortzerlegung.
+  -quit beendet nach dem ersten passenden Treffer: nicht für Vollinventare.
+  -delete entfernt Treffer unmittelbar und ist keine Papierkorbfunktion.
+
+AUSGABEN LESEN:
+Illustrative Ausgabe von -printf '%s\t%p\n':
+  0    /home/user/lab/find/alpha/bericht.txt
+  0    /home/user/lab/find/mit leerzeichen/notiz.txt
+
+Die erste Zahl ist die Dateigröße in Bytes, nicht die Anzahl der Textzeilen.
+Ein Leerzeichen innerhalb eines Pfads ist Teil des Namens.
+Eine mit Zeilenumbrüchen ausgegebene Namensliste ist bei exotischen Namen
+nicht eindeutig; deshalb zur Weitergabe -print0 verwenden.
+
+Exit 0 heißt, dass find seine Arbeit ohne gemeldeten Fehler abgeschlossen hat.
+Auch eine erfolgreiche Suche ohne Treffer kann Exit 0 liefern.
+Ein nichtnull Status kann Teilresultate begleitet haben; stderr nicht wegwerfen.
+
+FEHLERDIAGNOSE:
+"Permission denied":
+  Der Baum wurde nicht vollständig untersucht. Startpunkt und Zugriffsrechte
+  prüfen, statt aus der verbleibenden Ausgabe Vollständigkeit abzuleiten.
+
+"paths must precede expression" oder unerwartet viele Argumente:
+  Wahrscheinlich expandierte die Shell ein unquotiertes Muster.
+  -name '*.txt' statt -name *.txt schreiben.
+
+Mehr Treffer als erwartet bei -o:
+  UND bindet stärker als ODER. Alternativen mit maskierten Klammern gruppieren.
+  Bei mehreren Aktionen die Position von -print ausdrücklich kontrollieren.
+
+Keine Treffer nach -mtime 1:
+  Das meint ein bestimmtes abgerundetes Tagesintervall, nicht "seit gestern".
+  Für eine genaue aktuelle Frist Minuten oder eine Referenzdatei verwenden.
+
+Symlinkschleifen oder ein viel größerer Baum:
+  Prüfen, ob -L bewusst aktiviert wurde. Für Inventare zunächst bei -P bleiben.
+
+ARBEITSABLAUF:
+1. Startpunkt und erwartete Dateitypen festlegen.
+2. Ungefilterten oder flach begrenzten Baum ansehen.
+3. Tests schrittweise ergänzen: Typ, Name, Zeit oder Größe.
+4. Trefferzahl und Fehlermeldungen prüfen, keine -quit-Abkürzung für Vollständigkeit.
+5. Für andere Programme -exec ... {} + oder -print0 | xargs -0 verwenden.
+6. Vor Dateiaktionen exakt denselben Ausdruck zunächst mit -print ansehen.
+7. Aktion ausschließlich im eigenen Labbaum ausführen.
+8. Anschließend erneut suchen und den tatsächlich erreichten Zustand ablesen.
+Die Wiederholung prüft das Ergebnis; sie macht die vorausgehende Aktion nicht
+atomar und ersetzt kein Backup für wichtige Dateien.
+
+GRENZEN:
+Während einer Suche können Dateien entstehen, verschwinden oder umbenannt werden.
+find prüft Metadaten, keine Vertrauenswürdigkeit des Inhalts.
+GNU-Erweiterungen wie -printf sind nicht auf jedes Unix übertragbar.
+Für einen inhaltlichen Treffer die Dateiauswahl mit grep oder einem Formatparser
+verbinden; Dateinamen nie als ungeprüften Shellcode behandeln.
+
+HILFE:
+# Optionen und Ausdruckselemente lokal nachlesen
+  $ find --help
+
+# Vollständige Manpage öffnen
+  $ man find
+
+QUELLEN:
+https://www.gnu.org/software/findutils/manual/html_node/find_html/Primary-Index.html
+https://www.gnu.org/software/findutils/manual/html_node/find_html/Safe-File-Name-Handling.html
+Geprüft: 2026-10-23

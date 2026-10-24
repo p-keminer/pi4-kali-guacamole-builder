@@ -1,0 +1,153 @@
+TOOL: hashcat – Eigene Hashprüfungen mit Wortliste, Regeln, Masken und Restore
+KATEGORIE: Passwort- und Protokollprüfung
+
+ZWECK:
+Hashcat erzeugt Passwortkandidaten und vergleicht sie offline mit vorgegebenen
+Hashes. Es kann geeignete CPU-/GPU-Backends verwenden. Die Methode meldet
+Treffer im geprüften Raum und macht keine Online-Anmeldung am Ursprungssystem.
+
+VORAUSSETZUNGEN:
+Hashcat und ein tatsächlich unterstütztes funktionsfähiges Rechenbackend.
+Ein Pi hat nicht automatisch einen geeigneten GPU-/OpenCL-Pfad; ein vorhandenes
+Blatt garantiert keine lauffähige Beschleunigung. -I zeigt, was wirklich erkannt wird.
+Eigene Hashdaten, bekanntes Format und separates Arbeitsverzeichnis verwenden.
+MD5-Modus 0 ist hier nur eine bewusst einfache selbst erzeugte Lernaufgabe.
+
+GRUNDLAGEN:
+Aufbau: hashcat -m HASHMODUS -a ANGRIFFSMODUS HASHDATEI KANDIDATENQUELLE
+-m beschreibt den Hashalgorithmus samt Eingabeformat. -a beschreibt, wie
+Kandidaten erzeugt werden: Liste, Kombination, Maske oder Hybrid.
+Diese beiden Zahlen beantworten unterschiedliche Fragen.
+
+Eine Potdatei speichert gefundene Ergebnisse. Restore-Daten speichern den
+Fortschritt einer unterbrochenen Session. --show liest bekannte Ergebnisse;
+es berechnet keinen neuen Kandidatenraum. Die eigene Hashliste muss dazu passen.
+
+Eine Maske ist keine Regex: ?d bedeutet Ziffer, ?l Kleinbuchstabe usw.
+Die Shell darf die Maske nicht als Dateimuster auswerten; deshalb zitieren.
+Ein Kandidatenraum von vier Ziffern umfasst 10.000 Werte, nicht alle Passwortformen.
+
+PLATZHALTER:
+lab-hash.txt und lab-woerter.txt sind ausschließlich selbst erzeugte Testdaten.
+lab-hashcat.pot enthält Ergebniswerte, lab-hashcat ist der Sessionname.
+LabPasswort9! und 4826 sind bekannte synthetische Übungswerte.
+Keine produktiven Passwörter oder Dumps für diesen Einstieg erforderlich.
+
+SCHNELLSTART:
+  # Erkanntes Backendangebot ohne Hashprüfung ansehen
+  $ hashcat -I
+  # Eigene kleine Wortliste mit bekanntem Positivtreffer anlegen
+  $ printf '%s\n' 'falsch' 'LabPasswort9!' > lab-woerter.txt
+  # Passenden ungesalzenen MD5-Lernhash ohne angehängte Newline erzeugen
+  $ printf '%s' 'LabPasswort9!' | md5sum | cut -d ' ' -f 1 > lab-hash.txt
+  # Wörterbuchmodus 0 gegen Hashmodus 0 mit eigener Potdatei durchführen
+  $ hashcat -m 0 -a 0 --session lab-hashcat --potfile-path lab-hashcat.pot lab-hash.txt lab-woerter.txt
+  # Schon gefundene Ergebnisse aus genau diesem Potbestand anzeigen
+  $ hashcat -m 0 --show --potfile-path lab-hashcat.pot lab-hash.txt
+Der bekannte Wert sollte im passenden Backend/Format gefunden werden. Eine fehlende
+GPU nicht mit --force übergehen; erst Backendinstallation und Eignung klären.
+
+BEISPIELE:
+  # Eine zweite Ausgabe der nur noch ungelösten Hashzeilen erzeugen
+  $ hashcat -m 0 --left --potfile-path lab-hashcat.pot lab-hash.txt
+  # Kandidaten eines einfachen eigenen Regelbeispiels vorbereiten
+  $ printf '%s\n' '$1' > lab-anhang.rule
+  # Die aus der eigenen Wortliste erzeugten Kandidaten nur ansehen
+  $ hashcat --stdout -a 0 -r lab-anhang.rule lab-woerter.txt
+  # Diese Regel gezielt in einer eigenen Offline-Prüfung verwenden
+  $ hashcat -m 0 -a 0 -r lab-anhang.rule --session lab-regel --potfile-path lab-regel.pot lab-hash.txt lab-woerter.txt
+  # Ein gefundenes Ergebnis zusätzlich in eine eigene Datei schreiben lassen
+  $ hashcat -m 0 --show --potfile-path lab-hashcat.pot lab-hash.txt > lab-ergebnis.txt
+Die Regel $1 hängt die Ziffer 1 an einen Kandidaten an. In einfachen Shellquotes
+bleibt $1 wörtlich und wird nicht als Shellparameter ersetzt.
+Diese Mutation enthält den ursprünglichen Lernwert nicht zwingend; Regeln
+erweitern oder verändern einen Raum, garantieren aber keinen neuen Treffer.
+
+FORTGESCHRITTEN:
+  # Eigenen vierstelligen numerischen Lernhash erzeugen
+  $ printf '%s' '4826' | md5sum | cut -d ' ' -f 1 > lab-pin.hash
+  # Genau vier Ziffern der bekannten Aufgabe als Maske prüfen
+  $ hashcat -m 0 -a 3 --session lab-pin --potfile-path lab-pin.pot lab-pin.hash '?d?d?d?d'
+  # Eigene Wörter jeweils mit genau zwei Ziffern kombinieren
+  $ hashcat -m 0 -a 6 --session lab-hybrid --potfile-path lab-hybrid.pot lab-hash.txt lab-woerter.txt '?d?d'
+  # Nur eine tatsächlich unterbrochene Session aus ihren Restore-Daten fortsetzen
+  $ hashcat --session lab-pin --restore
+  # Geräteauswahl bei Bedarf anhand tatsächlich vorhandener Backendkennungen lesen
+  $ hashcat --help
+Die Beispiele definieren konkrete Übungsräume. Nach einem abgeschlossenen sehr
+kurzen Lauf kann die Restore-Datei bereits entfernt sein. Nicht einen neuen
+Maskenlauf als Wiederaufnahme ausgeben.
+
+Interaktive Arbeit:
+  Die Laufanzeige nennt Tasten für Status, Pause, Fortsetzen und Checkpoint.
+  Bei langem eigenem Auftrag checkpointbasiert beenden und Session erhalten.
+  Keine fremden Prozesse stoppen und keine lange Last nur für diesen Lerntest erzeugen.
+
+OPTIONEN:
+  -m N: Hashmodus; genaue Eingabeform aus der offiziellen Beispielhashliste lesen.
+  -a 0: Wortliste; -a 1: Kombination; -a 3: Maske; -a 6/7: Hybridrichtungen.
+  -r DATEI: eigene Regeldatei für passende Listenmodi.
+  --stdout: Kandidaten anzeigen statt Hashes prüfen.
+  --show: gelöste Einträge mit Potdatei abgleichen.
+  --left: ungelöste Einträge ausgeben.
+  --potfile-path DATEI: isolierten Ergebnisbestand verwenden.
+  --session NAME: wiederaufnehmbaren Lauf eindeutig benennen.
+  --restore: gespeicherten Lauf fortsetzen.
+  -I: Backend-/Geräteinformationen ansehen.
+  -d LISTE: aus dem tatsächlich erkannten Geräteangebot auswählen.
+  -D TYPE: Gerätetypen auswählen; ersetzt keine fehlenden Treiber.
+  --status / --status-timer N: wiederkehrende Statusanzeige, keine Downloadfrist.
+  -o DATEI: Ergebnisdatei für tatsächliche Treffer.
+--force unterdrückt bestimmte Schutz-/Kompatibilitätsprüfungen und löst keine
+fehlenden Backendvoraussetzungen. Es ist kein sinnvoller Standard-Einstieg.
+
+AUSGABEN LESEN:
+Wichtige Felder:
+  Status: Running, Cracked, Exhausted oder anderer Zustand.
+  Hash.Mode/Hash.Target: gewähltes Verfahren und Bezug zur Eingabe.
+  Speed: Kandidatenrate dieses Backends/Verfahrens, keine allgemeine Passwortstärke.
+  Recovered: Anteil gefundener Prüfdaten.
+  Progress/Restore.Point: Fortschritt bzw. Wiederaufnahmestand des gewählten Raums.
+
+Exhausted heißt: Der konfigurierte Raum ist ausgeschöpft, nicht dass jeder
+mögliche Kandidat auf der Welt geprüft wäre. Cracked kann auch auf bereits
+bekannte Pot-Treffer zurückgehen. --show und die konkrete Potdatei mit dokumentieren.
+
+FEHLERDIAGNOSE:
+No devices found / Backendfehler:
+  -I lesen, tatsächliche Treiber und unterstützte Hardware klären; keine GPU annehmen.
+Token length exception / Separator unmatched:
+  Hashmodus und Zeilenstruktur prüfen. 32 Hexzeichen beweisen nicht allein MD5.
+Eigener bekannter Wert fehlt:
+  Newline, Encoding, Wortliste, Regel und Modus getrennt kontrollieren.
+Hash bereits gelöst:
+  Passenden Potbestand mit --show lesen, nicht die Hashdatei als leer interpretieren.
+Restore-Datei fehlt:
+  Arbeitsordner, Sessionname und tatsächlichen Abschlussstatus prüfen.
+Bericht enthält Geheimnisse:
+  Ergebnis-/Potdateien schützen; die dokumentierte Übung benutzt nur synthetische Werte.
+
+ARBEITSABLAUF:
+1. Backend und eigenen Positiv-/Negativfall prüfen.
+2. Exaktes Eingabeformat und Hashmodus begründet wählen.
+3. Kandidaten zuerst mit --stdout nachvollziehen, dann passenden Modus starten.
+4. Isolierte Session/Potdatei und tatsächlichen Raum dokumentieren.
+5. Zustand, Treffer und ungelöste Einträge getrennt auswerten.
+6. Wiederaufnahme nur mit gespeicherter Session; gefundene Werte vertraulich behandeln.
+
+GRENZEN:
+Ein schneller MD5-Übungsdurchlauf sagt nichts über Laufzeiten langsamer
+Passwortverfahren. Diese Offline-Prüfung bewertet keinen Account-Lockout und
+beweist keine Online-Zugriffsberechtigung für einen gefundenen Klartext.
+
+HILFE:
+  # Vollständige lokale Modus-/Optionsübersicht lesen
+  $ hashcat --help
+  # Paket-Handbuch ergänzend öffnen
+  $ man hashcat
+QUELLEN:
+https://hashcat.net/wiki/doku.php?id=hashcat
+https://hashcat.net/wiki/doku.php?id=example_hashes
+https://hashcat.net/wiki/doku.php?id=rule_based_attack
+https://hashcat.net/wiki/doku.php?id=mask_attack
+Geprüft: 2026-10-23

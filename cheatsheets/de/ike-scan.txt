@@ -1,0 +1,182 @@
+TOOL: ike-scan – IKE/IPsec-Antworten im eigenen VPN-Labor einordnen
+KATEGORIE: Netzwerk
+ZWECK:
+  Ein eigenes VPN-Gateway mit wenigen IKE-Anfragen prüfen und dabei
+  Erreichbarkeit, Protokollversion und angebotene Aushandlung unterscheiden.
+
+VORAUSSETZUNGEN:
+  ike-scan und ein ausdrücklich eigenes oder zur Prüfung freigegebenes Gateway.
+  Für den Standard-Quellport UDP 500 ist meist sudo nötig; dort darf kein
+  lokaler VPN-Dienst denselben Port belegen. Kein laufendes VPN dafür beenden.
+  UDP 500 bzw. bei NAT-T UDP 4500 müssen auf dem vorgesehenen Weg erlaubt sein.
+
+GRUNDLAGEN:
+  IKE handelt Parameter und Schlüssel für IPsec aus. Eine IKE-Antwort allein
+  baut noch keinen nutzbaren VPN-Tunnel und authentisiert keinen Benutzer.
+  IKEv1 Main Mode ist die Vorgabe dieses Werkzeugs. IKEv2 ist ein anderes
+  Protokollformat und wird mit --ikev2 ausdrücklich gewählt.
+  Der IKEv2-Modus ist laut veröffentlichter Hilfe experimentell und bietet nur
+  den Standardvorschlag. Keine Antwort kann deshalb ein nicht passendes
+  Angebot bedeuten, obwohl ein moderner IKEv2-Dienst korrekt läuft.
+  Eine SA-Antwort beschreibt eine angebotene/gewählte Security Association.
+  Eine Notify-Antwort kann zeigen, warum ein Angebot nicht akzeptiert wurde.
+  --retry ist die GESAMTZAHL der Versuche pro Ziel, nicht die Zahl zusätzlicher
+  Wiederholungen. --retry=1 beginnt mit genau einem Versuch pro Ziel.
+  --timeout setzt die anfängliche Antwortfrist in Millisekunden. Bei mehreren
+  Versuchen verändert --backoff die nachfolgenden Fristen.
+  NAT-T ist IKE mit passender UDP-4500-Kapselung, nicht bloß ein anderer Port.
+  Die gezeigten Einzelproben sind aktive Protokollanfragen. Sie liefern keine
+  Aussage über die Sicherheit eines vorhandenen VPN-Geheimnisses.
+
+PLATZHALTER:
+  192.0.2.10 ist das eigene Labor-VPN-Gateway.
+  198.51.100.10 ist ein zweites ausdrücklich freigegebenes Labor-Gateway.
+  lab-ike-targets.txt enthält nur diese Ziele; lab-ike.txt ist ein neuer Bericht.
+  Dokumentationsadressen durch tatsächliche eigene Laboradressen ersetzen.
+  Vorher festlegen, ob IKEv1, IKEv2 oder NAT-T auf jedem Ziel vorgesehen ist.
+
+SCHNELLSTART:
+  # Das eigene IKEv1-Gateway genau einmal im Main Mode anfragen.
+  $ sudo ike-scan --retry=1 --timeout=1000 192.0.2.10
+  # Dieselbe eigene Einzelprobe mit besser lesbarer Payload-Darstellung ausführen.
+  $ sudo ike-scan --retry=1 --timeout=1000 --multiline 192.0.2.10
+  Dies ist kein Anmeldetest. Ein Gateway darf unerwartete oder nicht passende
+  Angebote ohne Antwort verwerfen.
+
+BEISPIELE:
+  1. Ablauf statt nur Treffer sehen
+  # Die eigene Einzelprobe mit einfachen Fortschrittsmeldungen wiederholen.
+  $ sudo ike-scan --retry=1 --timeout=1000 --verbose 192.0.2.10
+  --verbose kann erklären, ob gesendet wurde und ob Antworten zugeordnet wurden.
+  Es hebt keine Firewall oder Gegenstellenrichtlinie auf.
+
+  2. Ohne privilegierten Quellport prüfen
+  # Nur wenn das eigene Gateway beliebige Quellports akzeptiert.
+  $ ike-scan --sport=0 --retry=1 --timeout=1000 192.0.2.10
+  --sport=0 wählt einen zufälligen Quellport. Manche IKEv1-Gegenstellen erwarten
+  UDP 500 als Quelle. Ein Unterschied zum Standardlauf ist daher ein Hinweis
+  auf Quellport-/Pfadverhalten, kein Beweis für einen abgeschalteten Dienst.
+
+  3. Vorgesehenen NAT-T-Endpunkt anfragen
+  # Die richtige NAT-T-Kapselung und deren Standardports 4500 verwenden.
+  $ sudo ike-scan --nat-t --retry=1 --timeout=1000 \
+      --multiline 192.0.2.10
+  Nicht durch --dport=4500 allein ersetzen: Die NAT-T-Markierung gehört dazu.
+  NAT-T-Antwort bedeutet noch nicht, dass ESP-Verkehr durch den Tunnel fließt.
+
+  4. IKEv2 als getrennte Probe dokumentieren
+  # Das ausdrücklich IKEv2-fähige eigene Gateway einmal mit dem Standardangebot prüfen.
+  $ sudo ike-scan --ikev2 --retry=1 --timeout=1000 \
+      --multiline 192.0.2.10
+  Wegen der experimentellen Einschränkung ein negatives Ergebnis mit einem
+  regulären, passend konfigurierten VPN-Client und Serverlogs gegenprüfen.
+
+  5. Zwei bekannte eigene Ziele langsam prüfen
+  # Eine explizite kleine Liste ohne Netzbereich anlegen.
+  $ printf '%s\n' '192.0.2.10' '198.51.100.10' > lab-ike-targets.txt
+  # Vor dem Aufruf die vollständige Liste lesen.
+  $ cat lab-ike-targets.txt
+  # Pro Ziel einen Versuch mit mindestens einer Sekunde Sendepause verwenden.
+  $ sudo ike-scan --file=lab-ike-targets.txt --retry=1 \
+      --timeout=1000 --interval=1s --multiline
+  Eine Zieldatei kann auch Bereiche enthalten; jede Zeile muss deshalb geprüft
+  sein. --file ersetzt die direkt angegebenen Ziele.
+
+FORTGESCHRITTEN:
+  Ein Ergebnis reproduzierbar erfassen
+  # Einen neuen lokalen Bericht für die einzelne Main-Mode-Probe erzeugen.
+  $ sudo ike-scan --retry=1 --timeout=1000 --multiline \
+      192.0.2.10 > lab-ike.txt
+  Shellumleitung ersetzt eine vorhandene Datei. Zeitpunkt, Quelladresse,
+  Protokollmodus und Gateway-Konfiguration ergänzen; stderr separat beachten.
+
+  Ein zweiter Versuch bei bekannter Verzögerung
+  # Nur am eigenen Einzelziel zwei Gesamtversuche mit längerem Anfangstimeout nutzen.
+  $ sudo ike-scan --retry=2 --timeout=2000 --backoff=1.5 \
+      --multiline 192.0.2.10
+  Die Fristen wären anfänglich 2000 ms und danach 3000 ms. Das ist kein hartes
+  Prozess-Gesamtlimit; andere Arbeit und optionale Beobachtungszeiten kommen hinzu.
+
+  Vorschlag und Policy abgleichen
+  Ein IKEv1-Transform bezeichnet Verschlüsselung, Hash, Authentisierung und
+  Diffie-Hellman-Gruppe. --trans kann einen ausdrücklich bekannten Testvorschlag
+  setzen; Kennungen und zulässige Kombinationen vorher aus der eigenen
+  Gateway-Konfiguration und dem IKE-Standard bestimmen.
+  Standardvorschläge dieses älteren Werkzeugs sind keine Empfehlung für eine
+  neue VPN-Konfiguration. Nicht zur Diagnose schwächere Verfahren am Gateway
+  aktivieren. Im IKEv2-Modus ist --trans laut Hilfe nicht unterstützt.
+  Ein regulärer Client mit passender moderner Policy ist für den eigentlichen
+  Tunneltest aussagekräftiger als eine Reihe geratener Transformkombinationen.
+
+OPTIONEN:
+  --retry=N       Gesamtzahl der Versuche je Ziel.
+  --timeout=MS    Anfangsfrist pro Ziel; Millisekunden, nicht Sekunden.
+  --backoff=FAKTOR  Multiplikator nachfolgender Fristen.
+  --interval=1s   Mindestabstand zwischen Paketen; ohne Suffix Millisekunden.
+  --bandwidth=N   Alternative Bandbreitenvorgabe; nicht mit --interval kombinieren.
+  --sport=PORT    Quellport, 0 zufällig; Standard 500 bzw. NAT-T 4500.
+  --dport=PORT    Zielport; Standard 500 bzw. NAT-T 4500.
+  --nat-t         Passende NAT-Traversal-Kapselung und Standardports aktivieren.
+  --ikev2         Experimenteller IKEv2-Modus mit begrenztem Standardvorschlag.
+  --file=DATEI    Ziele zeilenweise aus Datei statt direkt übernehmen.
+  --multiline    Mehrzeilige Darstellung einzelner Payloads.
+  --verbose      Fortschritt und mehr Diagnosekontext.
+  --quiet        Payload weniger ausführlich dekodieren.
+  --showbackoff   Zusätzliche Beobachtung für Fingerprinting; verlängert den
+                  Lauf und ist kein notwendiger Erreichbarkeitstest.
+
+AUSGABEN LESEN:
+  Illustrative Kurzformen, keine tatsächlichen VPN-Ergebnisse:
+    192.0.2.10  Main Mode Handshake returned ...
+    192.0.2.10  Notify message ... NO-PROPOSAL-CHOSEN ...
+    ... 1 returned handshake; 0 returned notify ...
+  Handshake returned bedeutet eine passende frühe Protokollantwort, keine
+  vollständige Authentisierung und keinen fertig aufgebauten Tunnel.
+  NO-PROPOSAL-CHOSEN weist auf einen nicht akzeptierten Vorschlag hin.
+  Vendor-ID-/Backoff-Zuordnung ist eine Heuristik; Proxys, Zeitabweichungen und
+  veränderte Implementierungen können sie unzuverlässig machen.
+  Kein Treffer sagt nur: Diese Probe erhielt keine auswertbare Antwort.
+
+FEHLERDIAGNOSE:
+  Permission denied beim Binden:
+    Standard-Quellport liegt unter 1024. Berechtigung prüfen oder, wenn der
+    Laborserver es erlaubt, bewusst mit --sport=0 vergleichen.
+  Address already in use:
+    Ein lokaler VPN-Prozess kann UDP 500/4500 belegen. Nicht beenden oder
+    umkonfigurieren, nur um diesen Test nebenher auszuführen.
+  Keine Antwort:
+    Route, Gateway-IP, UDP-Port, Quellport und vorgesehene Version prüfen.
+    Ein ungeeigneter Vorschlag kann genauso still verworfen werden.
+  NAT-T-Probe scheitert, normale Probe antwortet:
+    Unterstützung und Pfad für UDP 4500 sowie tatsächliche Kapselung prüfen.
+  Ergebnis wirkt wie veraltete Kryptografie:
+    Ein einzelnes Testangebot und seine Annahme sind nicht die vollständige
+    Serverpolicy. Keine allgemeine Sicherheitsnote aus einem Banner ableiten.
+  IKEv2 negativ trotz funktionierendem Client:
+    Die experimentelle Standardproposal-Grenze dokumentieren; mit regulärem
+    Client und Serverprotokoll statt immer mehr Scanvarianten eingrenzen.
+
+ARBEITSABLAUF:
+  1. Eigenes Ziel, IKE-Version, Ports und erwartete Policy notieren.
+  2. Lokale Portbelegung berücksichtigen; bestehendes VPN nicht stören.
+  3. Mit einem Main-Mode-Versuch oder vorgesehenem IKEv2-Modus beginnen.
+  4. Antwort dekodieren: Protokollreaktion, Notify oder fehlende Antwort trennen.
+  5. Nur eine begründete Variante wie NAT-T oder längere Frist vergleichen.
+  6. Serverlog bzw. regulären Client für Authentisierung/Tunnelbetrieb hinzunehmen.
+  7. Version, Befehlszeile und Probeumfang zusammen mit dem Bericht aufbewahren.
+
+GRENZEN:
+  Keine Tunnel-, Benutzeranmelde- oder Durchsatzabnahme.
+  Keine sichere Hersteller-/Versionsbestimmung aus Fingerprinting allein.
+  IKEv2-Unterstützung ist laut Hilfe experimentell; negative Ergebnisse begrenzt.
+  Hier keine Aggressive-Mode-, Geheimnisextraktions- oder Passwortangriffsabläufe.
+
+HILFE:
+  # Unterstützte Modi und ihre Einschränkungen der lokalen Version lesen.
+  $ ike-scan --help
+  # Version ohne eine Zielanfrage anzeigen.
+  $ ike-scan --version
+
+QUELLEN:
+  https://www.kali.org/tools/ike-scan/
+Geprüft: 2026-10-23

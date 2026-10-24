@@ -1,0 +1,226 @@
+TOOL: mitmproxy – Eigenen HTTP-Laborverkehr aufnehmen und Flows auswerten
+KATEGORIE: Web und Sicherheitsanalyse
+
+ZWECK:
+Eigene HTTP-Anfragen über einen lokalen Proxy verstehen und Aufnahmen auswerten.
+Dateiansicht, Listenerbetrieb und tatsächliche Wiederholung klar unterscheiden.
+
+VORAUSSETZUNGEN:
+Installiertes mitmproxy samt mitmdump; eigene bereits gespeicherte Flow-Datei.
+ausgabe/ besteht. Keine Addon-Skripte oder Client-Replay-Optionen laden.
+
+GRUNDLAGEN:
+Ein HTTP-Proxy vermittelt bewusst zwischen Client und Server.
+Der Client muss ihn ausdrücklich benutzen; bloßes Starten fängt nicht alle Pakete ab.
+Ein Flow enthält Request, Response und zugehörige Metadaten.
+Flow-Datei und PCAP sind verschiedene Formate.
+
+mitmproxy bietet eine interaktive Terminaloberfläche.
+mitmweb bietet eine Browseroberfläche.
+mitmdump eignet sich für nichtinteraktive Ausgabe und eigene lokale Verarbeitung.
+Alle teilen wesentliche Optionen, aber nicht jede UI-Bedienung.
+
+-r liest Flows; -n verhindert den Proxylistener.
+-C bezeichnet Client-Replay und sendet gespeicherte Anfragen erneut.
+Eine Dateiansicht ohne Replay braucht keine neue Zielverbindung.
+HTTPS-Untersuchung erfordert im Labor bewusst eingerichtetes Zertifikatvertrauen.
+Ein HTTP-Labor auf Loopback benötigt diese CA-Einrichtung nicht.
+Für erste Übungen harmlose GET-Seiten ohne echte Sitzungsdaten verwenden.
+
+PLATZHALTER:
+lab/http.flows: eigene mitmproxy-Aufzeichnung, keine gewöhnliche PCAP-Datei.
+ausgabe/http.txt: neuer Textbericht.
+
+SCHNELLSTART:
+1. Bestehende eigene Flow-Datei mit -n -r öffnen.
+2. Einen Request auswählen und Methode, URL, Header sowie Body ansehen.
+3. Die zugehörige Antwort und mögliche Fehler getrennt lesen.
+4. Für neue Aufnahme eigenen Proxy nur an Loopback binden.
+5. Genau einen eigenen Laborclient bewusst über diesen Proxy senden.
+6. Aufnahme regulär beenden und dieselbe Flow-Datei anschließend offline öffnen.
+7. Proxykonfiguration des Laborclients nach Abschluss zurücknehmen.
+
+BEISPIELE:
+# Gespeicherte Flows ohne Listener in der Terminaloberfläche öffnen.
+  $ mitmproxy -n -r lab/http.flows
+
+# Vorhandene Flows einmal als Text ausgeben.
+  $ mitmdump -n -r lab/http.flows
+
+# Nur Antworten mit HTTP-Status 200 aus der Datei anzeigen.
+  $ mitmdump -n -r lab/http.flows '~c 200'
+
+# Details einschließlich Headern für die lokale Nachprüfung ausgeben.
+  $ mitmdump -n -r lab/http.flows --flow-detail 2 > ausgabe/http.txt
+
+# Verfügbare Konfigurationswerte ohne Verarbeitung anzeigen.
+  $ mitmproxy --options
+
+FORTGESCHRITTEN:
+Eigene lokale Aufnahme:
+Die App bleibt auf 127.0.0.1:8080.
+Der Proxy verwendet einen anderen freien lokalen Port, hier 8081.
+Beides sind unterschiedliche Listener; ein Portkonflikt wäre erwartbar.
+Nur das eigene Laborprofil beziehungsweise der einzelne Client verwendet den Proxy.
+
+# Lokalen Proxy explizit binden und eigene Flows aufzeichnen.
+  $ mitmproxy --listen-host 127.0.0.1 --listen-port 8081 \
+    -w ausgabe/labor.flows
+
+# Aus einem zweiten eigenen Terminal einen harmlosen Laborrequest senden.
+  $ curl --proxy http://127.0.0.1:8081 --noproxy '' \
+    http://127.0.0.1:8080/hilfe
+
+--noproxy '' ist hier eine Option dieses einzelnen curl-Aufrufs.
+Sie verhindert, dass eine lokale No-Proxy-Voreinstellung den bewussten Proxy umgeht.
+Sie ändert keine globale Netz- oder Browserkonfiguration.
+
+Terminalbedienung:
+Flowliste auswählen und Detailansicht öffnen.
+Request und Response getrennt betrachten.
+Lokale Tastaturhilfe nutzen, da Belegung und Ansichten versionsabhängig sind.
+Filtern blendet Flows aus, löscht sie aber nicht aus der Aufnahme.
+Markierungen und Kommentare helfen bei einem späteren Befund.
+Erneutes Senden ist eine aktive Handlung und kann schaltende Routen wiederholen.
+
+Filter:
+~m GET betrifft Methoden, ~c 200 Antwortstatus und ~u URL-Text.
+Klammern sowie & und | verbinden Bedingungen.
+Die gesamte Filterzeichenfolge vor der äußeren Shell schützen.
+
+# Nur vorhandene erfolgreiche GET-Flows offline anzeigen.
+  $ mitmdump -n -r lab/http.flows '~m GET & ~c 200'
+
+# Vorhandene Fehlerflows gezielt auswerten.
+  $ mitmdump -n -r lab/http.flows '~e'
+
+HTTPS:
+Nur den eigenen Laborbrowser gezielt auf die zu dieser Instanz gehörende CA vorbereiten.
+Keine globale TLS-Prüfung abschalten.
+Zertifikatsfehler, Verbindungsfehler und HTTP-Fehler sind verschiedene Ebenen.
+Unbekannte Addon-Skripte nicht als Voraussetzung für eine einfache Aufnahme laden.
+
+Gezieltes Anhalten und Bearbeiten:
+In einer laufenden eigenen Loopback-Sitzung mit i den Interceptdialog öffnen.
+Als Filter ~u /hilfe & ~q setzen; ~q grenzt auf Requests ein.
+Ein Viewfilter und ein Interceptfilter erfüllen verschiedene Aufgaben.
+Der Viewfilter blendet nur aus, Intercept hält die passende Nachricht tatsächlich an.
+Danach im zweiten eigenen Terminal genau einen Request an /hilfe erzeugen.
+Der Client wartet, solange der Request angehalten ist.
+Mit Enter die Details öffnen und Methode, Zieladresse und Pfad kontrollieren.
+Mit e den Editor öffnen und den passenden Requestteil auswählen.
+Für eine App mit zwei eigenen Textseiten den Pfad hilfe zu kontakt ändern.
+Keinen Host, Sitzungscookie und Body gleichzeitig verändern.
+Mit Escape die Änderung bestätigen, mit q zur Detailansicht zurückkehren.
+Mit a die genau gewählte angehaltene Anfrage bewusst fortsetzen.
+Der Client sollte nun die bekannte Kontaktseite statt der Hilfeseite erhalten.
+Im Serverlog muss die tatsächlich angekommene veränderte Route stehen.
+Die lokale Tastaturhilfe der installierten Version hat Vorrang vor älteren Tutorials.
+
+Content-Type und Body:
+Ein URL-kodiertes Formular und JSON benötigen unterschiedliche Bearbeitung.
+Der syntaktisch richtige Body und der angekündigte Content-Type müssen zusammenpassen.
+Bei binären Inhalten keine sichtbare Textdarstellung als verlustfreie Originaldatei
+ausgeben.
+Ein Responseheader ist eine Behauptung des Servers, kein Echtheitsnachweis des Inhalts.
+Vor Wiederholung einer POST-Anfrage klären, ob sie Daten anlegt oder verändert.
+Für einen ersten Reproduktionsversuch nur bekannte harmlose GET-Funktionen verwenden.
+
+Aufnahme und Filterdatei unterscheiden:
+-w speichert Flowobjekte für späteres -r, keine normale menschenlesbare Textdatei.
+Eine Textumleitung von mitmdump enthält nur die gewählte Darstellungsstufe.
+Sie ersetzt nicht die unveränderte Flow-Datei mit vollständigen Metadaten.
+Die Reihenfolge der Flows kann zur Interpretation von Cookies und Redirects nötig sein.
+Eine gefilterte Arbeitsansicht und der vollständige private Rohbestand getrennt halten.
+
+# Bekannte lokale Hilfeseitenflows mit mehr Details offline ansehen.
+  $ mitmdump -n -r lab/http.flows '~u /hilfe & ~m GET' --flow-detail 3
+
+Grenze von HTTPS:
+Der Proxy besitzt eine Verbindung zum Client und eine zum Zielserver.
+Das im Laborbrowser vertraute Proxyzertifikat ersetzt nicht das echte Zielzertifikat.
+Ein Vertrauensfehler auf einer Seite kann trotz erfolgreicher anderer Verbindung
+auftreten.
+Zertifikat-Pinning oder nichtpassende Clientprotokolle sind eigene technische Grenzen.
+Nicht durch Abschalten der TLS-Prüfung eine scheinbar saubere Beobachtung erzeugen.
+
+OPTIONEN:
+-n, --no-server   Keinen Proxylistener starten.
+-r DATEI          Gespeicherte Flows lesen.
+--flow-detail N   Detailgrad von mitmdump bestimmen, 0 bis 4.
+--options         Konfiguration und Standardwerte anzeigen.
+--commands        Verfügbare interaktive Befehle auflisten.
+--version         Programmversion anzeigen.
+
+AUSGABEN LESEN:
+Illustrative eigene Zuordnung:
+  GET http://127.0.0.1:8080/hilfe -> 200 OK
+Das beschreibt einen konkreten Request und dessen Antwort.
+Ein Fehlerflow kann einen Request ohne normale HTTP-Antwort enthalten.
+Ein 200 mit Logininhalt ist nicht dieselbe Fachantwort wie die gewünschte Hilfeseite.
+Zeitwerte sind im Proxy beobachtete Ablaufwerte.
+Bei hoher --flow-detail-Stufe können vollständige vertrauliche Nutzdaten erscheinen.
+Die Beispielzeile ist erfunden und kein tatsächlich gesendeter Request.
+
+FEHLERDIAGNOSE:
+Address already in use:
+App- und Proxyport dürfen nicht gleich belegt sein.
+Freien ausdrücklich lokalen Proxyport verwenden.
+
+Keine Flows trotz erreichbarer App:
+Prüfen, ob der eigene Client den Proxy tatsächlich benutzt.
+Loopback-Ausnahmen können ihn umgehen.
+
+Invalid data format:
+Flow-Datei ist nicht dasselbe wie PCAP, HAR oder beliebiger HTTP-Text.
+Passendes Eingabeformat der lokalen Version wählen.
+
+Filter zeigt nichts:
+Filter einzeln auf Methode, URL und Status reduzieren.
+Ein Request ohne Antwort kann keinen Antwortstatus erfüllen.
+
+TLS-Fehler:
+CA, Hostname, Zeit und Browserprofil prüfen.
+Keine Unsicher-Option als Standardreparatur verwenden.
+
+Unerwartete Zielanfragen:
+-C/Replay, Addons und Profilkonfiguration kontrollieren.
+-r allein und -n sind von Client-Replay zu unterscheiden.
+
+Client hängt nach aktiviertem Intercept:
+Passende angehaltene Flowzeile auswählen und bewusst weiterleiten oder verwerfen.
+Nach der Übung Interceptregel leeren, damit spätere Seiten nicht weiter warten.
+
+Änderung erreicht den Server nicht:
+Den tatsächlich angehaltenen Request, Editorbereich und bestätigten Pfad kontrollieren.
+Eine bloße Änderung der Anzeige ist nicht automatisch eine gesendete Nachricht.
+
+ARBEITSABLAUF:
+1. Eigenes Laborziel und erwartete harmlose Handlung festlegen.
+2. Vorhandene Datei zuerst offline lesen.
+3. Lokalen Proxy auf eigenem freien Port starten.
+4. Einen Client bewusst darüber schicken.
+5. Request/Response fachlich vergleichen und markieren.
+6. Regulär beenden und Aufnahme offline nachprüfen.
+7. Wiederholung nur als separate bewusste Handlung durchführen.
+8. Clientkonfiguration zurücksetzen.
+9. Belege mit sensitiven Headern privat halten und Berichte redigieren.
+
+GRENZEN:
+Eine Flow-Datei kann Cookies, Token und vollständige Nutzdaten enthalten.
+Die Ansicht ist kein Beweis unveränderter Originalkommunikation. Nicht mit
+Client-Replay -C verwechseln: Das würde Anfragen senden. Für die Offlineansicht
+ist weder eine neue CA-Installation noch eine TLS-Ausnahme erforderlich.
+
+HILFE:
+# Lokale Hilfe zur dokumentierten Bedienung lesen.
+  $ mitmdump --help
+
+QUELLEN:
+https://www.kali.org/tools/mitmproxy/
+https://docs.mitmproxy.org/stable/concepts/options/
+https://docs.mitmproxy.org/stable/overview/getting-started/
+https://docs.mitmproxy.org/stable/concepts/filters/
+https://docs.mitmproxy.org/stable/mitmproxytutorial-modifyrequests/
+https://docs.mitmproxy.org/stable/mitmproxytutorial-interceptrequests/
+Geprüft: 2026-10-23

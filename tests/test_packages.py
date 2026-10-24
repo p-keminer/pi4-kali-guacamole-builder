@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from builder.packages import REQUIRED, read_bundle
-from builder import wifi_driver
+from builder import wifi_driver, packages, remote, components
 from builder.image import Build, Cancelled
 
 
@@ -38,6 +38,25 @@ class PackageBundleTests(unittest.TestCase):
     def test_complete_manifest_and_files_are_accepted(self):
         self.assertEqual(read_bundle(self.folder, "base"), self.data)
 
+    def test_optional_python_transition_keeps_existing_core_bundle_compatible(self):
+        previous = ("hostapd", "dnsmasq", "nftables", "rfkill")
+        self.data["required"] = list(previous)
+        self.data["versions"] = dict.fromkeys(previous, "1.0")
+        self.save()
+        self.assertEqual(read_bundle(self.folder, "base"), self.data)
+        for binding in ("python3-ldb", "python3-samba"):
+            self.assertNotIn(binding, packages.required_packages(include_remote=True))
+        for requested in ([], ["iproute2"], ["python3"], ["python3-libgpiod"]):
+            with self.subTest(packages=requested):
+                selected = (components.Component(components.Selection("test", "0.1.0", "a" * 64, "/local/test.tar.gz"),
+                    {"packages": requested}, {}),)
+                actual = packages.required_packages(components=selected)
+                # Even a component without its own Python command needs the
+                # Python desktop-help installer supplied with any selection.
+                self.assertIn("python3", actual)
+                for binding in ("python3-ldb", "python3-samba"):
+                    self.assertIn(binding, actual)
+
     def test_missing_archive_is_named(self):
         self.package.unlink()
         with self.assertRaisesRegex(ValueError, "Paketdatei fehlt: hostapd"):
@@ -68,6 +87,25 @@ class PackageBundleTests(unittest.TestCase):
         self.data["required"].append("future-module")
         self.save()
         with self.assertRaisesRegex(ValueError, "benötigten Paketen"):
+            read_bundle(self.folder, "base")
+
+    def test_component_bundle_locks_archive_hash_even_with_same_packages(self):
+        selected = (components.Component(components.Selection("test", "0.1.1", "a" * 64, "/local/test.tar.gz"),
+                                         {"packages": []}, {}),)
+        self.data["required"] = list(packages.required_packages(components=selected))
+        self.data["versions"] = dict.fromkeys(self.data["required"], "1.0")
+        self.data["components"] = components.locks(selected)
+        self.save()
+        self.assertEqual(read_bundle(self.folder, "base", components=selected), self.data)
+        self.data["components"][0]["sha256"] = "b" * 64
+        self.save()
+        with self.assertRaisesRegex(ValueError, "Komponenten"):
+            read_bundle(self.folder, "base", components=selected)
+
+    def test_component_bundle_cannot_be_used_for_unselected_core_build(self):
+        self.data["components"] = [{"id": "test", "version": "0.1.1", "sha256": "a" * 64}]
+        self.save()
+        with self.assertRaisesRegex(ValueError, "Komponenten"):
             read_bundle(self.folder, "base")
 
     def test_unlisted_file_and_parent_traversal_are_rejected(self):
@@ -106,6 +144,31 @@ class PackageBundleTests(unittest.TestCase):
         with self.assertRaises(Cancelled):
             FailedDownload(self.folder / "cancel").execute(self.folder / "base", self.folder / "out", download_only=True)
         self.assertEqual(list((self.folder / "out").iterdir()), [])
+
+    def test_remote_bundle_requires_and_verifies_pinned_xfdesktop_source(self):
+        content = b"fixture complete xfdesktop source"
+        artifact = {"file": "xfdesktop-4.20.2.tar.bz2", "algorithm": "sha256",
+                    "digest": hashlib.sha256(content).hexdigest()}
+        path = self.folder / "artifacts" / artifact["file"]
+        path.write_bytes(content)
+        with patch.object(remote, "ARTIFACTS", (artifact,)):
+            self.data["required"] = list(packages.required_packages(include_remote=True))
+            self.data["versions"] = dict.fromkeys(self.data["required"], "1.0")
+            self.data["artifacts"].append(artifact)
+            self.save()
+            self.assertEqual(read_bundle(self.folder, "base", include_remote=True), self.data)
+            path.write_bytes(b"X" * len(content))
+            with self.assertRaisesRegex(ValueError, "Guacamole-Datei beschädigt: xfdesktop"):
+                read_bundle(self.folder, "base", include_remote=True)
+
+    def test_remote_bundle_without_xfdesktop_source_is_rejected(self):
+        artifact = {"file": "xfdesktop-4.20.2.tar.bz2", "algorithm": "sha256", "digest": "0" * 64}
+        with patch.object(remote, "ARTIFACTS", (artifact,)):
+            self.data["required"] = list(packages.required_packages(include_remote=True))
+            self.data["versions"] = dict.fromkeys(self.data["required"], "1.0")
+            self.save()
+            with self.assertRaisesRegex(ValueError, "aktuellen WLAN-/Desktop-Stand"):
+                read_bundle(self.folder, "base", include_remote=True)
 
 
 if __name__ == "__main__":

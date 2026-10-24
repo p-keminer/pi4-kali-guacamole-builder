@@ -1,0 +1,188 @@
+TOOL: snmpbulkwalk – SNMP-Tabellen effizient mit GETBULK lesen
+KATEGORIE: Netzwerk
+ZWECK:
+  Eigene SNMP-Teilbäume mit mehreren Werten pro Antwort erfassen und dabei
+  Datenmenge, Wiederholungen, Agentenverhalten und Auswertbarkeit kontrollieren.
+
+VORAUSSETZUNGEN:
+  Net-SNMP-Client, eigener erreichbarer Agent und berechtigte Leseansicht.
+  GETBULK benötigt SNMPv2c oder v3; die Beispiele verwenden v3 authPriv.
+  Benutzer, Schutzprotokolle und Geheimnisse sind bereits in der geschützten
+  persönlichen ~/.snmp/snmp.conf eingerichtet. Kein sudo erforderlich.
+
+GRUNDLAGEN:
+  Ein gewöhnlicher Walk holt mit GETNEXT schrittweise den nächsten Wert.
+  GETBULK kann pro Anfrage mehrere nachfolgende Werte anfordern. Das reduziert
+  bei Tabellen häufig die Zahl der Hin-/Rückwege.
+  "Bulk" bedeutet weder eine einzige Transaktion für den gesamten Baum noch
+  einen konsistenten Snapshot aller Tabellenzeilen.
+  -Cr bestimmt max-repetitions im GETBULK-PDU: die gewünschte Zahl wiederholter
+  Schritte pro Anfrage. Das ist kein Gesamtlimit für Variablen oder Pakete.
+  Der Agent darf weniger Werte liefern. Große Antworten können an MTU,
+  Fragmentverlust, Agentenlimits oder einer tooBig-Antwort scheitern.
+  Eine kleine Bulk-Größe ist ein vernünftiger Ausgangspunkt für unbekannte
+  eigene Geräte; bei Bedarf danach gezielt erhöhen.
+  Die Start-OID begrenzt den Teilbaum. Ohne OID kann ein unnötig großer Bereich
+  abgefragt werden. MIB-Namen werden lokal aufgelöst, numerische OIDs sind
+  davon unabhängig.
+  v3 authPriv schützt Authentisierung und Nutzdaten. Zugangsmittel nicht
+  mit -A/-X in die Kommandozeile schreiben; Clientkonfiguration schützen.
+
+PLATZHALTER:
+  udp:192.0.2.10:161 ist der eigene SNMP-Laboragent.
+  labuser ist dessen eingerichteter SNMPv3-Lesebenutzer.
+  lab-ifdescr-bulk3.txt und lab-ifdescr-bulk10.txt sind neue lokale Berichte.
+  Teilbäume:
+    1.3.6.1.2.1.1            Systeminformationen.
+    1.3.6.1.2.1.2.2.1.2      Schnittstellenbeschreibungen.
+    1.3.6.1.2.1.2.2.1.8      Betriebszustände.
+    1.3.6.1.2.1.31.1.1.1.6   64-Bit-Eingangszähler.
+  Ein Agent muss nicht alle diese Bereiche bereitstellen oder freigeben.
+
+SCHNELLSTART:
+  # Einen kleinen Systemteilbaum mit höchstens drei Wiederholungen pro PDU lesen.
+  $ snmpbulkwalk -v3 -l authPriv -u labuser -Cr3 -On -t 2 -r 1 \
+      udp:192.0.2.10:161 1.3.6.1.2.1.1
+  # Die Schnittstellenbeschreibungen ebenfalls mit kleiner Bulk-Größe lesen.
+  $ snmpbulkwalk -v3 -l authPriv -u labuser -Cr3 -On -t 2 -r 1 \
+      udp:192.0.2.10:161 1.3.6.1.2.1.2.2.1.2
+  Der gesamte Teilbaum wird durchlaufen, auch wenn er mehr als drei Werte hat.
+
+BEISPIELE:
+  1. Ein Inventar mit OIDs und Typen sichern
+  # Eine neue Ergebnisdatei für die ifDescr-Spalte anlegen.
+  $ snmpbulkwalk -v3 -l authPriv -u labuser -Cr3 -On -t 2 -r 1 \
+      udp:192.0.2.10:161 1.3.6.1.2.1.2.2.1.2 > lab-ifdescr-bulk3.txt
+  Numerische OIDs enthalten den Index und helfen beim späteren Verbinden
+  mit anderen Spalten. Die Shellumleitung ersetzt eine vorhandene Datei.
+
+  2. Eine andere Spalte desselben Indexraums lesen
+  # Die Betriebszustände erfassen, ohne alle Interface-MIB-Tabellen abzufragen.
+  $ snmpbulkwalk -v3 -l authPriv -u labuser -Cr3 -On -t 2 -r 1 \
+      udp:192.0.2.10:161 1.3.6.1.2.1.2.2.1.8
+  Letzte OID-Zahl mit ifDescr verbinden. Nicht voraussetzen, dass während der
+  beiden Abfragen keine Schnittstelle hinzugekommen ist.
+
+  3. Umfang sichtbar machen
+  # Nach dem Walk die Anzahl der gefundenen Variablen ausgeben.
+  $ snmpbulkwalk -v3 -l authPriv -u labuser -Cr3 -Cp -On -t 2 -r 1 \
+      udp:192.0.2.10:161 1.3.6.1.2.1.2.2.1.2
+  Die Anzahl bezeichnet Variablen der Sicht, nicht zwingend physische Ports:
+  Loopback, VLANs und virtuelle Schnittstellen können enthalten sein.
+
+  4. Max-repetitions vorsichtig vergleichen
+  # Dieselbe kleine, möglichst unveränderte Spalte mit zehn Schritten pro PDU lesen.
+  $ snmpbulkwalk -v3 -l authPriv -u labuser -Cr10 -On -t 2 -r 1 \
+      udp:192.0.2.10:161 1.3.6.1.2.1.2.2.1.2 > lab-ifdescr-bulk10.txt
+  # Beide statischen Beschreibungslisten auf Unterschiede prüfen.
+  $ diff -u lab-ifdescr-bulk3.txt lab-ifdescr-bulk10.txt
+  Gleichheit bestätigt dieselben gelesenen Beschreibungen in diesen Läufen,
+  keine allgemeine Leistungs- oder Vollständigkeitsgarantie.
+  Bei Zählern oder Laufzeiten wäre eine Differenz erwartbar.
+
+  5. Zähler gezielt statt riesiger Gesamt-MIB erfassen
+  # Nur die Counter64-Spalte für Eingangsdaten lesen.
+  $ snmpbulkwalk -v3 -l authPriv -u labuser -Cr3 -On -t 2 -r 1 \
+      udp:192.0.2.10:161 1.3.6.1.2.1.31.1.1.1.6
+  Eine einzelne Zahl ist ein kumulativer Oktettzähler. Für eine Rate ist ein
+  zweiter Zeitpunkt desselben Index nötig; Reset und Neustart ausschließen.
+
+FORTGESCHRITTEN:
+  Werteform und Nachweisform unterscheiden
+  # Nur Werte ausgeben, wenn die Indexzuordnung anderweitig gesichert ist.
+  $ snmpbulkwalk -v3 -l authPriv -u labuser -Cr3 -Oqv -t 2 -r 1 \
+      udp:192.0.2.10:161 1.3.6.1.2.1.2.2.1.2
+  Für spätere maschinelle Zuordnung ist -On mit OID und Typ robuster als eine
+  reine Zeilenfolge. Eine hinzugekommene Schnittstelle verschiebt Positionen.
+
+  Managementkontext bewusst auswählen
+  # Nur den ausdrücklich eingerichteten v3-Kontext lab verwenden.
+  $ snmpbulkwalk -v3 -l authPriv -u labuser -n lab -Cr3 -On -t 2 -r 1 \
+      udp:192.0.2.10:161 1.3.6.1.2.1.1
+  Ein Kontext kann eine andere Sicht desselben Agenten darstellen. Eine leere
+  Antwort kann aus dem Kontext/View stammen, nicht aus einer leeren Hardware.
+
+  GETNEXT als Vergleich bei Bulk-Problemen
+  # Mit denselben Zugangsdaten den gleichen kleinen Teilbaum per GETNEXT lesen.
+  $ snmpwalk -v3 -l authPriv -u labuser -On -t 2 -r 1 \
+      udp:192.0.2.10:161 1.3.6.1.2.1.2.2.1.2
+  Funktioniert GETNEXT, GETBULK aber nur mit kleinen -Cr-Werten, liegt ein
+  Größen-/Agentenproblem näher als ein genereller Authentisierungsfehler.
+  Ein Vergleich bleibt ein konkreter Hinweis; Paketgröße und Agentenlogs
+  müssen die Ursache genauer belegen.
+
+OPTIONEN:
+  -v3             SNMP-Version; GETBULK ist mit v1 nicht verfügbar.
+  -l authPriv     Authentisierung und verschlüsselte Nutzdaten.
+  -u NAME         Vorhandener SNMPv3-Lesebenutzer.
+  -CrZAHL         Max-repetitions pro GETBULK-Anfrage; kein Gesamtergebnislimit.
+  -CnZAHL         Non-repeaters-Feld; Standard 0. Für einen normalen
+                  Ein-Teilbaum-Walk üblicherweise bei 0 belassen.
+  -t SEK          Antwortfrist einer Anfrage.
+  -r ZAHL         Zusätzliche Wiederholungen pro Anfrage.
+  -On             Numerische OIDs statt lokal übersetzter Namen.
+  -Oqv            Nur Werte; Typ-/Indexzuordnung geht aus der Zeile verloren.
+  -Cp             Anzahl gefundener Variablen am Ende.
+  -n KONTEXT      SNMPv3-Managementkontext, nicht gleich Benutzername.
+  -m MODUL        Lokales MIB-Modul für die Namensauflösung.
+  -Cc             OID-Ordnungsprüfung abschalten; kann bei fehlerhaften Agenten
+                  einen nicht endenden Walk erlauben, daher nicht blind nutzen.
+  Zahlen direkt an -Cr/-Cn schreiben, wie in der lokalen Anwendungshilfe gezeigt.
+
+AUSGABEN LESEN:
+  Illustrativ, keine gemessene Geräteausgabe:
+    .1.3.6.1.2.1.2.2.1.2.3 = STRING: eth_lab
+    .1.3.6.1.2.1.2.2.1.8.3 = INTEGER: up(1)
+    .1.3.6.1.2.1.31.1.1.1.6.3 = Counter64: 4000000
+  Index 3 verbindet hier Beschreibung, Zustand und Zähler.
+  Counter64 bedeutet 64-Bit-Zähler, nicht Bytes pro Sekunde.
+  End of MIB kann den regulären Abschluss anzeigen.
+  tooBig weist auf eine nicht passend große Antwort hin.
+  Ein Timeout liefert keine Aussage, ob eine Anfrage den Agenten erreicht hat.
+  Zeilenanzahl und -Cp sind nur für die tatsächlich zugängliche Sicht gültig.
+
+FEHLERDIAGNOSE:
+  GETBULK mit v1 scheitert:
+    Nur wenn der Agent v2c/v3 anbietet die passende Version wählen; nicht
+    erwarten, dass v1 durch einen anderen -Cr-Wert kompatibel wird.
+  Timeout oder tooBig bei -Cr10:
+    Mit -Cr3 bzw. -Cr1 denselben kleinen Teilbaum prüfen. UDP-Fragmentierung,
+    Agentenlimits und Antwortgröße untersuchen, nicht die Rate erhöhen.
+  Authentisierungsfehler:
+    v3-Benutzer, Schutzalgorithmen, Zeit-/Enginezustand und Konfiguration
+    prüfen. Bulk-Größe behebt kein falsches Geheimnis.
+  Numerische OIDs funktionieren, Namen nicht:
+    Lokale MIB-Dateien bzw. -m prüfen. Kein Agenten-Neustart dafür nötig.
+  Listen unterschiedlich:
+    Fehler, Views, Kontext und Änderungen am Gerät prüfen. Zeitabhängige
+    Werte nicht als Datenverlust interpretieren.
+  OID not increasing:
+    Die genaue Folge als Agentenbefund sichern; die Schutzprüfung nicht
+    pauschal mit -Cc abschalten.
+
+ARBEITSABLAUF:
+  1. Eigenen Agenten und v3-Leseansicht vorab einrichten und geheim halten.
+  2. Den kleinen Systemteilbaum mit -Cr3 erfolgreich lesen.
+  3. Eine genau benannte Tabellen-Spalte numerisch in eine neue Datei erfassen.
+  4. Nur bei Bedarf -Cr10 testen; Inhalte und Fehler mit dem ersten Lauf vergleichen.
+  5. Bei Problemen -Cr reduzieren und denselben Teilbaum per snmpwalk gegenprüfen.
+  6. Für ein Inventar Indizes erhalten, für Raten zwei Zeitpunkte/Resetprüfung nutzen.
+  7. Client-/Agentenversion, Kontext, OID, -Cr und Fristen zum Bericht schreiben.
+
+GRENZEN:
+  Weniger Netzwerkrunden sind nicht automatisch weniger Agentenarbeit.
+  Große Bulk-Antworten können empfindliche Geräte belasten; klein beginnen.
+  Der Walk ist kein atomarer Snapshot und kein Firmware-Sicherheitsaudit.
+  Die Upstream-Webmanpages sind teils älter; lokale Version/Kryptooptionen prüfen.
+
+HILFE:
+  # Anwendungsspezifische Bulk-Optionen der lokalen Version lesen.
+  $ snmpbulkwalk --help
+  # Lokale Net-SNMP-Version feststellen.
+  $ snmpbulkwalk --version
+
+QUELLEN:
+  https://www.net-snmp.org/docs/man/snmpbulkwalk.html
+  https://www.net-snmp.org/docs/man/snmpcmd.html
+  https://www.net-snmp.org/docs/man/snmp.conf.html
+Geprüft: 2026-10-23

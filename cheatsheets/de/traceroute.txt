@@ -1,0 +1,152 @@
+TOOL: traceroute – Antwortende Hops und protokollabhängige Pfade vergleichen
+KATEGORIE: Netzwerk
+
+ZWECK:
+Die Antwortfolge entlang einer eigenen Route untersuchen. Unterschiede zwischen
+UDP-, ICMP- und TCP-Proben einordnen und einen Befund genauer beschreiben als
+nur mit einem nicht antwortenden Ping.
+
+VORAUSSETZUNGEN:
+Linux-traceroute, eigene Labroute und bekannte eigene Gegenstellen.
+ICMP-/TCP-Verfahren brauchen je nach Paket root oder Capabilities.
+Dieses Blatt meint nicht BusyBox, lft oder das separate Programm tcptraceroute.
+
+GRUNDLAGEN:
+TTL beziehungsweise IPv6-Hop-Limit sinkt bei jedem weiterleitenden Router.
+Bei null kann eine ICMP-Zeitüberschreitung zurückkommen. traceroute erhöht den
+Wert schrittweise und ordnet die Antwort zur jeweiligen Hopposition.
+
+Standardmäßig wird häufig UDP an Diagnoseports benutzt. Das Ziel kann mit
+Port Unreachable antworten. -I wählt Echoanfragen, -T TCP-SYN-Proben.
+Verschiedene Protokolle können unterschiedlich gefiltert oder beantwortet werden.
+
+Die Zeit zu einem Hop enthält den Hin- und Rückweg seiner Antwort.
+Sie misst nicht nur die Weiterleitungsverzögerung dieses einen Routers.
+Spätere Hops dürfen deshalb kleinere RTTs als frühere anzeigen.
+
+Router können Diagnoseantworten drosseln und Nutzdaten trotzdem weiterleiten.
+Sternchen sind fehlende Antworten, keine automatisch ausgefallenen Geräte.
+ECMP, Tunnel und verschiedene Rückwege begrenzen die sichtbare Topologie.
+
+PLATZHALTER:
+198.51.100.10 ist ein eigenes über Router erreichbares Labziel.
+192.0.2.1 ist der erste eigene Laborrouter, 443 ein bekannter eigener TLS-Port.
+eth_lab ist die eigene Schnittstelle; lab-route.txt ein neuer lokaler Bericht.
+
+SCHNELLSTART:
+  # Numerisch mit höchstens zehn Hops und einer Probe je Hop untersuchen.
+  $ traceroute -n -m 10 -q 1 -w 2 198.51.100.10
+  # Normale Kernelroute zum gleichen Ziel zum Vergleich lesen.
+  $ ip route get 198.51.100.10
+
+BEISPIELE:
+1. DNS aus der Hopanzeige herausnehmen.
+  # Zunächst ausschließlich numerische Antwortadressen lesen.
+  $ traceroute -4 -n -m 10 -q 1 -w 2 198.51.100.10
+Reverse-DNS kann verzögern. Ein Routername ist kein verbindlicher Nachweis
+für Betreiber, Standort oder physische Anschlussstruktur.
+
+2. Einen ausdrücklich anderen Diagnoseverkehr vergleichen.
+  # ICMP-Echo mit gleicher Hop-/Anzahlgrenze verwenden.
+  $ sudo traceroute -I -n -m 10 -q 1 -w 2 198.51.100.10
+Funktioniert ICMP, aber UDP nicht, ist zunächst ein Unterschied der Proben belegt.
+Nicht ohne weitere Prüfung eine konkrete Firewallregel als Ursache benennen.
+
+3. Den bekannten TCP-Dienstport betrachten.
+  # Nur SYN-Diagnose am freigegebenen eigenen Port 443 durchführen.
+  $ sudo traceroute -T -p 443 -n -m 10 -q 1 -w 2 198.51.100.10
+Das testet keine TLS-Zertifikate und lädt keine Webseite.
+Die eigentliche Dienstfunktion danach mit einem normalen eigenen Client prüfen.
+
+4. Einen begrenzten Lauf für spätere Sichtung sichern.
+  # Kleinen UDP-Lauf mit bewusst gleichen Parametern lokal speichern.
+  $ traceroute -n -m 10 -q 1 -w 2 198.51.100.10 > lab-route.txt
+Zeitpunkt, Familie, Verfahren und lokale Quelle zusätzlich notieren.
+Zwei Messzeiten sind nicht automatisch identische Netzbedingungen.
+
+FORTGESCHRITTEN:
+Parallelität und Sendeabstand für einen überschaubaren Vergleich begrenzen.
+  # Nur eine Probe gleichzeitig und zwei Proben pro Hop verwenden.
+  $ traceroute -N 1 -n -m 10 -q 2 -w 2 198.51.100.10
+  # Zwischen einzelnen Proben eine Sekunde Abstand setzen.
+  $ traceroute -N 1 -z 1 -n -m 10 -q 1 -w 2 198.51.100.10
+Ein größeres -q vervielfacht den Umfang. Die Kombination aus Hops, Proben und
+Wartezeit bestimmt den Lauf, nicht allein ein vermeintliches Gesamtzeitlimit.
+
+Den Ausgang auf eine eigene vorhandene Schnittstelle beziehen.
+  # Nur den separaten eigenen Labadapter auswählen.
+  $ traceroute -i eth_lab -n -m 10 -q 1 -w 2 198.51.100.10
+-i erzeugt keine fehlende lokale Adresse, Route oder Rückroute.
+
+Portwahl hängt von der Methode ab.
+Bei Standard-UDP ist -p ein Startport; nachfolgende Proben können andere Ports
+verwenden. Bei -T ist es der bekannte TCP-Dienstport.
+Die Optionen des separaten tcptraceroute nicht blind übertragen.
+
+Für einen Namensvergleich zuerst dessen aufgelöste Ziel-IP prüfen.
+  # Eigenen Namen ausdrücklich mit IPv4 untersuchen.
+  $ traceroute -4 -n -m 10 -q 1 -w 2 lab.example.test
+Unterschiedliche Antworten können von unterschiedlicher Namensauflösung stammen.
+-n unterdrückt die Hop-Rückwärtsauflösung, nicht die Auflösung eines eingegebenen
+Namens.
+
+OPTIONEN:
+-n: numerische Hopanzeige ohne Reverse-DNS.
+-m N: maximale TTL/Hopzahl, kein vollständiges Gesamtzeitlimit.
+-q N: Anzahl Proben pro Hop.
+-w SEK: Antwortfrist je Probe.
+-I / -T: ICMP-Echo beziehungsweise TCP-SYN statt gewöhnlichem UDP.
+-p PORT: methodenabhängiger Ziel-/Startport.
+-N N: gleichzeitig ausstehende Proben; -z SEK: Abstand zwischen Proben.
+-i NAME: eigene Schnittstelle; -4/-6: Familie ausdrücklich festlegen.
+
+AUSGABEN LESEN:
+Illustrativ, keine aktuelle Netzspur:
+  1 192.0.2.1 0.8 ms
+  2 *
+  3 198.51.100.10 3.1 ms
+Hop 2 hat diese Probe nicht beantwortet. Da das Ziel danach antwortet,
+ist Hop 2 nicht automatisch ein defekter Weiterleiter.
+
+!H kann Host Unreachable, !N Network Unreachable und !X eine administrative
+Untersagung markieren. Herkunft der Fehlermeldung und Probeverfahren beachten.
+Mehrere Adressen in derselben Hopposition passen unter anderem zu Lastverteilung.
+
+FEHLERDIAGNOSE:
+Nur Sternchen: eigene Route, Gateway und echten Dienst testen.
+Ein gefilterter Diagnosepfad kann trotzdem Nutzverkehr transportieren.
+
+Anfang antwortet, Ende fehlt: Ziel, gewähltes Protokoll, Rückweg oder Filter
+können verantwortlich sein. Letzten antwortenden Router nicht automatisch beschuldigen.
+
+Ein Hop langsam, spätere wieder schnell: Antwortpriorität oder verschiedene Wege
+sind möglich; aus dieser Zeile allein keinen Leitungsengpass ableiten.
+
+Operation not permitted bei -I/-T: vorgesehene Paketberechtigungen prüfen.
+Keine Schutzmechanismen abschalten; UDP-Befund getrennt dokumentieren.
+
+Unbekannte Option: genaue Programmvariante und --help lesen.
+Kali führt mehrere Traceroute-Werkzeuge mit abweichender Syntax.
+
+ARBEITSABLAUF:
+1. Eigenes Ziel und tatsächlich benötigten Dienstport bestimmen.
+2. Normale Route lesen, dann kurzen numerischen UDP-Lauf speichern.
+3. Falls sinnvoll, begrenzten ICMP-/TCP-Vergleich mit gleichem Ziel durchführen.
+4. Ende-zu-Ende-Ergebnis stärker gewichten als isolierte Zwischenantworten.
+5. Zeitfenster mit eigenen Router- und Clientlogs abgleichen.
+6. Anwendungsfunktion separat prüfen und Beleg auf Probeart/Zeitraum begrenzen.
+
+GRENZEN:
+Die Ausgabe ist keine vollständige physische Topologie. Rückwege können abweichen.
+RTT-Differenzen benachbarter Zeilen sind keine exakten Teilstreckenlatenzen.
+Keine Antwort bedeutet weder sicherer Filter noch sicherer Ausfall.
+
+HILFE:
+  # Optionen der tatsächlich installierten Variante lesen.
+  $ traceroute --help
+  # Antwortmarkierungen und Methoden im lokalen Handbuch nachschlagen.
+  $ man traceroute
+
+QUELLEN:
+https://www.kali.org/tools/traceroute/
+Geprüft: 2026-10-23

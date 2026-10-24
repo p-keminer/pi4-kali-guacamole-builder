@@ -1,0 +1,163 @@
+TOOL: wget – Eigene HTTP-Dateien abrufen, fortsetzen und Integrität kontrollieren
+KATEGORIE: Netzwerk
+
+ZWECK:
+Einzelne Dateien oder eine ausdrücklich begrenzte eigene Linkstruktur abrufen.
+HTTP-Status, lokale Dateinamen, Fortsetzung und HTTPS-Vertrauen richtig behandeln,
+statt Downloadende mit inhaltlicher oder kryptografischer Korrektheit gleichzusetzen.
+
+VORAUSSETZUNGEN:
+GNU Wget, Schreibrechte im eigenen Arbeitsordner und eigener erreichbarer Webserver.
+HTTPS benötigt passende CA sowie gültigen Servernamen.
+Dieses Blatt ist keine Aufforderung, Pakete oder fremde Websites herunterzuladen.
+
+GRUNDLAGEN:
+Syntax: wget [Optionen] URL.
+-O bestimmt die Ausgabedatei. Kleines -o schreibt dagegen das Diagnoseprotokoll.
+Wget legt normalerweise Dateien an; es ist kein reiner Headeranzeiger.
+
+Eine HTTP-Erfolgsmeldung sagt etwas über den Transfer, nicht über den Herausgeber.
+Für Integrität eine erwartete Prüfsumme aus eigener vertrauenswürdiger Quelle nutzen.
+HTTPS prüft standardmäßig CA und Name; diese Prüfung nicht ausschalten.
+
+-c setzt eine vorhandene Teilkopie fort, sofern Server und Ressource dazu passen.
+Die Fortsetzung setzt unveränderten Inhalt voraus. Ein Server kann denselben
+Dateinamen inzwischen mit anderen Daten belegen.
+
+Wget kann Weiterleitungen verfolgen. Bei einem begrenzten eigenen Labor muss auch
+das Weiterleitungsziel im vereinbarten Bereich bleiben.
+Ein rekursiver Lauf ist erheblich umfangreicher als ein einzelner Dateiabruf.
+
+PLATZHALTER:
+192.0.2.10 und lab.example.test sind derselbe eigene Webserver.
+lab-ca.pem ist die eigene Labor-CA. lab-data.bin und lab-page.html sind neue Ausgaben.
+Eine Fortsetzung benutzt ausschließlich die zu genau dieser Ressource gehörige
+Teilkopie.
+lab-wget.log und lab-downloads.txt sind eigene lokale Dateien.
+
+SCHNELLSTART:
+  # Verfügbarkeit einer eigenen URL mit sichtbaren Serverheadern prüfen.
+  $ wget --spider --server-response --timeout=5 --tries=1 http://192.0.2.10/
+  # Eine einzelne eigene Seite unter neuem Namen speichern.
+  $ wget --timeout=5 --tries=1 -O lab-page.html http://192.0.2.10/
+
+BEISPIELE:
+1. Inhalt und Diagnose sauber trennen.
+  # Nutzdaten in die Binärdatei, Protokoll in eine separate Textdatei schreiben.
+  $ wget --timeout=5 --tries=1 -O lab-data.bin -o lab-wget.log \
+    http://192.0.2.10/data.bin
+  # Danach die Transfermeldungen lokal lesen.
+  $ less lab-wget.log
+Ein falsches -o statt -O kann dazu führen, dass die vermeintliche Binärdatei
+nur Logtext enthält. Dateityp und Größe vor weiterer Verarbeitung prüfen.
+
+2. HTTPS mit der eigenen CA prüfen.
+  # Den gültigen Labornamen und die passende CA verwenden.
+  $ wget --ca-certificate=lab-ca.pem --timeout=5 --tries=1 \
+    -O lab-page.html https://lab.example.test/
+Der Zertifikatsname muss zur URL passen. Eine numerische URL ist bei einem
+ausschließlich namensgebundenen Zertifikat nicht austauschbar.
+
+3. Eine unterbrochene eigene Datei fortsetzen.
+  # Nur die bekannte unveränderte Ressource mit ihrer passenden Teilkopie fortsetzen.
+  $ wget -c --timeout=5 --tries=1 -O lab-data.bin http://192.0.2.10/data.bin
+  # Den fertigen Inhalt gegen eine eigene vorher vertrauenswürdig erhaltene Liste
+  # prüfen.
+  $ sha256sum -c lab-data.bin.sha256
+Wenn Herkunft oder bisheriger Teilinhalt unklar sind, einen neuen Dateinamen wählen
+statt eine unbekannte Datei als gültige Fortsetzung zu behandeln.
+
+4. Eine kleine eigene URL-Liste abarbeiten.
+  # Ausschließlich zuvor kontrollierte Labor-URLs aus der Datei abrufen.
+  $ wget --timeout=5 --tries=1 --wait=1 -i lab-downloads.txt
+Vorher die Liste lesen. Mehrere URLs dürfen nicht mit einem gemeinsamen -O-Ziel
+verwechselt werden: dessen Inhalt kann sonst aus mehreren Ressourcen bestehen.
+
+FORTGESCHRITTEN:
+HTTP-Zeitstempelvergleich für einen eigenen vorhandenen Dateibestand.
+  # Serverzeit mit lokaler gleichnamiger Datei vergleichen.
+  $ wget -N --timeout=5 --tries=1 http://192.0.2.10/data.bin
+-N ist kein Inhaltsprüfsummenvergleich und lässt sich nicht sinnvoll mit beliebiger
+-O-Umbenennung gleichsetzen. Unzuverlässige Serverzeit begrenzt die Aussage.
+
+Weiterleitungen in einem reinen Einzelvergleich ausdrücklich ausschließen.
+  # Bei einem Redirect abbrechen, statt andere Ziele automatisch abzurufen.
+  $ wget --max-redirect=0 --timeout=5 --tries=1 \
+    -O lab-page-neu.html http://192.0.2.10/
+Eine dadurch gemeldete HTTP-Weiterleitung ist nicht dasselbe wie Nichterreichbarkeit.
+
+Eine kleine eigene statische Site begrenzt archivieren.
+  # Nur eine Ebene der eigenen statischen Labsite in einen neuen Ordner abrufen.
+  $ wget --recursive --level=1 --no-parent --wait=1 --tries=1 \
+    --directory-prefix=lab-site http://lab.example.test/static/
+Linkbestand vorher kontrollieren. Keine Option zum Mitspringen auf fremde Hosts
+ergänzen. Tiefe 1 kann je nach Startseite trotzdem viele Ressourcen bedeuten.
+
+Für einen bewusst begrenzten eigenen Abruf Rate statt Parallelität reduzieren.
+  # Einzelnen Transfer auf eine moderate Rate begrenzen.
+  $ wget --limit-rate=200k --timeout=5 --tries=1 \
+    -O lab-data-langsam.bin http://192.0.2.10/data.bin
+Das ist ein eigener Transfervergleich, kein Bandbreitentest für die Leitung.
+
+OPTIONEN:
+-O DATEI: Nutzdatenausgabe; -o DATEI: Diagnoseprotokoll, Großschreibung beachten.
+-c: Fortsetzung anhand vorhandener Länge, kein automatischer Integritätsbeweis.
+--spider: Verfügbarkeit prüfen, keinen gewöhnlichen Dateidownload speichern.
+--server-response: HTTP-Header in der Diagnose anzeigen.
+--timeout=SEK: DNS-/Connect-/Leseinaktivitätsfristen, keine absolute Gesamtdauer.
+--tries=N: Versuchsanzahl begrenzen, nicht jeden Fehler in Erfolg verwandeln.
+--ca-certificate=DATEI: eigenen Vertrauensanker verwenden.
+-N: Zeitstempelvergleich; --max-redirect=N: Zahl gefolgter Redirects.
+-r / -l N / -np: Rekursion, Tiefe und Elternpfade bewusst eingrenzen.
+
+AUSGABEN LESEN:
+Illustrativ, kein aktueller Abruf:
+  HTTP/1.1 200 OK
+  Length: 4096
+  Saving to: 'lab-data.bin'
+200 bedeutet HTTP-Erfolg, Length die erwartete übertragene Ressourcengröße.
+Ein kompletter Fortschrittsbalken bestätigt nicht den erwarteten Dateiinhalt.
+
+Illustrativ bei Fortsetzung:
+  HTTP/1.1 206 Partial Content
+206 passt zu einem vom Server gelieferten Teilbereich.
+304 Not Modified bei -N bedeutet keinen neuen vollständigen Download.
+
+FEHLERDIAGNOSE:
+Certificate verification failed: Name, Zeit und CA-Kette prüfen.
+Nicht mit --no-check-certificate umgehen.
+
+404 oder 403: korrekte URL und Rechte des eigenen Servers prüfen.
+Ein Netzwerk-Timeout ist eine andere Fehlerklasse.
+
+Datei enthält HTML statt erwarteter Binärdaten: Serverantwort/Redirect und Content-Type
+lesen. Größe und Hash vergleichen, Datei nicht ungeprüft ausführen.
+
+Fortsetzung unerwartet: gleiche Ressource, bisherige Länge und Serverunterstützung
+prüfen. Eine vorhandene Vollkopie kann anders behandelt werden als eine Teilkopie.
+
+Speicher-/Schreibfehler: Dateisystem, Zielpfad und freien Platz prüfen.
+Retries beheben keine fehlenden lokalen Schreibrechte.
+
+ARBEITSABLAUF:
+1. Eigene genaue URL, Zielname und erwartete Prüfsumme festlegen.
+2. Bei HTTPS Name, Systemzeit und CA vorbereiten.
+3. Einzelabruf mit begrenzten Versuchen und getrenntem Log durchführen.
+4. Status, tatsächlichen Dateityp, Größe und Prüfsumme prüfen.
+5. Fortsetzung nur bei bekannter unveränderter Ressource verwenden.
+6. Rekursion separat planen und Ergebnisse vor Weitergabe auf Inhalt prüfen.
+
+GRENZEN:
+Wget ist kein Browser und führt JavaScript-Anwendungen nicht wie ein Browser aus.
+--timeout ist keine absolute Gesamtfrist. Ein erfolgreicher Download ist weder
+Herkunftsnachweis ohne Vertrauensbezug noch Sicherheitsfreigabe des Dateiinhalts.
+
+HILFE:
+  # Lokale Wget-Optionen und Groß-/Kleinschreibung lesen.
+  $ wget --help
+  # Fortsetzung und Rekursion im Handbuch nachschlagen.
+  $ man wget
+
+QUELLEN:
+https://manpages.debian.org/trixie/wget/wget.1.en.html
+Geprüft: 2026-10-23
