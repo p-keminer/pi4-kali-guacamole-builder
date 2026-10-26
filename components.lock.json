@@ -9,21 +9,21 @@
     },
     {
       "id": "ap-control",
-      "version": "0.1.3",
-      "sha256": "61ac46d731e0d472a6239e5ef6b389ef3bbfc46ee7338d63a31a910edfaee226",
-      "archive": "components/ap-control-0.1.3.tar.gz"
+      "version": "0.1.4",
+      "sha256": "a17db9ceadc72d2a4bdbc41754bf3f89cb37489702edebfae301c038d57146fe",
+      "archive": "components/ap-control-0.1.4.tar.gz"
     },
     {
       "id": "auto-cli",
-      "version": "0.1.4",
-      "sha256": "513c51e551c49eed57c4d9e5861730447635e3d0a3c999fbea88d709a4f484eb",
-      "archive": "components/auto-cli-0.1.4.tar.gz"
+      "version": "0.2.1",
+      "sha256": "ca8fab15faa41d94e2bde5009b4ac76ae4a1288d18152392fb54c46063cf490c",
+      "archive": "components/auto-cli-0.2.1.tar.gz"
     },
     {
       "id": "awus036acm",
-      "version": "0.1.1",
-      "sha256": "c24cd715a8db486f64f939b58cafb60e23f7107a637c2b4837ffecfaf7e6450c",
-      "archive": "components/awus036acm-0.1.1.tar.gz"
+      "version": "0.1.2",
+      "sha256": "85adf48a7cdf4ccf92fa55b21f2b37dd2e5aa6e1396da469c2e7bfcb31f197de",
+      "archive": "components/awus036acm-0.1.2.tar.gz"
     },
     {
       "id": "cert-control",
@@ -39,21 +39,21 @@
     },
     {
       "id": "hotspot-control",
-      "version": "0.1.5",
-      "sha256": "8b3db3e03836b6a6eaec91ed9f7dad664285aa7e668f03970749e2ab34ceba7d",
-      "archive": "components/hotspot-control-0.1.5.tar.gz"
+      "version": "0.2.0",
+      "sha256": "33dbf89b6bafa7cf53237e6acaeee0e5bc7ba4fb3093c8c659b59c04c4b8056e",
+      "archive": "components/hotspot-control-0.2.0.tar.gz"
     },
     {
       "id": "share-control",
-      "version": "0.1.13",
-      "sha256": "04528ee611910c2dd0570feef038ed68740827136bfb0f9a77c5bfb5aa9a7912",
-      "archive": "components/share-control-0.1.13.tar.gz"
+      "version": "0.2.0",
+      "sha256": "15d0a106d9ba620b00e9f127bc6da8111b19b88a0dcdcd08d32a4396f8f285d6",
+      "archive": "components/share-control-0.2.0.tar.gz"
     },
     {
       "id": "ssh-control",
-      "version": "0.1.5",
-      "sha256": "60df2494b6d4f60b8ff5779804f33ce6f4c07212f70aa72f77671bc8fd47d96a",
-      "archive": "components/ssh-control-0.1.5.tar.gz"
+      "version": "0.2.0",
+      "sha256": "1afcf7272b416497a826d390c45104a7ca48c643e5fd908fb5bd933eebc363d9",
+      "archive": "components/ssh-control-0.2.0.tar.gz"
     },
     {
       "id": "tor-control",
@@ -63,9 +63,9 @@
     },
     {
       "id": "wifi-control",
-      "version": "0.1.6",
-      "sha256": "29979f38803de9846b3134b819c08d63e9023992a752bc3263a579a4903dede2",
-      "archive": "components/wifi-control-0.1.6.tar.gz"
+      "version": "0.2.0",
+      "sha256": "6b4945eef6b1016be08c1ff8dba2c22f30271ef0a90e42fa4590e95b5fdc15e1",
+      "archive": "components/wifi-control-0.2.0.tar.gz"
     }
   ]
 }
