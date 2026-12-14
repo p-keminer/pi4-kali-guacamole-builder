@@ -11,7 +11,7 @@
 
 <a id="deutsch"></a>
 
-# Pi4-Kali-Guacamole-Builder
+# pi4-kali-guacamole-builder
 
 Lokaler Imagebuilder für einen Raspberry Pi 4 mit Kali Linux ARM64, eigenem
 Steuer-WLAN und browserbasiertem Zugriff auf XFCE-Desktop und unabhängige Shells.
@@ -115,8 +115,8 @@ der Desktop-Browser wird als normaler Benutzer geöffnet.
 ### Builder starten
 
 ```bash
-git clone https://github.com/p-keminer/Pi4-Kali-Guacamole-Builder.git
-cd Pi4-Kali-Guacamole-Builder
+git clone https://github.com/p-keminer/pi4-kali-guacamole-builder.git
+cd pi4-kali-guacamole-builder
 ```
 
 **Windows:** `Start-Builder.cmd` öffnen oder:
@@ -273,11 +273,11 @@ keinen vollständigen ARM64-Imagebau, Erststart oder Hardwaretest.
 
 
 Komponenten werden im getrennten
-[Automations-Repository](https://github.com/p-keminer/Automations) gepflegt.
+[Automations-Repository](https://github.com/p-keminer/automations) gepflegt.
 Neue Fassungen werden als geprüftes Quellarchiv zusammen mit ihrem Lock
 übernommen; es gibt keinen automatischen Bezug von `latest`.
 
-Weitere technische Hinweise: [Komponenten](components/README.md),
+Weitere technische Hinweise: [Komponenten](components/README.md)
 
 <a id="de-lizenz"></a>
 
@@ -302,7 +302,7 @@ Projekten nicht unterstützt oder herausgegeben.
 
 <a id="english"></a>
 
-# Pi4-Kali-Guacamole-Builder
+# pi4-kali-guacamole-builder
 
 Local image builder for a Raspberry Pi 4 running Kali Linux ARM64, with a
 dedicated control Wi-Fi network and browser access to an XFCE desktop and
@@ -403,8 +403,8 @@ desktop browser as a normal user.
 ### Start the builder
 
 ```bash
-git clone https://github.com/p-keminer/Pi4-Kali-Guacamole-Builder.git
-cd Pi4-Kali-Guacamole-Builder
+git clone https://github.com/p-keminer/pi4-kali-guacamole-builder.git
+cd pi4-kali-guacamole-builder
 ```
 
 **Windows:** open `Start-Builder.cmd`, or run:
@@ -557,11 +557,11 @@ first boot or hardware tests.
 
 
 Components are maintained in the separate
-[Automations repository](https://github.com/p-keminer/Automations).
+[Automations repository](https://github.com/p-keminer/automations).
 Updates pair a reviewed source archive with its lock; no automatic
 `latest` download is used.
 
-Further technical notes: [Components](components/README.md),
+Further technical notes: [Components](components/README.md)
 
 <a id="en-license"></a>
 
